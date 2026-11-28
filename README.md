@@ -52,7 +52,7 @@ Most YouTube Music desktop apps embed the website inside a hidden Chromium shell
 - **Songs, not music videos:** Automatically substitutes album audio for music videos, with one-click toggle in Now playing + SponsorBlock non-music skip segments.
 - **Recognize song** *(experimental)*: WASAPI loopback audio fingerprinting to identify tracks playing on your PC.
 - **Explicit content controls:** Hide explicit tracks cleanly across lists, queues, and autoplay, plus optional YouTube Restricted Mode.
-- **Offline downloads:** Download songs, albums, and playlists in **M4A** (default pass-through), **MP3** (`128`–`320 kbps`), **OPUS** (`128`–`256 kbps`), **FLAC**, or **WAV** via a format & quality dialog (plus **Settings › Downloads** defaults), preserving embedded cover art, full tags, LRC/plain lyrics sidecars, and `Music\TiyaMusic` artist/album/playlist folders.
+- **Offline downloads:** Download songs, albums, and playlists in **M4A** (default pass-through), **MP3** (`128`–`320 kbps`), **OPUS** (`128`–`256 kbps`), **FLAC**, or **WAV** via an interactive format & quality selector (plus persisted defaults in **Settings › Downloads**), with built-in offline conversion, optional FFmpeg detection, queue progress/cancellation/retry, full metadata & cover art tagging, LRC/plain lyrics sidecars, and `Music\TiyaMusic` artist/album/playlist folders.
 
 **Lyrics and Visual Identity**
 - **Flagship TiyaMusic theme & 29 more:** Default deep charcoal canvas (`#121317`), dark graphite surfaces, refined coral-pink accent (`#FF5C7C`), clean modern typography (`Inter` & bundled sans-serifs), plus Classic, Fluent, and 27 Better Lyrics community themes.
@@ -83,7 +83,7 @@ TiyaMusic sends zero telemetry or crash reporting; see [Privacy](PRIVACY.md) for
 <details open>
 <summary><b>Windows 10 / Windows 11 x64 Installer</b></summary>
 
-1. Download `TiyaMusic-setup-<version>.exe`.
+1. Download `TiyaMusic-setup-<version>.exe` (for example `TiyaMusic-setup-1.1.0.exe`).
 2. Run the installer (per-user install by default with no UAC prompt, or choose all-users install).
 3. Installs `TiyaMusic.exe`, registers `tiyamusic://` deep links, creates Start Menu shortcuts, and adds an uninstaller in Windows Settings.
 
@@ -92,7 +92,7 @@ TiyaMusic sends zero telemetry or crash reporting; see [Privacy](PRIVACY.md) for
 <details>
 <summary><b>Windows Portable ZIP</b></summary>
 
-1. Download `TiyaMusic-portable-<version>.zip`.
+1. Download `TiyaMusic-portable-<version>.zip` (for example `TiyaMusic-portable-1.1.0.zip`).
 2. Extract anywhere and launch `TiyaMusic.exe`.
 3. While `portable.txt` sits alongside `TiyaMusic.exe`, all settings, caches, and self-updates stay inside the local `data\` folder instead of `%APPDATA%\TiyaMusic`.
 
@@ -116,7 +116,7 @@ See [docs/MIGRATION_STRATEGY.md](docs/MIGRATION_STRATEGY.md) for the complete te
 | **Listen together** | Click **Listen together** in the sidebar, start a jam, and share the 6-character code or `tiyamusic://jam/...` link. |
 | **Transfer from Spotify** | **Settings › Connections › Transfer from Spotify** via public link or Spotify sign-in. |
 | **Upload music** | **Library › Uploads › Upload music**, or drop MP3/M4A/FLAC/OGG/WMA files onto the window. |
-| **Download songs** | Open a song's menu and click **Download** (default folder: `Music\TiyaMusic`). |
+| **Download songs** | Click **Download** on a song, album, playlist, or selection to pick **M4A**, **MP3**, **OPUS**, **FLAC**, or **WAV** + quality, or set defaults in **Settings › Downloads** (`Music\TiyaMusic`). |
 | **Scrobble plays** | Connect Last.fm or paste a ListenBrainz token in **Settings › Connections**. |
 | **Customize theme** | Open **Settings › Themes** (`TiyaMusic` default or 29 other presets). |
 | **Tune sound** | **Settings › Equalizer**, **Settings › Sound**, and **Settings › Playback**. |
@@ -152,7 +152,7 @@ TiyaMusic is free software licensed under the **GNU General Public License v3.0*
 
 TiyaMusic is a rebranding and design evolution based directly on **[`grapedjuice/ytm-rs`](https://github.com/grapedjuice/ytm-rs)** (GPL-3.0). Deep gratitude to **grapedjuice** and all upstream `ytm-rs` contributors whose engineering powers this client, as well as:
 
-- [egui](https://github.com/emilk/egui), [rodio](https://github.com/RustAudio/rodio), Symphonia, and `rusty-opus`
+- [egui](https://github.com/emilk/egui), [rodio](https://github.com/RustAudio/rodio), Symphonia, `rusty-opus`, `flacenc`, `lofty`, `mp4ameta`, and `mp3lame-encoder`
 - [yt-dlp/ejs](https://github.com/yt-dlp/ejs) QuickJS stream challenge solver
 - [Better Lyrics](https://github.com/better-lyrics) (Kawarp shader & community themes, credited individually)
 - [SongRec](https://github.com/marin-m/SongRec) (GPL-3.0 audio fingerprinting)
