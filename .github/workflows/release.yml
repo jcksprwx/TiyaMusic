@@ -98,8 +98,8 @@ jobs:
         shell: bash
         run: |
           cargo_ver=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          iss_ver=$(grep -m1 '#define AppVersion' installer/ytm-rs.iss | cut -d'"' -f2)
-          echo "Cargo.toml $cargo_ver, ytm-rs.iss $iss_ver"
+          iss_ver=$(grep -m1 '#define AppVersion' installer/tiyamusic.iss | cut -d'"' -f2)
+          echo "Cargo.toml $cargo_ver, tiyamusic.iss $iss_ver"
           [ "$cargo_ver" = "$iss_ver" ] || { echo "version mismatch"; exit 1; }
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$cargo_ver" ]; then
             echo "tag $GITHUB_REF_NAME does not match v$cargo_ver"; exit 1
@@ -115,7 +115,7 @@ jobs:
 
       - name: Build installer
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q ${{ matrix.iscc }} "/DAppVersion=$env:VERSION" installer\ytm-rs.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q ${{ matrix.iscc }} "/DAppVersion=$env:VERSION" installer\tiyamusic.iss
           if ($LASTEXITCODE) { exit 1 }
 
       # The portable zip: the exe, the marker that makes it portable, README and LICENSE.
@@ -123,16 +123,16 @@ jobs:
         run: |
           $out = "installer\Output\portable${{ matrix.suffix }}"
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item "${{ matrix.bin }}\ytm-rs.exe", installer\portable.txt, README.md, LICENSE $out
-          & "$env:SystemRoot\System32\tar.exe" -a -c -f "installer\Output\ytm-rs-portable-$env:VERSION${{ matrix.suffix }}.zip" -C $out ytm-rs.exe portable.txt README.md LICENSE
+          Copy-Item "${{ matrix.bin }}\TiyaMusic.exe", installer\portable.txt, README.md, LICENSE $out
+          & "$env:SystemRoot\System32\tar.exe" -a -c -f "installer\Output\TiyaMusic-portable-$env:VERSION${{ matrix.suffix }}.zip" -C $out TiyaMusic.exe portable.txt README.md LICENSE
           if ($LASTEXITCODE) { exit 1 }
 
       - uses: actions/upload-artifact@v5
         with:
           name: windows-${{ matrix.name }}
           path: |
-            installer/Output/ytm-rs-setup-${{ env.VERSION }}${{ matrix.suffix }}.exe
-            installer/Output/ytm-rs-portable-${{ env.VERSION }}${{ matrix.suffix }}.zip
+            installer/Output/TiyaMusic-setup-${{ env.VERSION }}${{ matrix.suffix }}.exe
+            installer/Output/TiyaMusic-portable-${{ env.VERSION }}${{ matrix.suffix }}.zip
           if-no-files-found: error
 
   linux:

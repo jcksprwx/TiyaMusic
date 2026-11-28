@@ -9,17 +9,63 @@
 
 use std::path::Path;
 
-const SERVICE: &str = "ytm-rs";
+const SERVICE: &str = "tiyamusic";
+const LEGACY_SERVICE: &str = "ytm-rs";
+const RESOLVED_FILE: &str = ".vault-migrated";
 
 /// The credential names for `name`, scoped to the data folder when it isn't the
-/// default one (`YTM_DATA_DIR` dev profiles, tests), so those never share or touch
+/// default one (`TIYAMUSIC_DATA_DIR` / `YTM_DATA_DIR` dev profiles, tests), so those never share or touch
 /// the real sign-ins.
 fn key(name: &str, data_dir: &Path) -> String {
-    let default = directories::ProjectDirs::from("", "", "ytm-rs").map(|d| d.data_dir().to_path_buf());
+    let default = crate::migrate::default_data_dir_for("TiyaMusic");
     if default.as_deref() == Some(data_dir) {
         name.to_owned()
     } else {
         format!("{name} ({})", data_dir.display())
+    }
+}
+
+/// Credential key format used previously by `ytm-rs` when resolving legacy entries.
+fn legacy_key(name: &str, data_dir: &Path) -> String {
+    let tiya_default = crate::migrate::default_data_dir_for("TiyaMusic");
+    let ytm_default = crate::migrate::default_data_dir_for("ytm-rs");
+    if tiya_default.as_deref() == Some(data_dir) || ytm_default.as_deref() == Some(data_dir) {
+        name.to_owned()
+    } else {
+        format!("{name} ({})", data_dir.display())
+    }
+}
+
+fn resolved_lock() -> &'static std::sync::Mutex<()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    &LOCK
+}
+
+fn is_legacy_resolved(name: &str, data_dir: &Path) -> bool {
+    let _g = resolved_lock().lock().unwrap_or_else(|e| e.into_inner());
+    let Ok(text) = std::fs::read_to_string(data_dir.join(RESOLVED_FILE)) else {
+        return false;
+    };
+    text.lines().any(|line| line.trim() == name)
+}
+
+fn mark_legacy_resolved(name: &str, data_dir: &Path) {
+    let _g = resolved_lock().lock().unwrap_or_else(|e| e.into_inner());
+    if !data_dir.exists() {
+        let _ = std::fs::create_dir_all(data_dir);
+    }
+    let path = data_dir.join(RESOLVED_FILE);
+    let existing = std::fs::read_to_string(&path).unwrap_or_default();
+    if existing.lines().any(|line| line.trim() == name) {
+        return;
+    }
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
+        use std::io::Write;
+        let _ = writeln!(f, "{name}");
     }
 }
 
@@ -42,19 +88,27 @@ mod store {
 
     #[cfg(test)]
     pub fn tests_entry(key: &str, part: usize) -> keyring::Entry {
-        entry(key, part).unwrap()
+        entry_for(super::SERVICE, key, part).unwrap()
     }
 
-    fn entry(key: &str, part: usize) -> keyring::Result<keyring::Entry> {
-        let user = if part == 0 { key.to_owned() } else { format!("{key} #{}", part + 1) };
-        keyring::Entry::new(super::SERVICE, &user)
+    fn entry_for(service: &str, key: &str, part: usize) -> keyring::Result<keyring::Entry> {
+        let user = if part == 0 {
+            key.to_owned()
+        } else {
+            format!("{key} #{}", part + 1)
+        };
+        keyring::Entry::new(service, &user)
     }
 
     pub fn get(key: &str) -> anyhow::Result<Option<Vec<u8>>> {
+        get_for(super::SERVICE, key)
+    }
+
+    pub fn get_for(service: &str, key: &str) -> anyhow::Result<Option<Vec<u8>>> {
         let _one = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut out = Vec::new();
         for part in 0.. {
-            match entry(key, part)?.get_secret() {
+            match entry_for(service, key, part)?.get_secret() {
                 Ok(bytes) => {
                     let full = bytes.len() == CHUNK;
                     out.extend(bytes);
@@ -71,6 +125,10 @@ mod store {
     }
 
     pub fn set(key: &str, secret: &[u8]) -> anyhow::Result<()> {
+        set_for(super::SERVICE, key, secret)
+    }
+
+    pub fn set_for(service: &str, key: &str, secret: &[u8]) -> anyhow::Result<()> {
         let _one = LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // A secret of an exact multiple of CHUNK ends with an empty part, so reading knows
         // where it stops. Written whole (WRITE_CHUNK), one of exactly CHUNK bytes makes the
@@ -81,20 +139,24 @@ mod store {
             parts.push(&[]);
         }
         for (i, part) in parts.iter().enumerate() {
-            entry(key, i)?.set_secret(part)?;
+            entry_for(service, key, i)?.set_secret(part)?;
         }
-        delete_from(key, parts.len())
+        delete_from(service, key, parts.len())
     }
 
     pub fn delete(key: &str) -> anyhow::Result<()> {
+        delete_for(super::SERVICE, key)
+    }
+
+    pub fn delete_for(service: &str, key: &str) -> anyhow::Result<()> {
         let _one = LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        delete_from(key, 0)
+        delete_from(service, key, 0)
     }
 
     /// Delete parts `first..` (left over from a longer secret).
-    fn delete_from(key: &str, first: usize) -> anyhow::Result<()> {
+    fn delete_from(service: &str, key: &str, first: usize) -> anyhow::Result<()> {
         for part in first.. {
-            match entry(key, part)?.delete_credential() {
+            match entry_for(service, key, part)?.delete_credential() {
                 Ok(()) => {}
                 Err(keyring::Error::NoEntry) => break,
                 Err(e) => return Err(e.into()),
@@ -110,7 +172,10 @@ mod file {
 
     /// No store here: the secret is a file named after its key, in the data folder.
     fn path(key: &str, dir: &Path) -> PathBuf {
-        let safe: String = key.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+        let safe: String = key
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+            .collect();
         dir.join(format!("{safe}.secret"))
     }
 
@@ -164,7 +229,8 @@ mod file {
     /// and a delete could take it from under a save.
     fn one_at_a_time() -> std::sync::MutexGuard<'static, ()> {
         static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        ONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        ONE.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 }
 
@@ -227,6 +293,9 @@ mod backend {
     pub fn get(key: &str, _dir: &Path) -> anyhow::Result<Option<Vec<u8>>> {
         super::store::get(key)
     }
+    pub fn get_legacy(key: &str, _dir: &Path) -> anyhow::Result<Option<Vec<u8>>> {
+        super::store::get_for(super::LEGACY_SERVICE, key)
+    }
     pub fn set(key: &str, _dir: &Path, secret: &[u8]) -> anyhow::Result<()> {
         super::store::set(key, secret)
     }
@@ -235,19 +304,74 @@ mod backend {
     }
 }
 
+#[cfg(not(windows))]
+fn get_legacy(legacy_k: &str, data_dir: &Path) -> anyhow::Result<Option<Vec<u8>>> {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    if either::use_store() {
+        match store::get_for(LEGACY_SERVICE, legacy_k) {
+            Ok(Some(s)) => return Ok(Some(s)),
+            Ok(None) => {}
+            Err(e) => log::debug!("legacy credential store unavailable: {e:#}"),
+        }
+    }
+    file::get(legacy_k, data_dir)
+}
+
+#[cfg(windows)]
+fn get_legacy(legacy_k: &str, data_dir: &Path) -> anyhow::Result<Option<Vec<u8>>> {
+    backend::get_legacy(legacy_k, data_dir)
+}
+
 /// The secret saved under `name`, if any.
+/// On first read after upgrading from `ytm-rs`, checks the legacy `"ytm-rs"`
+/// credential store non-destructively and promotes any found secret into `"tiyamusic"`.
 pub fn get(name: &str, data_dir: &Path) -> Option<Vec<u8>> {
-    backend::get(&key(name, data_dir), data_dir).unwrap_or_else(|e| {
-        log::warn!("couldn't read {name} from the credential store: {e:#}");
-        None
-    })
+    let primary_k = key(name, data_dir);
+    match backend::get(&primary_k, data_dir) {
+        Ok(Some(secret)) => return Some(secret),
+        Ok(None) => {}
+        Err(e) => {
+            log::warn!("couldn't read {name} from the credential store: {e:#}");
+            return None;
+        }
+    }
+    if is_legacy_resolved(name, data_dir) {
+        return None;
+    }
+    let legacy_k = legacy_key(name, data_dir);
+    match get_legacy(&legacy_k, data_dir) {
+        Ok(Some(secret)) => {
+            if let Err(e) = backend::set(&primary_k, data_dir, &secret) {
+                log::warn!(
+                    "couldn't promote migrated credential {name} into TiyaMusic store: {e:#}"
+                );
+            } else {
+                log::info!("migrated credential '{name}' from legacy ytm-rs store");
+                mark_legacy_resolved(name, data_dir);
+            }
+            Some(secret)
+        }
+        Ok(None) => {
+            mark_legacy_resolved(name, data_dir);
+            None
+        }
+        Err(e) => {
+            log::warn!("couldn't check legacy credential store for {name}: {e:#}");
+            None
+        }
+    }
 }
 
 pub fn set(name: &str, data_dir: &Path, secret: &[u8]) -> anyhow::Result<()> {
-    backend::set(&key(name, data_dir), data_dir, secret)
+    let res = backend::set(&key(name, data_dir), data_dir, secret);
+    if res.is_ok() {
+        mark_legacy_resolved(name, data_dir);
+    }
+    res
 }
 
 pub fn delete(name: &str, data_dir: &Path) {
+    mark_legacy_resolved(name, data_dir);
     if let Err(e) = backend::delete(&key(name, data_dir), data_dir) {
         log::warn!("couldn't delete {name} from the credential store: {e:#}");
     }
@@ -257,14 +381,52 @@ pub fn delete(name: &str, data_dir: &Path) {
 mod tests {
     #[test]
     fn round_trip_across_chunks() {
-        let key = &format!("ytm-rs vault test {}", std::process::id());
+        let key = &format!("tiyamusic vault test {}", std::process::id());
         for len in [0, 10, 2560, 2561, 6000, 100] {
             let secret: Vec<u8> = (0..len).map(|i| (i % 251) as u8).collect();
             super::store::set(key, &secret).unwrap();
-            assert_eq!(super::store::get(key).unwrap().unwrap(), secret, "{len} bytes");
+            assert_eq!(
+                super::store::get(key).unwrap().unwrap(),
+                secret,
+                "{len} bytes"
+            );
         }
         super::store::delete(key).unwrap();
         assert!(super::store::get(key).unwrap().is_none());
+    }
+
+    #[test]
+    fn migrates_legacy_credential_once_and_respects_delete() {
+        let dir =
+            std::env::temp_dir().join(format!("tiyamusic-vault-migrate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let name = format!("tiyamusic-mig-test-{}", std::process::id());
+        let leg_k = super::legacy_key(&name, &dir);
+        let pri_k = super::key(&name, &dir);
+        let secret = b"SAPISID=legacy_cookie_payload";
+
+        super::store::set_for(super::LEGACY_SERVICE, &leg_k, secret).unwrap();
+        // First get promotes legacy entry into TiyaMusic store without deleting legacy.
+        assert_eq!(super::get(&name, &dir).as_deref(), Some(secret.as_slice()));
+        assert_eq!(
+            super::store::get(&pri_k).unwrap().as_deref(),
+            Some(secret.as_slice())
+        );
+        assert_eq!(
+            super::store::get_for(super::LEGACY_SERVICE, &leg_k)
+                .unwrap()
+                .as_deref(),
+            Some(secret.as_slice())
+        );
+
+        // Explicit delete signs out permanently without resurrecting legacy credential.
+        super::delete(&name, &dir);
+        assert!(super::get(&name, &dir).is_none());
+
+        let _ = super::store::delete_for(super::LEGACY_SERVICE, &leg_k);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
@@ -281,10 +443,20 @@ mod stress {
                         let key = format!("ytm-rs stress {pid} {t}");
                         super::store::set(&key, &vec![7u8; 6000]).unwrap();
                         super::store::set(&key, &[7u8; 100]).unwrap();
-                        assert_eq!(super::store::get(&key).unwrap().unwrap().len(), 100, "round {round}");
+                        assert_eq!(
+                            super::store::get(&key).unwrap().unwrap().len(),
+                            100,
+                            "round {round}"
+                        );
                         super::store::delete(&key).unwrap();
                         for part in 0..3 {
-                            assert!(matches!(super::store::tests_entry(&key, part).get_secret(), Err(keyring::Error::NoEntry)), "thread {t} round {round} part {part} left");
+                            assert!(
+                                matches!(
+                                    super::store::tests_entry(&key, part).get_secret(),
+                                    Err(keyring::Error::NoEntry)
+                                ),
+                                "thread {t} round {round} part {part} left"
+                            );
                         }
                     }
                 })
@@ -307,17 +479,34 @@ mod unix_tests {
             super::set("test", &dir, &secret).unwrap();
             assert_eq!(super::get("test", &dir).unwrap(), secret, "{len} bytes");
         }
-        let in_keyring = super::either::use_store() && super::store::get(&super::key("test", &dir)).ok().flatten().is_some();
-        let files: Vec<_> = std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).collect();
+        let in_keyring = super::either::use_store()
+            && super::store::get(&super::key("test", &dir))
+                .ok()
+                .flatten()
+                .is_some();
+        let files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .collect();
         // Exactly one copy: in the keyring, or in an owner-only file.
         if in_keyring {
             assert!(files.is_empty(), "keyring secret also left in a file");
         } else {
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(files.len(), 1);
-            assert_eq!(files[0].metadata().unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(
+                files[0].metadata().unwrap().permissions().mode() & 0o777,
+                0o600
+            );
         }
-        eprintln!("stored in {}", if in_keyring { "the credential store" } else { "a file" });
+        eprintln!(
+            "stored in {}",
+            if in_keyring {
+                "the credential store"
+            } else {
+                "a file"
+            }
+        );
         super::delete("test", &dir);
         assert!(super::get("test", &dir).is_none());
         let _ = std::fs::remove_dir_all(&dir);
@@ -329,20 +518,39 @@ mod unix_tests {
     fn a_file_secret_is_replaced_whole() {
         use std::io::Read;
         use std::os::unix::fs::PermissionsExt;
-        let dir = std::env::temp_dir().join(format!("ytm-rs-vault-file-test-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("ytm-rs-vault-file-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         super::file::set("test", &dir, b"old session").unwrap();
-        let file = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+        let file = std::fs::read_dir(&dir)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
         // Open as a load would be when the save comes in.
         let mut before = std::fs::File::open(&file).unwrap();
         super::file::set("test", &dir, b"new session, longer").unwrap();
         let mut seen = String::new();
         before.read_to_string(&mut seen).unwrap();
         assert_eq!(seen, "old session", "the file was rewritten in place");
-        assert_eq!(super::file::get("test", &dir).unwrap().unwrap(), b"new session, longer");
-        let files: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).collect();
-        assert_eq!(files, std::slice::from_ref(&file), "only the secret's file is left");
-        assert_eq!(std::fs::metadata(&file).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            super::file::get("test", &dir).unwrap().unwrap(),
+            b"new session, longer"
+        );
+        let files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(
+            files,
+            std::slice::from_ref(&file),
+            "only the secret's file is left"
+        );
+        assert_eq!(
+            std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -368,7 +576,10 @@ mod unix_tests {
         let new = vec![7u8; 3000];
         super::store::set(key, &new).unwrap();
         assert_eq!(super::store::get(key).unwrap().unwrap(), new);
-        assert!(matches!(part(1).get_secret(), Err(keyring::Error::NoEntry)), "old second part left");
+        assert!(
+            matches!(part(1).get_secret(), Err(keyring::Error::NoEntry)),
+            "old second part left"
+        );
         super::store::delete(key).unwrap();
         assert!(super::store::get(key).unwrap().is_none());
     }

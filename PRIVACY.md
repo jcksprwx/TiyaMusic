@@ -1,6 +1,6 @@
 # Privacy
 
-ytm-rs has no accounts of its own and collects nothing about you. It only talks to the services below, and only for the features that need them:
+TiyaMusic has no accounts of its own and collects nothing about you. It only talks to the services below, and only for the features that need them:
 
 - **YouTube Music and Google** (`music.youtube.com`, `youtube.com`, `youtubei.googleapis.com`, `googlevideo.com`, `googleusercontent.com`, `accounts.google.com`) for browsing, playback, likes, playlists, uploads and sign-in. Your sign-in cookie stays on your PC, in Credential Manager, Keychain or your keyring.
 - **Better Lyrics** (`lyrics.api.dacubeking.com`, `unison.betterlyrics.org`) receives the song's YouTube ID, title, artist, album and length to find synced lyrics, and the lyric lines when you turn on translation or romanization.

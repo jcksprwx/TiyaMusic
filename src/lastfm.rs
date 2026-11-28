@@ -48,7 +48,14 @@ struct State {
     credentials: Arc<dyn Credentials>,
 }
 
-static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| Mutex::new(State { session: None, data_dir: PathBuf::new(), queue: Vec::new(), credentials: Arc::new(Vault) }));
+static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| {
+    Mutex::new(State {
+        session: None,
+        data_dir: PathBuf::new(),
+        queue: Vec::new(),
+        credentials: Arc::new(Vault),
+    })
+});
 /// One send at a time, so a queued scrobble never goes out twice.
 static SENDING: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(Default::default);
 
@@ -64,21 +71,36 @@ fn load_state(data_dir: &Path, credentials: Arc<dyn Credentials>) -> State {
         if name.trim().is_empty() || key.trim().is_empty() {
             return None;
         }
-        Some(Arc::new(Session { name: name.to_owned(), key: key.to_owned() }))
+        Some(Arc::new(Session {
+            name: name.to_owned(),
+            key: key.to_owned(),
+        }))
     });
-    let queue = match QueueFile(data_dir.join("lastfm_queue.json")).restore(session.as_ref().map(|s| s.name.as_str())) {
+    let queue = match QueueFile(data_dir.join("lastfm_queue.json"))
+        .restore(session.as_ref().map(|s| s.name.as_str()))
+    {
         Ok(queue) => queue,
         Err(e) => {
             log::warn!("last.fm: couldn't restore queued plays: {e:#}");
             Vec::new()
         }
     };
-    State { session, data_dir: data_dir.to_owned(), queue, credentials }
+    State {
+        session,
+        data_dir: data_dir.to_owned(),
+        queue,
+        credentials,
+    }
 }
 
 /// The signed-in Last.fm user.
 pub fn user() -> Option<String> {
-    STATE.lock().unwrap().session.as_ref().map(|s| s.name.clone())
+    STATE
+        .lock()
+        .unwrap()
+        .session
+        .as_ref()
+        .map(|s| s.name.clone())
 }
 
 pub fn sign_out() {
@@ -94,40 +116,68 @@ fn disconnect(st: &mut State) {
 
 /// Save a new login and return its queue. Runs without `STATE` held, since the keyring
 /// can wait on an unlock prompt.
-fn save_session(data_dir: &Path, credentials: &dyn Credentials, session: &Session) -> anyhow::Result<Vec<Scrobble>> {
-    anyhow::ensure!(!session.name.trim().is_empty() && !session.key.trim().is_empty(), "last.fm: incomplete session");
+fn save_session(
+    data_dir: &Path,
+    credentials: &dyn Credentials,
+    session: &Session,
+) -> anyhow::Result<Vec<Scrobble>> {
+    anyhow::ensure!(
+        !session.name.trim().is_empty() && !session.key.trim().is_empty(),
+        "last.fm: incomplete session"
+    );
     // Drop any ownerless queue before startup could recover it with the new credentials.
     let queue = QueueFile(data_dir.join("lastfm_queue.json")).prepare(&session.name)?;
-    credentials.set(VAULT, data_dir, format!("{}\n{}", session.name, session.key).as_bytes())?;
+    credentials.set(
+        VAULT,
+        data_dir,
+        format!("{}\n{}", session.name, session.key).as_bytes(),
+    )?;
     Ok(queue)
 }
 
 fn use_session(st: &mut State, session: Session, queue: Vec<Scrobble>) {
     // A same-account reconnect keeps the live queue, including unsaved changes.
-    if st.session.as_ref().is_none_or(|old| old.name != session.name) {
+    if st
+        .session
+        .as_ref()
+        .is_none_or(|old| old.name != session.name)
+    {
         st.queue = queue;
     }
     st.session = Some(Arc::new(session));
 }
 
 fn is_current(st: &State, session: &Arc<Session>) -> bool {
-    st.session.as_ref().is_some_and(|current| Arc::ptr_eq(current, session))
+    st.session
+        .as_ref()
+        .is_some_and(|current| Arc::ptr_eq(current, session))
 }
 
 /// Ask the user to allow ytm-rs on last.fm (in their browser) and wait until they do.
 /// Returns the account name.
 pub async fn sign_in(http: &reqwest::Client) -> anyhow::Result<String> {
     let token = call(http, "auth.getToken", &[], None, false).await?;
-    let token = token["token"].as_str().ok_or_else(|| anyhow::anyhow!("no token from Last.fm"))?.to_owned();
-    open_browser(&format!("https://www.last.fm/api/auth/?api_key={API_KEY}&token={token}"));
+    let token = token["token"]
+        .as_str()
+        .ok_or_else(|| anyhow::anyhow!("no token from Last.fm"))?
+        .to_owned();
+    open_browser(&format!(
+        "https://www.last.fm/api/auth/?api_key={API_KEY}&token={token}"
+    ));
     let t0 = std::time::Instant::now();
     loop {
         tokio::time::sleep(Duration::from_secs(3)).await;
         match call(http, "auth.getSession", &[("token", &token)], None, false).await {
             Ok(v) => {
                 let name = v["session"]["name"].as_str().unwrap_or_default().to_owned();
-                let key = v["session"]["key"].as_str().ok_or_else(|| anyhow::anyhow!("no session key from Last.fm"))?.to_owned();
-                let session = Session { name: name.clone(), key };
+                let key = v["session"]["key"]
+                    .as_str()
+                    .ok_or_else(|| anyhow::anyhow!("no session key from Last.fm"))?
+                    .to_owned();
+                let session = Session {
+                    name: name.clone(),
+                    key,
+                };
                 let (data_dir, credentials) = {
                     let st = STATE.lock().unwrap();
                     (st.data_dir.clone(), st.credentials.clone())
@@ -139,18 +189,28 @@ pub async fn sign_in(http: &reqwest::Client) -> anyhow::Result<String> {
             }
             // 14: not allowed yet.
             Err(e) if code(&e) == Some(14) && t0.elapsed() < SIGN_IN_WAIT => {}
-            Err(e) if code(&e) == Some(14) => anyhow::bail!(crate::tr!("settings-lastfm-not-allowed")),
+            Err(e) if code(&e) == Some(14) => {
+                anyhow::bail!(crate::tr!("settings-lastfm-not-allowed"))
+            }
             Err(e) => return Err(e),
         }
     }
 }
 
-pub fn now_playing(http: &reqwest::Client, s: &Scrobble) -> impl Future<Output = ()> + Send + 'static {
+pub fn now_playing(
+    http: &reqwest::Client,
+    s: &Scrobble,
+) -> impl Future<Output = ()> + Send + 'static {
     let (http, s) = (http.clone(), s.clone());
-    now_playing_with(&STATE, move |session| async move { send_now_playing(&http, &s, &session).await })
+    now_playing_with(&STATE, move |session| async move {
+        send_now_playing(&http, &s, &session).await
+    })
 }
 
-fn now_playing_with<F: Future<Output = anyhow::Result<()>> + Send>(state: &Mutex<State>, send: impl FnOnce(Arc<Session>) -> F + Send) -> impl Future<Output = ()> + Send {
+fn now_playing_with<F: Future<Output = anyhow::Result<()>> + Send>(
+    state: &Mutex<State>,
+    send: impl FnOnce(Arc<Session>) -> F + Send,
+) -> impl Future<Output = ()> + Send {
     let session = state.lock().unwrap().session.clone();
     async move {
         let Some(session) = session else { return };
@@ -165,7 +225,11 @@ fn now_playing_with<F: Future<Output = anyhow::Result<()>> + Send>(state: &Mutex
     }
 }
 
-async fn send_now_playing(http: &reqwest::Client, s: &Scrobble, session: &Session) -> anyhow::Result<()> {
+async fn send_now_playing(
+    http: &reqwest::Client,
+    s: &Scrobble,
+    session: &Session,
+) -> anyhow::Result<()> {
     let duration = s.duration.map(|d| d.to_string());
     let mut params = vec![("artist", s.artist.as_str()), ("track", s.track.as_str())];
     if let Some(album) = &s.album {
@@ -174,7 +238,15 @@ async fn send_now_playing(http: &reqwest::Client, s: &Scrobble, session: &Sessio
     if let Some(d) = &duration {
         params.push(("duration", d));
     }
-    call(http, "track.updateNowPlaying", &params, Some(&session.key), true).await.map(|_| ())
+    call(
+        http,
+        "track.updateNowPlaying",
+        &params,
+        Some(&session.key),
+        true,
+    )
+    .await
+    .map(|_| ())
 }
 
 /// Scrobble `s`, along with any earlier ones still waiting.
@@ -255,7 +327,11 @@ async fn send_batch(http: &reqwest::Client, batch: &[Scrobble], sk: &str) -> any
         .iter()
         .enumerate()
         .flat_map(|(i, s)| {
-            let mut f = vec![(format!("artist[{i}]"), s.artist.clone()), (format!("track[{i}]"), s.track.clone()), (format!("timestamp[{i}]"), s.timestamp.to_string())];
+            let mut f = vec![
+                (format!("artist[{i}]"), s.artist.clone()),
+                (format!("track[{i}]"), s.track.clone()),
+                (format!("timestamp[{i}]"), s.timestamp.to_string()),
+            ];
             if let Some(album) = &s.album {
                 f.push((format!("album[{i}]"), album.clone()));
             }
@@ -265,13 +341,17 @@ async fn send_batch(http: &reqwest::Client, batch: &[Scrobble], sk: &str) -> any
             f
         })
         .collect();
-    let params: Vec<(&str, &str)> = fields.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
+    let params: Vec<(&str, &str)> = fields
+        .iter()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect();
     call(http, "track.scrobble", &params, Some(sk), true).await
 }
 
 fn persist_queue(st: &State) {
     if let Some(session) = &st.session
-        && let Err(e) = QueueFile(st.data_dir.join("lastfm_queue.json")).save(&session.name, &st.queue)
+        && let Err(e) =
+            QueueFile(st.data_dir.join("lastfm_queue.json")).save(&session.name, &st.queue)
     {
         log::warn!("last.fm: couldn't save queued plays: {e:#}");
     }
@@ -306,7 +386,13 @@ fn signature(params: &[(&str, &str)]) -> String {
     format!("{:x}", h.finalize())
 }
 
-async fn call(http: &reqwest::Client, method: &str, params: &[(&str, &str)], sk: Option<&str>, post: bool) -> anyhow::Result<Value> {
+async fn call(
+    http: &reqwest::Client,
+    method: &str,
+    params: &[(&str, &str)],
+    sk: Option<&str>,
+    post: bool,
+) -> anyhow::Result<Value> {
     let mut all = vec![("method", method), ("api_key", API_KEY)];
     all.extend_from_slice(params);
     if let Some(sk) = sk {
@@ -315,8 +401,17 @@ async fn call(http: &reqwest::Client, method: &str, params: &[(&str, &str)], sk:
     let sig = signature(&all);
     all.push(("api_sig", &sig));
     all.push(("format", "json"));
-    let req = if post { http.post(ROOT).form(&all) } else { http.get(ROOT).query(&all) };
-    let v: Value = req.timeout(Duration::from_secs(20)).send().await?.json().await?;
+    let req = if post {
+        http.post(ROOT).form(&all)
+    } else {
+        http.get(ROOT).query(&all)
+    };
+    let v: Value = req
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await?
+        .json()
+        .await?;
     if let Some(code) = v["error"].as_u64() {
         return Err(ApiError(code, v["message"].as_str().unwrap_or_default().to_owned()).into());
     }
@@ -329,7 +424,14 @@ fn open_browser(url: &str) {
         use windows::Win32::UI::Shell::ShellExecuteW;
         use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
         use windows::core::{HSTRING, w};
-        ShellExecuteW(None, w!("open"), &HSTRING::from(url), None, None, SW_SHOWNORMAL);
+        ShellExecuteW(
+            None,
+            w!("open"),
+            &HSTRING::from(url),
+            None,
+            None,
+            SW_SHOWNORMAL,
+        );
     }
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(url).spawn();
@@ -339,7 +441,13 @@ fn open_browser(url: &str) {
 
 #[cfg(test)]
 mod race_tests {
-    crate::scrobble_tests::service_tests!(scrobble_with, key, "lastfm_queue.json", 9, Value::Null, false,
+    crate::scrobble_tests::service_tests!(
+        scrobble_with,
+        key,
+        "lastfm_queue.json",
+        9,
+        Value::Null,
+        false,
         Scrobble {}
     );
 }

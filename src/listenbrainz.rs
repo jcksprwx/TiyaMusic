@@ -44,7 +44,14 @@ struct State {
     credentials: Arc<dyn Credentials>,
 }
 
-static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| Mutex::new(State { session: None, data_dir: PathBuf::new(), queue: Vec::new(), credentials: Arc::new(Vault) }));
+static STATE: LazyLock<Mutex<State>> = LazyLock::new(|| {
+    Mutex::new(State {
+        session: None,
+        data_dir: PathBuf::new(),
+        queue: Vec::new(),
+        credentials: Arc::new(Vault),
+    })
+});
 /// One send at a time, so a queued listen never goes out twice.
 static SENDING: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(Default::default);
 
@@ -60,21 +67,36 @@ fn load_state(data_dir: &Path, credentials: Arc<dyn Credentials>) -> State {
         if name.trim().is_empty() || token.trim().is_empty() {
             return None;
         }
-        Some(Arc::new(Session { name: name.to_owned(), token: token.to_owned() }))
+        Some(Arc::new(Session {
+            name: name.to_owned(),
+            token: token.to_owned(),
+        }))
     });
-    let queue = match QueueFile(data_dir.join("listenbrainz_queue.json")).restore(session.as_ref().map(|s| s.name.as_str())) {
+    let queue = match QueueFile(data_dir.join("listenbrainz_queue.json"))
+        .restore(session.as_ref().map(|s| s.name.as_str()))
+    {
         Ok(queue) => queue,
         Err(e) => {
             log::warn!("listenbrainz: couldn't restore queued plays: {e:#}");
             Vec::new()
         }
     };
-    State { session, data_dir: data_dir.to_owned(), queue, credentials }
+    State {
+        session,
+        data_dir: data_dir.to_owned(),
+        queue,
+        credentials,
+    }
 }
 
 /// The connected ListenBrainz user.
 pub fn user() -> Option<String> {
-    STATE.lock().unwrap().session.as_ref().map(|s| s.name.clone())
+    STATE
+        .lock()
+        .unwrap()
+        .session
+        .as_ref()
+        .map(|s| s.name.clone())
 }
 
 pub fn sign_out() {
@@ -90,36 +112,66 @@ fn disconnect(st: &mut State) {
 
 /// Save a new login and return its queue. Runs without `STATE` held, since the keyring
 /// can wait on an unlock prompt.
-fn save_session(data_dir: &Path, credentials: &dyn Credentials, session: &Session) -> anyhow::Result<Vec<Listen>> {
-    anyhow::ensure!(!session.name.trim().is_empty() && !session.token.trim().is_empty(), "listenbrainz: incomplete session");
+fn save_session(
+    data_dir: &Path,
+    credentials: &dyn Credentials,
+    session: &Session,
+) -> anyhow::Result<Vec<Listen>> {
+    anyhow::ensure!(
+        !session.name.trim().is_empty() && !session.token.trim().is_empty(),
+        "listenbrainz: incomplete session"
+    );
     // Drop any ownerless queue before startup could recover it with the new credentials.
     let queue = QueueFile(data_dir.join("listenbrainz_queue.json")).prepare(&session.name)?;
-    credentials.set(VAULT, data_dir, format!("{}\n{}", session.name, session.token).as_bytes())?;
+    credentials.set(
+        VAULT,
+        data_dir,
+        format!("{}\n{}", session.name, session.token).as_bytes(),
+    )?;
     Ok(queue)
 }
 
 fn use_session(st: &mut State, session: Session, queue: Vec<Listen>) {
     // A same-account reconnect keeps the live queue, including unsaved changes.
-    if st.session.as_ref().is_none_or(|old| old.name != session.name) {
+    if st
+        .session
+        .as_ref()
+        .is_none_or(|old| old.name != session.name)
+    {
         st.queue = queue;
     }
     st.session = Some(Arc::new(session));
 }
 
 fn is_current(st: &State, session: &Arc<Session>) -> bool {
-    st.session.as_ref().is_some_and(|current| Arc::ptr_eq(current, session))
+    st.session
+        .as_ref()
+        .is_some_and(|current| Arc::ptr_eq(current, session))
 }
 
 /// Check the user token with ListenBrainz and keep it. Returns the account name.
 pub async fn connect(http: &reqwest::Client, token: &str) -> anyhow::Result<String> {
     let token = token.trim();
-    anyhow::ensure!(!token.is_empty(), crate::tr!("settings-listenbrainz-token-missing"));
-    let v: Value = http.get(format!("{ROOT}validate-token")).header("Authorization", format!("Token {token}")).timeout(Duration::from_secs(20)).send().await?.json().await?;
+    anyhow::ensure!(
+        !token.is_empty(),
+        crate::tr!("settings-listenbrainz-token-missing")
+    );
+    let v: Value = http
+        .get(format!("{ROOT}validate-token"))
+        .header("Authorization", format!("Token {token}"))
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await?
+        .json()
+        .await?;
     if !v["valid"].as_bool().unwrap_or(false) {
         anyhow::bail!(crate::tr!("settings-listenbrainz-token-refused"));
     }
     let name = v["user_name"].as_str().unwrap_or_default().to_owned();
-    let session = Session { name: name.clone(), token: token.to_owned() };
+    let session = Session {
+        name: name.clone(),
+        token: token.to_owned(),
+    };
     let (data_dir, credentials) = {
         let st = STATE.lock().unwrap();
         (st.data_dir.clone(), st.credentials.clone())
@@ -130,12 +182,20 @@ pub async fn connect(http: &reqwest::Client, token: &str) -> anyhow::Result<Stri
     Ok(name)
 }
 
-pub fn now_playing(http: &reqwest::Client, s: &Listen) -> impl Future<Output = ()> + Send + 'static {
+pub fn now_playing(
+    http: &reqwest::Client,
+    s: &Listen,
+) -> impl Future<Output = ()> + Send + 'static {
     let (http, s) = (http.clone(), s.clone());
-    now_playing_with(&STATE, move |session| async move { send_now_playing(&http, &s, &session).await })
+    now_playing_with(&STATE, move |session| async move {
+        send_now_playing(&http, &s, &session).await
+    })
 }
 
-fn now_playing_with<F: Future<Output = anyhow::Result<()>> + Send>(state: &Mutex<State>, send: impl FnOnce(Arc<Session>) -> F + Send) -> impl Future<Output = ()> + Send {
+fn now_playing_with<F: Future<Output = anyhow::Result<()>> + Send>(
+    state: &Mutex<State>,
+    send: impl FnOnce(Arc<Session>) -> F + Send,
+) -> impl Future<Output = ()> + Send {
     let session = state.lock().unwrap().session.clone();
     async move {
         let Some(session) = session else { return };
@@ -150,8 +210,13 @@ fn now_playing_with<F: Future<Output = anyhow::Result<()>> + Send>(state: &Mutex
     }
 }
 
-async fn send_now_playing(http: &reqwest::Client, s: &Listen, session: &Session) -> anyhow::Result<()> {
-    let body = json!({ "listen_type": "playing_now", "payload": [{ "track_metadata": metadata(s) }] });
+async fn send_now_playing(
+    http: &reqwest::Client,
+    s: &Listen,
+    session: &Session,
+) -> anyhow::Result<()> {
+    let body =
+        json!({ "listen_type": "playing_now", "payload": [{ "track_metadata": metadata(s) }] });
     submit(http, &session.token, &body).await
 }
 
@@ -215,7 +280,9 @@ fn listen_with<F: Future<Output = anyhow::Result<()>> + Send>(
                         break;
                     }
                     // ListenBrainz will never take these: don't let them hold up the rest.
-                    Some(400) => log::warn!("listenbrainz: dropping {count} rejected listen(s): {e:#}"),
+                    Some(400) => {
+                        log::warn!("listenbrainz: dropping {count} rejected listen(s): {e:#}")
+                    }
                     // Offline, rate limited or ListenBrainz trouble: keep them for next time.
                     _ => {
                         log::warn!("listenbrainz: submit failed, keeping {count} for later: {e:#}");
@@ -231,7 +298,8 @@ fn listen_with<F: Future<Output = anyhow::Result<()>> + Send>(
 
 fn persist_queue(st: &State) {
     if let Some(session) = &st.session
-        && let Err(e) = QueueFile(st.data_dir.join("listenbrainz_queue.json")).save(&session.name, &st.queue)
+        && let Err(e) =
+            QueueFile(st.data_dir.join("listenbrainz_queue.json")).save(&session.name, &st.queue)
     {
         log::warn!("listenbrainz: couldn't save queued plays: {e:#}");
     }
@@ -239,8 +307,8 @@ fn persist_queue(st: &State) {
 
 fn metadata(l: &Listen) -> Value {
     let mut info = json!({
-        "media_player": "ytm-rs",
-        "submission_client": "ytm-rs",
+        "media_player": "TiyaMusic",
+        "submission_client": "TiyaMusic",
         "submission_client_version": env!("CARGO_PKG_VERSION"),
         "music_service": "music.youtube.com",
         "music_service_name": "YouTube Music",
@@ -258,7 +326,10 @@ fn metadata(l: &Listen) -> Value {
 
 /// "single" for one listen, "import" for a backlog.
 fn listens_body(batch: &[Listen]) -> Value {
-    let payload: Vec<Value> = batch.iter().map(|l| json!({ "listened_at": l.timestamp, "track_metadata": metadata(l) })).collect();
+    let payload: Vec<Value> = batch
+        .iter()
+        .map(|l| json!({ "listened_at": l.timestamp, "track_metadata": metadata(l) }))
+        .collect();
     json!({ "listen_type": if batch.len() == 1 { "single" } else { "import" }, "payload": payload })
 }
 
@@ -274,19 +345,40 @@ impl std::fmt::Display for ApiError {
 impl std::error::Error for ApiError {}
 
 async fn submit(http: &reqwest::Client, token: &str, body: &Value) -> anyhow::Result<()> {
-    let resp = http.post(format!("{ROOT}submit-listens")).header("Authorization", format!("Token {token}")).json(body).timeout(Duration::from_secs(20)).send().await?;
+    let resp = http
+        .post(format!("{ROOT}submit-listens"))
+        .header("Authorization", format!("Token {token}"))
+        .json(body)
+        .timeout(Duration::from_secs(20))
+        .send()
+        .await?;
     let status = resp.status();
     if status.is_success() {
         return Ok(());
     }
     let v: Value = resp.json().await.unwrap_or_default();
-    Err(ApiError(status.as_u16(), v["error"].as_str().unwrap_or(status.canonical_reason().unwrap_or_default()).to_owned()).into())
+    Err(ApiError(
+        status.as_u16(),
+        v["error"]
+            .as_str()
+            .unwrap_or(status.canonical_reason().unwrap_or_default())
+            .to_owned(),
+    )
+    .into())
 }
 
 #[cfg(test)]
 mod race_tests {
-    crate::scrobble_tests::service_tests!(listen_with, token, "listenbrainz_queue.json", 401, (), true,
-        Listen { video_id: "test".into(), }
+    crate::scrobble_tests::service_tests!(
+        listen_with,
+        token,
+        "listenbrainz_queue.json",
+        401,
+        (),
+        true,
+        Listen {
+            video_id: "test".into(),
+        }
     );
 }
 
@@ -295,7 +387,14 @@ mod tests {
     use super::*;
 
     fn listen(album: Option<&str>, duration: Option<u32>) -> Listen {
-        Listen { artist: "Artist".into(), track: "Song".into(), album: album.map(Into::into), duration, timestamp: 1_700_000_000, video_id: "abc123".into() }
+        Listen {
+            artist: "Artist".into(),
+            track: "Song".into(),
+            album: album.map(Into::into),
+            duration,
+            timestamp: 1_700_000_000,
+            video_id: "abc123".into(),
+        }
     }
 
     #[test]
@@ -307,8 +406,14 @@ mod tests {
         assert_eq!(p["track_metadata"]["artist_name"], "Artist");
         assert_eq!(p["track_metadata"]["track_name"], "Song");
         assert_eq!(p["track_metadata"]["release_name"], "Album");
-        assert_eq!(p["track_metadata"]["additional_info"]["duration_ms"], 200_000);
-        assert_eq!(p["track_metadata"]["additional_info"]["origin_url"], "https://music.youtube.com/watch?v=abc123");
+        assert_eq!(
+            p["track_metadata"]["additional_info"]["duration_ms"],
+            200_000
+        );
+        assert_eq!(
+            p["track_metadata"]["additional_info"]["origin_url"],
+            "https://music.youtube.com/watch?v=abc123"
+        );
         let two = listens_body(&[listen(None, None), listen(None, None)]);
         assert_eq!(two["listen_type"], "import");
         assert_eq!(two["payload"].as_array().unwrap().len(), 2);

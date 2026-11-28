@@ -14,7 +14,11 @@ use super::{Action, App, Dialog, LibTab, NpTab, Page, Unlike, jam, palette, tran
 
 impl App {
     pub(super) fn heard_like_action(&self, like: bool) -> Option<Action> {
-        Some(Action::LikeHeard { like, video_id: self.playing_id()?.to_owned(), generation: self.generation })
+        Some(Action::LikeHeard {
+            like,
+            video_id: self.playing_id()?.to_owned(),
+            generation: self.generation,
+        })
     }
 
     fn request_unlike(&mut self, unlike: Unlike) {
@@ -25,24 +29,38 @@ impl App {
         match unlike {
             Unlike::Track(track) => {
                 if let Some(id) = track.stands_for.clone() {
-                    let video = Track { id, video: true, stands_for: None, ..track.clone() };
+                    let video = Track {
+                        id,
+                        video: true,
+                        stands_for: None,
+                        ..track.clone()
+                    };
                     self.unlike_versions(track, video);
                     return;
                 }
-                let send = Req::Like { video_id: track.id.clone(), like: false };
+                let send = Req::Like {
+                    video_id: track.id.clone(),
+                    like: false,
+                };
                 self.unlike_soon(vec![track], send);
             }
             Unlike::Versions(song, video) => self.unlike_versions(song, video),
             Unlike::Selection(tracks) => self.set_many_likes(tracks, false),
             Unlike::Rating(track) => {
-                let send = Req::RemoveRating { video_id: track.id.clone(), was_disliked: false };
+                let send = Req::RemoveRating {
+                    video_id: track.id.clone(),
+                    was_disliked: false,
+                };
                 self.unlike_soon(vec![track], send);
             }
         }
     }
 
     fn unlike_versions(&mut self, song: Track, video: Track) {
-        let send = Req::UnlikeBoth { song: song.id.clone(), video: video.id.clone() };
+        let send = Req::UnlikeBoth {
+            song: song.id.clone(),
+            video: video.id.clone(),
+        };
         self.unlike_soon(vec![song, video], send);
     }
 
@@ -55,11 +73,27 @@ impl App {
         if like && tracks.iter().any(|t| self.unliking_soon(&t.id)) {
             self.undo();
         }
-        let tracks: Vec<Track> = tracks.into_iter().filter(|t| self.liked.contains(&t.id) != like).collect();
-        if tracks.is_empty() { return; }
-        let stand_ins = tracks.iter().filter(|_| !like).filter_map(|t| Some((t.id.clone(), t.stands_for.clone()?))).collect();
-        let versions = UnlikeVersions { stand_ins, ..Default::default() };
-        let send = Req::LikeMany { video_ids: tracks.iter().map(|t| t.id.clone()).collect(), like, versions };
+        let tracks: Vec<Track> = tracks
+            .into_iter()
+            .filter(|t| self.liked.contains(&t.id) != like)
+            .collect();
+        if tracks.is_empty() {
+            return;
+        }
+        let stand_ins = tracks
+            .iter()
+            .filter(|_| !like)
+            .filter_map(|t| Some((t.id.clone(), t.stands_for.clone()?)))
+            .collect();
+        let versions = UnlikeVersions {
+            stand_ins,
+            ..Default::default()
+        };
+        let send = Req::LikeMany {
+            video_ids: tracks.iter().map(|t| t.id.clone()).collect(),
+            like,
+            versions,
+        };
         if !like {
             return self.unlike_soon(tracks, send);
         }
@@ -82,7 +116,12 @@ impl App {
         };
         match a {
             // Clicking the song that's already playing pauses/resumes it, not restart it.
-            Action::Play(tracks, i) | Action::PlayFound(tracks, i) if tracks.get(i).is_some_and(|t| self.current_id() == Some(t.id.as_str())) && self.resume_at.is_none() => {
+            Action::Play(tracks, i) | Action::PlayFound(tracks, i)
+                if tracks
+                    .get(i)
+                    .is_some_and(|t| self.current_id() == Some(t.id.as_str()))
+                    && self.resume_at.is_none() =>
+            {
                 self.toggle()
             }
             Action::PlayFound(tracks, i) => {
@@ -102,7 +141,11 @@ impl App {
             Action::TogglePlay => self.toggle(),
             Action::TransferPick(t) => transfer::use_pick(self, t),
             // Kept already: at once. A playlist that isn't starts with its first page.
-            Action::PlayCollection(Target::Album(id) | Target::Playlist(id), shuffle) if self.opened(&id).is_some() => self.play_opened(id, shuffle),
+            Action::PlayCollection(Target::Album(id) | Target::Playlist(id), shuffle)
+                if self.opened(&id).is_some() =>
+            {
+                self.play_opened(id, shuffle)
+            }
             Action::PlayCollection(target, shuffle) => {
                 self.toast(crate::tr!("status-starting-playback"));
                 self.drop_pending_play();
@@ -116,12 +159,21 @@ impl App {
             // Radio from the song playing: it goes on playing, and the radio replaces what
             // was to come, as YouTube Music's Start radio does. Clicking its card (which
             // starts a song's radio) does the same rather than starting it over.
-            Action::Open(Target::Song(t)) | Action::Radio(t) if self.current_id() == Some(t.id.as_str()) || self.playing_id() == Some(t.id.as_str()) => {
-                let Some(cur) = self.queue.keep_current() else { return };
+            Action::Open(Target::Song(t)) | Action::Radio(t)
+                if self.current_id() == Some(t.id.as_str())
+                    || self.playing_id() == Some(t.id.as_str()) =>
+            {
+                let Some(cur) = self.queue.keep_current() else {
+                    return;
+                };
                 self.queue_source = None;
                 if !self.radio_pending {
                     self.radio_pending = true;
-                    self.backend.request(Req::Radio { song_of: self.song_of(&cur), seed: cur.id, smart: false });
+                    self.backend.request(Req::Radio {
+                        song_of: self.song_of(&cur),
+                        seed: cur.id,
+                        smart: false,
+                    });
                 }
             }
             Action::Open(Target::Song(t)) | Action::Radio(t) => {
@@ -129,16 +181,23 @@ impl App {
                 self.play_for_radio(t.clone());
                 if !self.radio_pending {
                     self.radio_pending = true;
-                    self.backend.request(Req::Radio { song_of: self.song_of(&t), seed: t.id, smart: false });
+                    self.backend.request(Req::Radio {
+                        song_of: self.song_of(&t),
+                        seed: t.id,
+                        smart: false,
+                    });
                 }
             }
             Action::Open(Target::Album(id)) => self.go(Page::Album(id)),
             // Library › Songs is a tab, not a playlist page.
-            Action::Open(Target::Playlist(id)) if id == LIBRARY_SONGS => self.go(Page::Library(LibTab::Saved)),
+            Action::Open(Target::Playlist(id)) if id == LIBRARY_SONGS => {
+                self.go(Page::Library(LibTab::Saved))
+            }
             Action::Open(Target::Playlist(id)) => self.go(Page::Playlist(id)),
             Action::Open(Target::Artist(id)) => self.go(Page::Artist(id)),
             Action::OpenLink(link, queue) => self.open_link(link, queue),
-            Action::PlayNext(t) | Action::Enqueue(t) | Action::QueueInsert { track: t, .. } if self.explicit_hidden(&t) => {}
+            Action::PlayNext(t) | Action::Enqueue(t) | Action::QueueInsert { track: t, .. }
+                if self.explicit_hidden(&t) => {}
             Action::PlayNext(t) => {
                 let start = self.queue.play_next(t);
                 self.toast(crate::tr!("status-playing-next"));
@@ -185,7 +244,9 @@ impl App {
                 self.prefetch_next();
             }
             Action::QueueMove { from, gap, id } => {
-                if self.queue.tracks.get(from).is_some_and(|t| t.id == id) && self.queue.move_track(from, gap) {
+                if self.queue.tracks.get(from).is_some_and(|t| t.id == id)
+                    && self.queue.move_track(from, gap)
+                {
                     self.prefetch_next();
                 }
             }
@@ -195,7 +256,11 @@ impl App {
                 // song's music video goes with Video off; Video on leaves a song be.
                 if self.show_video == self.current().is_some_and(Track::has_video) {
                     self.play_listed_upload();
-                } else if !self.show_video && self.current().is_some_and(|t| t.music_video) && self.play_songs && !self.jam.active() {
+                } else if !self.show_video
+                    && self.current().is_some_and(|t| t.music_video)
+                    && self.play_songs
+                    && !self.jam.active()
+                {
                     self.play_song_version();
                 }
             }
@@ -236,18 +301,32 @@ impl App {
                 }
                 // Optimistic: update the like state and the cached Liked songs list now.
                 self.set_liked(std::slice::from_ref(&t), true);
-                self.backend.request(Req::Like { video_id: t.id, like: true });
+                self.backend.request(Req::Like {
+                    video_id: t.id,
+                    like: true,
+                });
             }
             // The heart of what's playing stands for both a music video and the song version
             // standing in for it: taking it away takes both likes, whichever are there.
-            Action::LikeHeard { like, video_id, generation } => {
+            Action::LikeHeard {
+                like,
+                video_id,
+                generation,
+            } => {
                 if generation != self.generation || self.playing_id() != Some(video_id.as_str()) {
                     return;
                 }
-                let Some(heard) = self.playing_track().cloned() else { return };
+                let Some(heard) = self.playing_track().cloned() else {
+                    return;
+                };
                 let video = self.playing_as().and(self.current()).cloned();
                 // Liked again while its unlike waits: both come back as they were.
-                if like && [Some(&heard), video.as_ref()].into_iter().flatten().any(|t| self.unliking_soon(&t.id)) {
+                if like
+                    && [Some(&heard), video.as_ref()]
+                        .into_iter()
+                        .flatten()
+                        .any(|t| self.unliking_soon(&t.id))
+                {
                     return self.undo();
                 }
                 match video.filter(|_| !like) {
@@ -258,17 +337,31 @@ impl App {
             Action::LikeMany(tracks, false) => self.request_unlike(Unlike::Selection(tracks)),
             Action::LikeMany(tracks, true) => self.set_many_likes(tracks, true),
             Action::Dislike(t) => {
-                if !self.logged_in { self.toast(crate::tr!("status-sign-in-rate")); return; }
+                if !self.logged_in {
+                    self.toast(crate::tr!("status-sign-in-rate"));
+                    return;
+                }
                 let id = Some(t.id.as_str());
-                let skip_generation = (!self.jam.guest() && (self.current_id() == id || self.playing_id() == id)).then_some(self.generation);
+                let skip_generation = (!self.jam.guest()
+                    && (self.current_id() == id || self.playing_id() == id))
+                    .then_some(self.generation);
                 self.rating(|id| id == t.id);
                 self.set_liked(std::slice::from_ref(&t), false);
-                self.backend.request(Req::Dislike { video_id: t.id, skip_generation });
+                self.backend.request(Req::Dislike {
+                    video_id: t.id,
+                    skip_generation,
+                });
             }
             Action::RemoveDislike(video_id) => {
-                if !self.logged_in { self.toast(crate::tr!("status-sign-in-rate")); return; }
+                if !self.logged_in {
+                    self.toast(crate::tr!("status-sign-in-rate"));
+                    return;
+                }
                 self.rating(|id| id == video_id);
-                self.backend.request(Req::RemoveRating { video_id, was_disliked: true });
+                self.backend.request(Req::RemoveRating {
+                    video_id,
+                    was_disliked: true,
+                });
             }
             Action::RemoveLike(track) => self.request_unlike(Unlike::Rating(track)),
             Action::Share(target) => {
@@ -282,22 +375,45 @@ impl App {
                 }
             }
             Action::Download(track) => {
-                self.toast(crate::tr!("status-downloading", title = track.title.as_str()));
+                self.toast(crate::tr!(
+                    "status-downloading",
+                    title = track.title.as_str()
+                ));
                 // The song version playing for a music video: that video plays the file too.
-                let for_video = if self.playing_as().is_some_and(|s| s.id == track.id && !s.has_video()) { self.current_id().map(str::to_owned) } else { None };
+                let for_video = if self
+                    .playing_as()
+                    .is_some_and(|s| s.id == track.id && !s.has_video())
+                {
+                    self.current_id().map(str::to_owned)
+                } else {
+                    None
+                };
                 self.backend.request(Req::Download { track, for_video });
             }
             Action::DownloadMany(target, title, tracks) => {
-                self.backend.request(Req::DownloadMany { target, title, tracks, confirmed: false });
+                self.backend.request(Req::DownloadMany {
+                    target,
+                    title,
+                    tracks,
+                    confirmed: false,
+                });
             }
             Action::CancelDownload(key) => self.backend.cancel_downloads(&key),
             Action::KeepDownloaded(id, on) => self.keep_downloaded(&id, on),
             Action::AddToPlaylist(tracks) => {
-                if self.logged_in { self.dialog = Some(Dialog::PickPlaylist { tracks, query: String::new() }); }
-                else { self.toast(crate::tr!("status-sign-in-edit")); }
+                if self.logged_in {
+                    self.dialog = Some(Dialog::PickPlaylist {
+                        tracks,
+                        query: String::new(),
+                    });
+                } else {
+                    self.toast(crate::tr!("status-sign-in-edit"));
+                }
             }
             Action::RemoveFromPlaylist(mut rows) => {
-                let Some(c) = self.current_collection().filter(|c| c.owned && !c.is_album) else { return };
+                let Some(c) = self.current_collection().filter(|c| c.owned && !c.is_album) else {
+                    return;
+                };
                 rows.sort_unstable();
                 rows.dedup();
                 rows.retain(|&i| c.set_ids.get(i).is_some_and(Option::is_some));
@@ -305,7 +421,15 @@ impl App {
                     self.toast(crate::tr!("status-playlist-reload"));
                     return;
                 }
-                let items: Vec<(String, String)> = rows.iter().map(|&i| (c.tracks[i].id.clone(), c.set_ids[i].clone().unwrap_or_default())).collect();
+                let items: Vec<(String, String)> = rows
+                    .iter()
+                    .map(|&i| {
+                        (
+                            c.tracks[i].id.clone(),
+                            c.set_ids[i].clone().unwrap_or_default(),
+                        )
+                    })
+                    .collect();
                 let playlist = c.id.clone();
                 let taken = lists::taken(c, &rows);
                 // Optimistic: drop the rows now. YouTube Music is told once the Undo is gone,
@@ -315,7 +439,13 @@ impl App {
                 self.lists.edits.remove(&playlist, &items);
                 self.sync_card_count(&playlist);
                 self.selection.clear();
-                self.toast_undo(crate::tr!("status-removed-playlist"), Undo::Removal { id: playlist, rows: taken });
+                self.toast_undo(
+                    crate::tr!("status-removed-playlist"),
+                    Undo::Removal {
+                        id: playlist,
+                        rows: taken,
+                    },
+                );
             }
             Action::PlaylistMove { from, gap, id } => {
                 // A load that started during the drag would answer with the old order.
@@ -325,24 +455,40 @@ impl App {
                 if let Some(list) = self.page_list().map(str::to_owned) {
                     self.settle_removal(&list);
                 }
-                let Some(c) = self.current_collection().filter(|c| c.owned && !c.is_album && c.tracks.get(from).is_some_and(|t| t.id == id)) else { return };
+                let Some(c) = self.current_collection().filter(|c| {
+                    c.owned && !c.is_album && c.tracks.get(from).is_some_and(|t| t.id == id)
+                }) else {
+                    return;
+                };
                 let playlist_id = c.id.clone();
                 match c.move_row(from, gap) {
                     Some((set_id, before)) => {
                         // Picked rows go by number.
                         self.selection.clear();
                         let move_id = self.lists.move_sent(&playlist_id);
-                        self.backend.request(Req::MoveInPlaylist { playlist_id, move_id, set_id, before });
+                        self.backend.request(Req::MoveInPlaylist {
+                            playlist_id,
+                            move_id,
+                            set_id,
+                            before,
+                        });
                     }
                     None => self.toast(crate::tr!("status-playlist-reload")),
                 }
             }
             Action::NewPlaylist(tracks) => {
-                if self.logged_in { self.dialog = Some(Dialog::NewPlaylist { title: String::new(), tracks }); }
-                else { self.toast(crate::tr!("status-sign-in-create")); }
+                if self.logged_in {
+                    self.dialog = Some(Dialog::NewPlaylist {
+                        title: String::new(),
+                        tracks,
+                    });
+                } else {
+                    self.toast(crate::tr!("status-sign-in-create"));
+                }
             }
             Action::SortPlaylist(id, actions) => {
-                self.sorting.insert(id.clone(), super::lists::SortWait::new(actions.clone()));
+                self.sorting
+                    .insert(id.clone(), super::lists::SortWait::new(actions.clone()));
                 self.backend.request(Req::SortPlaylist { id, actions });
             }
             Action::EditPlaylist => {
@@ -351,30 +497,52 @@ impl App {
                 self.picked_cover = Default::default();
                 if let Some(c) = self.current_collection().filter(|c| !c.is_album) {
                     self.dialog = Some(Dialog::EditPlaylist {
-                        id: c.id.clone(), title: c.title.clone(), description: c.description.clone().unwrap_or_default(), privacy: None,
-                        thumbs: c.thumbs.clone(), cover: None,
+                        id: c.id.clone(),
+                        title: c.title.clone(),
+                        description: c.description.clone().unwrap_or_default(),
+                        privacy: None,
+                        thumbs: c.thumbs.clone(),
+                        cover: None,
                     });
                 }
             }
             Action::Collaborate => {
-                if let Some(id) = self.current_collection().filter(|c| !c.is_album && c.owned).map(|c| c.id.clone()) {
+                if let Some(id) = self
+                    .current_collection()
+                    .filter(|c| !c.is_album && c.owned)
+                    .map(|c| c.id.clone())
+                {
                     self.backend.request(Req::Collaboration(id.clone()));
-                    self.dialog = Some(Dialog::Collaborate { id, info: None, busy: true, confirm_off: false });
+                    self.dialog = Some(Dialog::Collaborate {
+                        id,
+                        info: None,
+                        busy: true,
+                        confirm_off: false,
+                    });
                 }
             }
             Action::DeleteUpload(t) => {
                 if let Some(entity) = crate::ytm::upload_entity(&t.id) {
-                    self.dialog = Some(Dialog::ConfirmDeleteUpload { entity, title: t.title });
+                    self.dialog = Some(Dialog::ConfirmDeleteUpload {
+                        entity,
+                        title: t.title,
+                    });
                 }
             }
             Action::DeletePlaylist => {
                 if let Some(c) = self.current_collection().filter(|c| !c.is_album) {
-                    self.dialog = Some(Dialog::ConfirmDelete { id: c.id.clone(), title: c.title.clone() });
+                    self.dialog = Some(Dialog::ConfirmDelete {
+                        id: c.id.clone(),
+                        title: c.title.clone(),
+                    });
                 }
             }
             Action::SaveCollection(id, save) => {
-                if self.logged_in { self.backend.request(Req::SaveCollection { id, save }); }
-                else { self.toast(crate::tr!("status-sign-in-save")); }
+                if self.logged_in {
+                    self.backend.request(Req::SaveCollection { id, save });
+                } else {
+                    self.toast(crate::tr!("status-sign-in-save"));
+                }
             }
             Action::Subscribe(on) => {
                 if !self.logged_in {
@@ -424,12 +592,22 @@ impl App {
     /// `tracks` are all of the playlist on screen that's still coming in: the rest follows.
     fn page_fill(&self, tracks: &[Track]) -> Option<QueueFill> {
         let id = self.page_list().filter(|id| self.receiving(id))?;
-        let o = self.opened(id).filter(|o| o.c.tracks.len() == tracks.len())?;
-        Some(QueueFill { id: id.to_owned(), load: o.load, ran_out: false })
+        let o = self
+            .opened(id)
+            .filter(|o| o.c.tracks.len() == tracks.len())?;
+        Some(QueueFill {
+            id: id.to_owned(),
+            load: o.load,
+            ran_out: false,
+        })
     }
 
     fn open_link(&mut self, link: Link, queue: bool) {
-        let known = self.link_preview.take().filter(|(l, _)| *l == link).and_then(|(_, song)| song.ok());
+        let known = self
+            .link_preview
+            .take()
+            .filter(|(l, _)| *l == link)
+            .and_then(|(_, song)| song.ok());
         if crate::link::parse(&self.search_text).is_some() {
             self.reset_search();
         }
@@ -443,7 +621,12 @@ impl App {
             (Link::Jam(code), _) => return jam::open_link(self, code.clone()),
             (Link::Song { .. }, Some(t)) if queue => return self.apply(Action::Enqueue(t)),
             (Link::Song { list: None, .. }, Some(t)) => return self.play_linked(t),
-            (Link::Song { .. }, _) if queue => return self.backend.request(Req::Link { link, to: LinkUse::Queue }),
+            (Link::Song { .. }, _) if queue => {
+                return self.backend.request(Req::Link {
+                    link,
+                    to: LinkUse::Queue,
+                });
+            }
             (Link::Song { list, .. }, _) => {
                 // A whole playlist takes a moment.
                 if list.is_some() {
@@ -454,13 +637,19 @@ impl App {
             (Link::Resolve(_), _) => {}
         }
         self.link_pending = Some(link.clone());
-        self.backend.request(Req::Link { link, to: LinkUse::Open });
+        self.backend.request(Req::Link {
+            link,
+            to: LinkUse::Open,
+        });
     }
 
     /// The song of a link: as from its card, but one that's on and paused goes on too.
     pub(super) fn play_linked(&mut self, t: Track) {
         let hidden = self.hide_explicit && t.explicit;
-        let paused = !hidden && !self.playing() && !self.jam.guest() && [self.current_id(), self.playing_id()].contains(&Some(t.id.as_str()));
+        let paused = !hidden
+            && !self.playing()
+            && !self.jam.guest()
+            && [self.current_id(), self.playing_id()].contains(&Some(t.id.as_str()));
         self.drop_pending_play();
         self.apply(Action::Open(Target::Song(t)));
         if paused {
@@ -478,7 +667,8 @@ impl App {
         // In a text box, Ctrl+arrows move the cursor by words (and lines) instead; on a
         // focused button or slider they still skip and change the volume.
         let editing = ctx.text_edit_focused();
-        let backup_prompt_open = self.backup_prompt == super::BackupPrompt::Open && self.dialog.is_none();
+        let backup_prompt_open =
+            self.backup_prompt == super::BackupPrompt::Open && self.dialog.is_none();
         let i = ctx.input(|i| {
             // Once per press, and not with Ctrl+F and the like, which mean something else.
             let k = |key: egui::Key| {
@@ -512,19 +702,41 @@ impl App {
                 !editing && i.modifiers.command && !i.modifiers.shift && i.key_pressed(egui::Key::Z),
             )
         });
-        let (space, back, fwd, next, prev, lyr, full, esc, vol_up, vol_down, mini, refresh, quit, undo) = i;
+        let (
+            space,
+            back,
+            fwd,
+            next,
+            prev,
+            lyr,
+            full,
+            esc,
+            vol_up,
+            vol_down,
+            mini,
+            refresh,
+            quit,
+            undo,
+        ) = i;
         // ← and → seek, unless something on screen has them: a focused widget moves the
         // focus with them (or its cursor, in a text box), and a menu, a dialog or the
         // palette is in front of the player.
-        let covered = self.palette.is_open() || self.dialog.is_some() || egui::Popup::is_any_open(ctx) || ctx.memory(|m| m.top_modal_layer()).is_some();
+        let covered = self.palette.is_open()
+            || self.dialog.is_some()
+            || egui::Popup::is_any_open(ctx)
+            || ctx.memory(|m| m.top_modal_layer()).is_some();
         if !typing && !covered {
             let seeks: Vec<(bool, bool)> = ctx.input(|i| {
                 i.events
                     .iter()
                     .filter_map(|e| match e {
-                        egui::Event::Key { key: key @ (egui::Key::ArrowLeft | egui::Key::ArrowRight), pressed: true, repeat, modifiers, .. } if modifiers.is_none() => {
-                            Some((*key == egui::Key::ArrowLeft, *repeat))
-                        }
+                        egui::Event::Key {
+                            key: key @ (egui::Key::ArrowLeft | egui::Key::ArrowRight),
+                            pressed: true,
+                            repeat,
+                            modifiers,
+                            ..
+                        } if modifiers.is_none() => Some((*key == egui::Key::ArrowLeft, *repeat)),
                         _ => None,
                     })
                     .collect()
@@ -544,8 +756,11 @@ impl App {
         }
         // The mini player has no pages or now playing to go to, nor does a window on
         // its way back until it's there.
-        let (back, fwd, lyr, full, esc, refresh) =
-            if self.mini.busy() { (false, false, false, false, false, false) } else { (back, fwd, lyr, full, esc, refresh) };
+        let (back, fwd, lyr, full, esc, refresh) = if self.mini.busy() {
+            (false, false, false, false, false, false)
+        } else {
+            (back, fwd, lyr, full, esc, refresh)
+        };
         if refresh {
             self.refresh();
         }
@@ -614,12 +829,20 @@ impl App {
 
     /// In now playing the queue is its Up next panel; elsewhere, the side panel.
     pub(super) fn queue_shown(&self) -> bool {
-        if self.np_open { self.np_tab == NpTab::UpNext } else { self.queue_open }
+        if self.np_open {
+            self.np_tab == NpTab::UpNext
+        } else {
+            self.queue_open
+        }
     }
 
     pub(super) fn toggle_queue(&mut self) {
         if self.np_open {
-            self.np_tab = if self.queue_shown() { NpTab::Art } else { NpTab::UpNext };
+            self.np_tab = if self.queue_shown() {
+                NpTab::Art
+            } else {
+                NpTab::UpNext
+            };
         } else {
             self.queue_open = !self.queue_open;
         }
@@ -679,7 +902,10 @@ pub(super) fn shareable(target: &Target) -> bool {
 fn share_url(target: &Target) -> String {
     match target {
         Target::Song(t) => format!("https://music.youtube.com/watch?v={}", t.id),
-        Target::Playlist(id) => format!("https://music.youtube.com/playlist?list={}", crate::ytm::list_id(id)),
+        Target::Playlist(id) => format!(
+            "https://music.youtube.com/playlist?list={}",
+            crate::ytm::list_id(id)
+        ),
         Target::Album(id) => format!("https://music.youtube.com/browse/{id}"),
         Target::Artist(id) => format!("https://music.youtube.com/channel/{id}"),
     }
@@ -713,7 +939,8 @@ impl Subscriptions {
     pub(super) fn finish(&mut self, channel: &str, on: bool, ok: bool) -> bool {
         self.running = None;
         let now = on == ok;
-        self.settled.insert(channel.to_owned(), (now, Instant::now()));
+        self.settled
+            .insert(channel.to_owned(), (now, Instant::now()));
         now
     }
 
@@ -737,7 +964,10 @@ mod subscription_tests {
         let mut s = Subscriptions::default();
         assert!(s.start("UCa", true));
         assert!(s.busy());
-        assert!(!s.start("UCa", false), "a click while one runs does nothing");
+        assert!(
+            !s.start("UCa", false),
+            "a click while one runs does nothing"
+        );
         assert!(!s.start("UCb", true));
         assert!(s.finish("UCa", true, true));
         assert!(!s.busy());
@@ -751,16 +981,28 @@ mod subscription_tests {
     fn earlier_pages_dont_undo_a_change() {
         let mut s = Subscriptions::default();
         let before = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
-        assert!(s.shown("UCa", true, before), "nothing changed here: the page says");
+        assert!(
+            s.shown("UCa", true, before),
+            "nothing changed here: the page says"
+        );
         s.start("UCa", true);
         // Under way: what was asked, whenever the page was fetched.
         assert!(s.shown("UCa", false, before));
         assert!(s.shown("UCa", false, Instant::now()));
-        assert!(!s.shown("UCb", false, before), "another channel: the page says");
+        assert!(
+            !s.shown("UCb", false, before),
+            "another channel: the page says"
+        );
         s.finish("UCa", true, true);
-        assert!(s.shown("UCa", false, before), "asked before the answer: the answer stands");
+        assert!(
+            s.shown("UCa", false, before),
+            "asked before the answer: the answer stands"
+        );
         let after = Instant::now() + Duration::from_secs(1);
-        assert!(!s.shown("UCa", false, after), "asked after it: the page says");
+        assert!(
+            !s.shown("UCa", false, after),
+            "asked after it: the page says"
+        );
         // A refused unsubscribe leaves it subscribed, over a page from before it.
         s.start("UCa", false);
         s.finish("UCa", false, false);
@@ -774,19 +1016,44 @@ mod share_tests {
 
     #[test]
     fn shares_youtube_music_urls() {
-        let song = Track { id: "abc123".into(), title: String::new(), artists: vec![], ..Default::default() };
-        assert_eq!(share_url(&Target::Song(song)), "https://music.youtube.com/watch?v=abc123");
-        assert_eq!(share_url(&Target::Playlist("PL123".into())), "https://music.youtube.com/playlist?list=PL123");
+        let song = Track {
+            id: "abc123".into(),
+            title: String::new(),
+            artists: vec![],
+            ..Default::default()
+        };
+        assert_eq!(
+            share_url(&Target::Song(song)),
+            "https://music.youtube.com/watch?v=abc123"
+        );
+        assert_eq!(
+            share_url(&Target::Playlist("PL123".into())),
+            "https://music.youtube.com/playlist?list=PL123"
+        );
         // A podcast show is shared as its playlist.
-        assert_eq!(share_url(&Target::Playlist("MPSPPL123".into())), "https://music.youtube.com/playlist?list=PL123");
-        assert_eq!(share_url(&Target::Album("MPRE123".into())), "https://music.youtube.com/browse/MPRE123");
-        assert_eq!(share_url(&Target::Artist("UC123".into())), "https://music.youtube.com/channel/UC123");
+        assert_eq!(
+            share_url(&Target::Playlist("MPSPPL123".into())),
+            "https://music.youtube.com/playlist?list=PL123"
+        );
+        assert_eq!(
+            share_url(&Target::Album("MPRE123".into())),
+            "https://music.youtube.com/browse/MPRE123"
+        );
+        assert_eq!(
+            share_url(&Target::Artist("UC123".into())),
+            "https://music.youtube.com/channel/UC123"
+        );
     }
 
     #[test]
     fn uploaded_albums_and_artists_have_no_link_to_share() {
-        assert!(!shareable(&Target::Artist("FEmusic_library_privately_owned_artist_detaila_po_CICr2crg7OWpchIIY29sZHBsYXk".into())));
-        assert!(!shareable(&Target::Album("FEmusic_library_privately_owned_release_detailb_po_CICr2crg7OWpchIOZ2hvc3Qgc3Rvcmllcw".into())));
+        assert!(!shareable(&Target::Artist(
+            "FEmusic_library_privately_owned_artist_detaila_po_CICr2crg7OWpchIIY29sZHBsYXk".into()
+        )));
+        assert!(!shareable(&Target::Album(
+            "FEmusic_library_privately_owned_release_detailb_po_CICr2crg7OWpchIOZ2hvc3Qgc3Rvcmllcw"
+                .into()
+        )));
         assert!(shareable(&Target::Artist("UC123".into())));
         assert!(shareable(&Target::Album("MPRE123".into())));
     }

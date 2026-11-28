@@ -1,11 +1,11 @@
-# Contributing to ytm-rs
+# Contributing to TiyaMusic
 
 Thanks for helping out! Bug reports, ideas, fixes, features and translations are all welcome.
 
 ## Issues and questions
 
-- **Bugs and ideas:** [open an issue](https://github.com/grapedjuice/ytm-rs/issues/new/choose) with the bug report or feature request form. For a bug, say what you did, what you expected and what happened, plus your OS and the app's version. A screenshot, clip or log helps a lot.
-- **Questions:** not sure something is a bug, or want to show your setup? Use [Discussions](https://github.com/grapedjuice/ytm-rs/discussions).
+- **Bugs and ideas:** [open an issue](https://github.com/jcksprwx/TiyaMusic/issues/new/choose) with the bug report or feature request form. For a bug, say what you did, what you expected and what happened, plus your OS and the app's version. A screenshot, clip or log helps a lot.
+- **Questions:** not sure something is a bug, or want to show your setup? Use [Discussions](https://github.com/jcksprwx/TiyaMusic/discussions).
 - Search the open issues first: your bug or idea may already be there.
 
 ## Before you start on code
@@ -45,11 +45,11 @@ Then run the app and try what you changed. Mention what you tried in the pull re
 
 Pull requests are labelled automatically: a `size:` label from the lines they change, and an `area:` label when the files make it obvious. Maintainers add the rest.
 
-Useful lists: [issues to pick up](https://github.com/grapedjuice/ytm-rs/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) · [issues not sorted yet](https://github.com/grapedjuice/ytm-rs/issues?q=is%3Aissue+is%3Aopen+no%3Alabel) · [pull requests ready for review](https://github.com/grapedjuice/ytm-rs/pulls?q=is%3Apr+is%3Aopen+draft%3Afalse+review%3Anone) · [small pull requests](https://github.com/grapedjuice/ytm-rs/pulls?q=is%3Apr+is%3Aopen+draft%3Afalse+label%3A%22size%3A+XS%22%2C%22size%3A+S%22)
+Useful lists: [issues to pick up](https://github.com/jcksprwx/TiyaMusic/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22%2C%22help+wanted%22) · [issues not sorted yet](https://github.com/jcksprwx/TiyaMusic/issues?q=is%3Aissue+is%3Aopen+no%3Alabel) · [pull requests ready for review](https://github.com/jcksprwx/TiyaMusic/pulls?q=is%3Apr+is%3Aopen+draft%3Afalse+review%3Anone) · [small pull requests](https://github.com/jcksprwx/TiyaMusic/pulls?q=is%3Apr+is%3Aopen+draft%3Afalse+label%3A%22size%3A+XS%22%2C%22size%3A+S%22)
 
 ## Translations
 
-Translations don't need Rust or a build. See [Translating ytm-rs](TRANSLATING.md).
+Translations don't need Rust or a build. See [Translating TiyaMusic](TRANSLATING.md).
 
 ## License
 

@@ -101,7 +101,10 @@ impl Provider {
     pub fn name(self) -> &'static str {
         match self {
             Provider::BLyricsRich | Provider::BLyricsSynced => "Better Lyrics",
-            Provider::UnisonRich | Provider::UnisonWord | Provider::UnisonSynced | Provider::UnisonPlain => "Unison",
+            Provider::UnisonRich
+            | Provider::UnisonWord
+            | Provider::UnisonSynced
+            | Provider::UnisonPlain => "Unison",
             Provider::BinimumRich | Provider::BinimumSynced => "BiniLyrics",
             Provider::PortatoRich => "Better Lyrics Portato",
             Provider::MusixmatchRich | Provider::MusixmatchSynced => "Musixmatch",
@@ -112,20 +115,32 @@ impl Provider {
     }
 
     pub fn is_unison(self) -> bool {
-        matches!(self, Provider::UnisonRich | Provider::UnisonWord | Provider::UnisonSynced | Provider::UnisonPlain)
+        matches!(
+            self,
+            Provider::UnisonRich
+                | Provider::UnisonWord
+                | Provider::UnisonSynced
+                | Provider::UnisonPlain
+        )
     }
 
     pub fn sync(self) -> SyncKind {
         match self {
-            Provider::BLyricsRich | Provider::UnisonRich | Provider::BinimumRich => SyncKind::Syllable,
-            Provider::UnisonWord | Provider::PortatoRich | Provider::MusixmatchRich => SyncKind::Word,
+            Provider::BLyricsRich | Provider::UnisonRich | Provider::BinimumRich => {
+                SyncKind::Syllable
+            }
+            Provider::UnisonWord | Provider::PortatoRich | Provider::MusixmatchRich => {
+                SyncKind::Word
+            }
             Provider::BLyricsSynced
             | Provider::UnisonSynced
             | Provider::BinimumSynced
             | Provider::LrclibSynced
             | Provider::LegatoSynced
             | Provider::MusixmatchSynced => SyncKind::Line,
-            Provider::UnisonPlain | Provider::LrclibPlain | Provider::YoutubePlain => SyncKind::Unsynced,
+            Provider::UnisonPlain | Provider::LrclibPlain | Provider::YoutubePlain => {
+                SyncKind::Unsynced
+            }
         }
     }
 }
@@ -204,18 +219,33 @@ impl UnisonCredit {
 }
 
 impl Lyrics {
-    fn new(provider: Provider, lines: Vec<Line>, language: Option<String>, songwriters: Vec<String>) -> Option<Self> {
+    fn new(
+        provider: Provider,
+        lines: Vec<Line>,
+        language: Option<String>,
+        songwriters: Vec<String>,
+    ) -> Option<Self> {
         if lines.is_empty() {
             return None;
         }
         let sync = derive_sync(&lines);
-        Some(Self { lines, sync, provider, language, songwriters, unison: None })
+        Some(Self {
+            lines,
+            sync,
+            provider,
+            language,
+            songwriters,
+            unison: None,
+        })
     }
 }
 
 /// `deriveSyncType`: richsync if any sung line has a part with a duration.
 fn derive_sync(lines: &[Line]) -> Sync {
-    if lines.iter().any(|l| !l.instrumental && l.parts.iter().any(|p| p.dur != 0)) {
+    if lines
+        .iter()
+        .any(|l| !l.instrumental && l.parts.iter().any(|p| p.dur != 0))
+    {
         Sync::Word
     } else if lines.iter().all(|l| l.start == 0) {
         Sync::None
@@ -238,28 +268,49 @@ impl LyricsSet {
     /// Unison lyrics saved before they carried its credit get one crediting Unison alone,
     /// linked to `video_id`'s page there: who submitted them comes with the next fresh look.
     pub fn credit_unison(&mut self, video_id: &str) {
-        for l in self.sources.iter_mut().filter(|l| l.provider.is_unison() && l.unison.is_none()) {
-            l.unison = Some(UnisonCredit { video_id: video_id.to_owned(), submitter: None });
+        for l in self
+            .sources
+            .iter_mut()
+            .filter(|l| l.provider.is_unison() && l.unison.is_none())
+        {
+            l.unison = Some(UnisonCredit {
+                video_id: video_id.to_owned(),
+                submitter: None,
+            });
         }
     }
 }
 
 /// Lyrics worth showing: some line is sung (the extension's `hideInstrumentalOnly`).
 pub fn usable(l: &Lyrics) -> bool {
-    l.lines.iter().any(|x| !x.instrumental && !x.text.trim().is_empty())
+    l.lines
+        .iter()
+        .any(|x| !x.instrumental && !x.text.trim().is_empty())
 }
 
 /// Sources that have lyrics for a song, in the listener's `order` (switched-off ones
 /// left out).
 pub fn available(order: &[(Provider, bool)], set: &LyricsSet) -> Vec<Provider> {
-    order.iter().filter(|(p, on)| *on && set.get(*p).is_some_and(usable)).map(|(p, _)| *p).collect()
+    order
+        .iter()
+        .filter(|(p, on)| *on && set.get(*p).is_some_and(usable))
+        .map(|(p, _)| *p)
+        .collect()
 }
 
 /// The source a song's lyrics come from: its pick when that has lyrics, else the first
 /// in the listener's order that does (`orderByPin`, then fall through on failure).
-pub fn choose(order: &[(Provider, bool)], pins: &HashMap<String, Provider>, video_id: &str, set: &LyricsSet) -> Option<Provider> {
+pub fn choose(
+    order: &[(Provider, bool)],
+    pins: &HashMap<String, Provider>,
+    video_id: &str,
+    set: &LyricsSet,
+) -> Option<Provider> {
     let available = available(order, set);
-    pins.get(video_id).filter(|p| available.contains(p)).copied().or_else(|| available.first().copied())
+    pins.get(video_id)
+        .filter(|p| available.contains(p))
+        .copied()
+        .or_else(|| available.first().copied())
 }
 
 /// Lyrics as LRC, a `[mm:ss.xx]` line each, for players that read timed lyrics from a
@@ -288,7 +339,9 @@ pub fn to_lrc(l: &Lyrics, shift_ms: i32) -> String {
         out.push(format!("{}{text}", stamp(line.start)));
         // A long quiet after this line that the lyrics don't mark: clear it at its end.
         let next = l.lines.get(i + 1);
-        let quiet = next.map_or(line.dur > 0, |n| !n.instrumental && line.dur > 0 && n.start - line.end() > 5000);
+        let quiet = next.map_or(line.dur > 0, |n| {
+            !n.instrumental && line.dur > 0 && n.start - line.end() > 5000
+        });
         if quiet {
             out.push(stamp(line.end()));
         }
@@ -298,7 +351,14 @@ pub fn to_lrc(l: &Lyrics, shift_ms: i32) -> String {
 
 /// The words, a sung line each.
 pub fn plain_words(l: &Lyrics) -> String {
-    l.lines.iter().filter(|l| !l.instrumental).map(|l| l.text.trim()).collect::<Vec<_>>().join("\n").trim().to_owned()
+    l.lines
+        .iter()
+        .filter(|l| !l.instrumental)
+        .map(|l| l.text.trim())
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned()
 }
 
 // ------------------------------------------------------------------- API client
@@ -332,7 +392,9 @@ pub struct Query<'a> {
 impl Client {
     pub fn new(http: reqwest::Client, data_dir: &Path) -> Self {
         let jwt_file = data_dir.join("lyrics_jwt");
-        let cached = std::fs::read_to_string(&jwt_file).ok().filter(|t| jwt_seconds_left(t) > 3600);
+        let cached = std::fs::read_to_string(&jwt_file)
+            .ok()
+            .filter(|t| jwt_seconds_left(t) > 3600);
         Self {
             http,
             jwt_file,
@@ -346,11 +408,22 @@ impl Client {
     /// Every source's lyrics for a song: the Better Lyrics stream, Unison and `youtube`
     /// (YouTube Music's own, from `ytm::lyrics`) together, then LRCLib directly if the
     /// stream brought nothing from it.
-    pub async fn fetch(&self, q: &Query<'_>, youtube: impl Future<Output = anyhow::Result<Option<String>>>) -> anyhow::Result<LyricsSet> {
-        if let Some((_, l)) = self.recent.lock().unwrap().iter().find(|(id, _)| id == q.video_id) {
+    pub async fn fetch(
+        &self,
+        q: &Query<'_>,
+        youtube: impl Future<Output = anyhow::Result<Option<String>>>,
+    ) -> anyhow::Result<LyricsSet> {
+        if let Some((_, l)) = self
+            .recent
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(id, _)| id == q.video_id)
+        {
             return Ok(l.clone());
         }
-        let (stream, unison, youtube) = tokio::join!(self.fetch_stream(q), self.fetch_unison(q), youtube);
+        let (stream, unison, youtube) =
+            tokio::join!(self.fetch_stream(q), self.fetch_unison(q), youtube);
         let mut sources = Vec::new();
         match stream {
             Ok(s) => sources.extend(s),
@@ -361,12 +434,19 @@ impl Client {
             Err(e) => log::info!("unison: {e:#}"),
         }
         match youtube {
-            Ok(text) => sources.extend(text.and_then(|t| Lyrics::new(Provider::YoutubePlain, parse_plain(&t), None, vec![]))),
+            Ok(text) => {
+                sources.extend(text.and_then(|t| {
+                    Lyrics::new(Provider::YoutubePlain, parse_plain(&t), None, vec![])
+                }))
+            }
             Err(e) => log::info!("youtube lyrics: {e:#}"),
         }
         // The stream asks LRCLib by YouTube's own title, which misses "Song (Official
         // Video)" and "Artist - Song"; and when the stream fails, LRCLib still answers.
-        if !sources.iter().any(|l| matches!(l.provider, Provider::LrclibSynced | Provider::LrclibPlain)) {
+        if !sources
+            .iter()
+            .any(|l| matches!(l.provider, Provider::LrclibSynced | Provider::LrclibPlain))
+        {
             match self.fetch_lrclib(q).await {
                 Ok(s) => sources.extend(s),
                 Err(e) => log::info!("lrclib: {e:#}"),
@@ -403,7 +483,13 @@ impl Client {
             }
             form.push(("alwaysFetchMetadata", "false".to_owned()));
             form.push(("token", jwt.clone()));
-            let resp = self.http.post(format!("{API}v2/lyrics")).form(&form).timeout(Duration::from_secs(20)).send().await?;
+            let resp = self
+                .http
+                .post(format!("{API}v2/lyrics"))
+                .form(&form)
+                .timeout(Duration::from_secs(20))
+                .send()
+                .await?;
             if resp.status() == reqwest::StatusCode::FORBIDDEN && attempt == 0 {
                 jwt = self.token(true).await?;
                 continue;
@@ -415,17 +501,31 @@ impl Client {
     }
 
     async fn fetch_unison(&self, q: &Query<'_>) -> anyhow::Result<Vec<Lyrics>> {
-        let mut params = vec![("v", q.video_id.to_owned()), ("song", q.song.to_owned()), ("artist", q.artist.to_owned())];
+        let mut params = vec![
+            ("v", q.video_id.to_owned()),
+            ("song", q.song.to_owned()),
+            ("artist", q.artist.to_owned()),
+        ];
         params.push(("duration", q.duration.unwrap_or(0).to_string()));
         if let Some(a) = q.album {
             params.push(("album", a.to_owned()));
         }
-        let resp = self.http.get(UNISON_API).query(&params).timeout(Duration::from_secs(10)).send().await?;
+        let resp = self
+            .http
+            .get(UNISON_API)
+            .query(&params)
+            .timeout(Duration::from_secs(10))
+            .send()
+            .await?;
         if resp.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(vec![]);
         }
         let v: Value = resp.error_for_status()?.json().await?;
-        Ok(from_unison(&v["data"], q.video_id, q.duration.unwrap_or(0) as i32 * 1000))
+        Ok(from_unison(
+            &v["data"],
+            q.video_id,
+            q.duration.unwrap_or(0) as i32 * 1000,
+        ))
     }
 
     /// LRCLib's best match by bare title and first artist: within 3 s of the song's length
@@ -439,7 +539,14 @@ impl Client {
             .get(LRCLIB_SEARCH)
             .query(&[("track_name", q.bare_song), ("artist_name", q.main_artist)])
             // LRCLib asks clients to say who they are.
-            .header(reqwest::header::USER_AGENT, concat!("ytm-rs/", env!("CARGO_PKG_VERSION"), " (https://github.com/grapedjuice/ytm-rs)"))
+            .header(
+                reqwest::header::USER_AGENT,
+                concat!(
+                    "TiyaMusic/",
+                    env!("CARGO_PKG_VERSION"),
+                    " (https://github.com/jcksprwx/TiyaMusic)"
+                ),
+            )
             .timeout(Duration::from_secs(10))
             .send()
             .await?
@@ -452,20 +559,29 @@ impl Client {
     /// A valid JWT, from cache or by running the Turnstile challenge.
     async fn token(&self, force_new: bool) -> anyhow::Result<String> {
         let mut slot = self.jwt.lock().await;
-        if let Some(t) = slot.as_ref().filter(|t| !force_new && jwt_seconds_left(t) > 60) {
+        if let Some(t) = slot
+            .as_ref()
+            .filter(|t| !force_new && jwt_seconds_left(t) > 60)
+        {
             return Ok(t.clone());
         }
-        if self.challenge_failed.lock().unwrap().is_some_and(|at| at.elapsed() < CHALLENGE_RETRY) {
+        if self
+            .challenge_failed
+            .lock()
+            .unwrap()
+            .is_some_and(|at| at.elapsed() < CHALLENGE_RETRY)
+        {
             anyhow::bail!("lyrics verification failed recently; retrying later");
         }
         let profile = self.webview_profile.clone();
-        let turnstile = match tokio::task::spawn_blocking(move || crate::turnstile::obtain(profile)).await? {
-            Ok(t) => t,
-            Err(e) => {
-                *self.challenge_failed.lock().unwrap() = Some(std::time::Instant::now());
-                return Err(e);
-            }
-        };
+        let turnstile =
+            match tokio::task::spawn_blocking(move || crate::turnstile::obtain(profile)).await? {
+                Ok(t) => t,
+                Err(e) => {
+                    *self.challenge_failed.lock().unwrap() = Some(std::time::Instant::now());
+                    return Err(e);
+                }
+            };
         // A failed token exchange is a failed challenge like any webview error; without
         // stamping the backoff here, every song re-ran the whole popup.
         let jwt = async {
@@ -479,12 +595,22 @@ impl Client {
                 .error_for_status()?
                 .json()
                 .await?;
-            anyhow::Ok(resp["jwt"].as_str().ok_or_else(|| anyhow::anyhow!("no JWT in response"))?.to_owned())
+            anyhow::Ok(
+                resp["jwt"]
+                    .as_str()
+                    .ok_or_else(|| anyhow::anyhow!("no JWT in response"))?
+                    .to_owned(),
+            )
         }
         .await
-        .inspect_err(|_| *self.challenge_failed.lock().unwrap() = Some(std::time::Instant::now()))?;
+        .inspect_err(|_| {
+            *self.challenge_failed.lock().unwrap() = Some(std::time::Instant::now())
+        })?;
         let _ = std::fs::write(&self.jwt_file, &jwt);
-        log::info!("lyrics: new access token ({}h)", jwt_seconds_left(&jwt) / 3600);
+        log::info!(
+            "lyrics: new access token ({}h)",
+            jwt_seconds_left(&jwt) / 3600
+        );
         *slot = Some(jwt.clone());
         Ok(jwt)
     }
@@ -492,11 +618,18 @@ impl Client {
 
 fn jwt_seconds_left(jwt: &str) -> i64 {
     use base64::Engine;
-    let Some(payload) = jwt.split('.').nth(1) else { return 0 };
-    let Ok(bytes) = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(payload.trim_end_matches('=')) else {
+    let Some(payload) = jwt.split('.').nth(1) else {
         return 0;
     };
-    let exp = serde_json::from_slice::<Value>(&bytes).ok().and_then(|v| v["exp"].as_i64()).unwrap_or(0);
+    let Ok(bytes) =
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(payload.trim_end_matches('='))
+    else {
+        return 0;
+    };
+    let exp = serde_json::from_slice::<Value>(&bytes)
+        .ok()
+        .and_then(|v| v["exp"].as_i64())
+        .unwrap_or(0);
     let now = crate::unix_secs() as i64;
     exp - now
 }
@@ -521,9 +654,15 @@ pub fn from_stream(body: &str, q: &Query) -> Vec<Lyrics> {
         if data.is_empty() || data == "[DONE]" {
             continue;
         }
-        let Ok(v) = serde_json::from_str::<Value>(&data) else { continue };
+        let Ok(v) = serde_json::from_str::<Value>(&data) else {
+            continue;
+        };
         if event == "metadata" {
-            if let Some(d) = v["duration"].as_str().and_then(|d| d.parse::<f64>().ok()).or_else(|| v["duration"].as_f64()) {
+            if let Some(d) = v["duration"]
+                .as_str()
+                .and_then(|d| d.parse::<f64>().ok())
+                .or_else(|| v["duration"].as_f64())
+            {
                 dur_ms = (d * 1000.0) as i32;
             }
             if let Some(s) = v["song"].as_str() {
@@ -536,12 +675,13 @@ pub fn from_stream(body: &str, q: &Query) -> Vec<Lyrics> {
         }
         let r = &v["results"];
         let s = |k: &str| r[k].as_str().filter(|s| !s.is_empty());
-        let mut push = |p: Provider, lines: Vec<Line>, lang: Option<String>, writers: Vec<String>| {
-            if let Some(l) = Lyrics::new(p, lines, lang, writers) {
-                out.retain(|o| o.provider != p);
-                out.push(l);
-            }
-        };
+        let mut push =
+            |p: Provider, lines: Vec<Line>, lang: Option<String>, writers: Vec<String>| {
+                if let Some(l) = Lyrics::new(p, lines, lang, writers) {
+                    out.retain(|o| o.provider != p);
+                    out.push(l);
+                }
+            };
         match v["provider"].as_str().unwrap_or_default() {
             "musixmatch" => {
                 if let Some(t) = s("wordByWord") {
@@ -550,32 +690,65 @@ pub fn from_stream(body: &str, q: &Query) -> Vec<Lyrics> {
                     push(Provider::MusixmatchRich, lines, None, lrc_songwriters(t));
                 }
                 if let Some(t) = s("synced") {
-                    push(Provider::MusixmatchSynced, parse_lrc(t, dur_ms), None, lrc_songwriters(t));
+                    push(
+                        Provider::MusixmatchSynced,
+                        parse_lrc(t, dur_ms),
+                        None,
+                        lrc_songwriters(t),
+                    );
                 }
             }
             "lrclib" => {
                 if let Some(t) = s("synced") {
-                    push(Provider::LrclibSynced, parse_lrc(t, dur_ms), None, lrc_songwriters(t));
+                    push(
+                        Provider::LrclibSynced,
+                        parse_lrc(t, dur_ms),
+                        None,
+                        lrc_songwriters(t),
+                    );
                 }
                 if let Some(t) = s("plain") {
                     push(Provider::LrclibPlain, parse_plain(t), None, vec![]);
                 }
             }
             "kugou" => {
-                if let Some(t) = s("lyrics").and_then(|t| serde_json::from_str::<Value>(t).ok()).and_then(|j| j["lyrics"].as_str().map(str::to_owned)) {
-                    push(Provider::LegatoSynced, parse_lrc(&t, dur_ms), None, lrc_songwriters(&t));
+                if let Some(t) = s("lyrics")
+                    .and_then(|t| serde_json::from_str::<Value>(t).ok())
+                    .and_then(|j| j["lyrics"].as_str().map(str::to_owned))
+                {
+                    push(
+                        Provider::LegatoSynced,
+                        parse_lrc(&t, dur_ms),
+                        None,
+                        lrc_songwriters(&t),
+                    );
                 }
             }
             "qq" => {
-                if let Some(t) = s("lyrics").and_then(|t| serde_json::from_str::<Value>(t).ok()).and_then(|j| j["lyrics"].as_str().map(str::to_owned)) {
-                    push(Provider::PortatoRich, parse_qrc(&t, dur_ms, Some((&title, &artist))), None, qrc_songwriters(&t));
+                if let Some(t) = s("lyrics")
+                    .and_then(|t| serde_json::from_str::<Value>(t).ok())
+                    .and_then(|j| j["lyrics"].as_str().map(str::to_owned))
+                {
+                    push(
+                        Provider::PortatoRich,
+                        parse_qrc(&t, dur_ms, Some((&title, &artist))),
+                        None,
+                        qrc_songwriters(&t),
+                    );
                 }
             }
             "golyrics" => {
                 if let Some(raw) = s("lyrics") {
-                    let ttml = serde_json::from_str::<Value>(raw).ok().and_then(|j| j["ttml"].as_str().map(str::to_owned)).unwrap_or_else(|| raw.to_owned());
+                    let ttml = serde_json::from_str::<Value>(raw)
+                        .ok()
+                        .and_then(|j| j["ttml"].as_str().map(str::to_owned))
+                        .unwrap_or_else(|| raw.to_owned());
                     let t = parse_ttml(&ttml, dur_ms);
-                    let p = if t.word_synced { Provider::BLyricsRich } else { Provider::BLyricsSynced };
+                    let p = if t.word_synced {
+                        Provider::BLyricsRich
+                    } else {
+                        Provider::BLyricsSynced
+                    };
                     push(p, t.lines, t.language, t.songwriters);
                 }
             }
@@ -587,7 +760,11 @@ pub fn from_stream(body: &str, q: &Query) -> Vec<Lyrics> {
                         Some("line") => false,
                         _ => t.word_synced,
                     };
-                    let p = if word { Provider::BinimumRich } else { Provider::BinimumSynced };
+                    let p = if word {
+                        Provider::BinimumRich
+                    } else {
+                        Provider::BinimumSynced
+                    };
                     push(p, t.lines, t.language, t.songwriters);
                 }
             }
@@ -599,8 +776,16 @@ pub fn from_stream(body: &str, q: &Query) -> Vec<Lyrics> {
 
 /// The best of LRCLib's search hits for a song `dur_ms` long.
 fn from_lrclib(hits: &[Value], dur_ms: i32) -> Vec<Lyrics> {
-    let off = |h: &Value| h["duration"].as_f64().map_or(i32::MAX, |d| ((d * 1000.0) as i32 - dur_ms).abs());
-    let text = |h: &Value, k: &str| h[k].as_str().filter(|t| !t.trim().is_empty()).map(str::to_owned);
+    let off = |h: &Value| {
+        h["duration"]
+            .as_f64()
+            .map_or(i32::MAX, |d| ((d * 1000.0) as i32 - dur_ms).abs())
+    };
+    let text = |h: &Value, k: &str| {
+        h[k].as_str()
+            .filter(|t| !t.trim().is_empty())
+            .map(str::to_owned)
+    };
     let Some(best) = hits
         .iter()
         .filter(|h| h["instrumental"] != true && off(h) <= 3000)
@@ -610,37 +795,72 @@ fn from_lrclib(hits: &[Value], dur_ms: i32) -> Vec<Lyrics> {
     };
     let mut out = Vec::new();
     if let Some(t) = text(best, "syncedLyrics") {
-        out.extend(Lyrics::new(Provider::LrclibSynced, parse_lrc(&t, dur_ms), None, lrc_songwriters(&t)));
+        out.extend(Lyrics::new(
+            Provider::LrclibSynced,
+            parse_lrc(&t, dur_ms),
+            None,
+            lrc_songwriters(&t),
+        ));
     }
     if let Some(t) = text(best, "plainLyrics") {
-        out.extend(Lyrics::new(Provider::LrclibPlain, parse_plain(&t), None, vec![]));
+        out.extend(Lyrics::new(
+            Provider::LrclibPlain,
+            parse_plain(&t),
+            None,
+            vec![],
+        ));
     }
     out
 }
 
 /// A Unison answer (`unison.ts`): TTML, LRC or plain text.
 fn from_unison(data: &Value, video_id: &str, dur_ms: i32) -> Vec<Lyrics> {
-    let (Some(format), Some(text)) = (data["format"].as_str(), data["lyrics"].as_str()) else { return vec![] };
+    let (Some(format), Some(text)) = (data["format"].as_str(), data["lyrics"].as_str()) else {
+        return vec![];
+    };
     let lyrics = match format {
         "ttml" => {
             let t = parse_ttml(text, dur_ms);
-            let p = if t.word_synced { Provider::UnisonRich } else { Provider::UnisonSynced };
+            let p = if t.word_synced {
+                Provider::UnisonRich
+            } else {
+                Provider::UnisonSynced
+            };
             Lyrics::new(p, t.lines, t.language, t.songwriters)
         }
         "lrc" => {
-            let p = if data["syncType"] == "richsync" { Provider::UnisonWord } else { Provider::UnisonSynced };
-            Lyrics::new(p, parse_lrc(text, dur_ms), data["language"].as_str().map(str::to_owned), lrc_songwriters(text))
+            let p = if data["syncType"] == "richsync" {
+                Provider::UnisonWord
+            } else {
+                Provider::UnisonSynced
+            };
+            Lyrics::new(
+                p,
+                parse_lrc(text, dur_ms),
+                data["language"].as_str().map(str::to_owned),
+                lrc_songwriters(text),
+            )
         }
         "plain" => Lyrics::new(Provider::UnisonPlain, parse_plain(text), None, vec![]),
         _ => None,
     };
-    let s = |v: &Value| v.as_str().filter(|t| !t.trim().is_empty()).map(str::to_owned);
+    let s = |v: &Value| {
+        v.as_str()
+            .filter(|t| !t.trim().is_empty())
+            .map(str::to_owned)
+    };
     let sub = &data["submitter"];
     let credit = UnisonCredit {
         video_id: s(&data["videoId"]).unwrap_or_else(|| video_id.to_owned()),
         submitter: s(&sub["displayName"]).zip(s(&sub["keyId"])),
     };
-    lyrics.into_iter().map(|l| Lyrics { unison: Some(credit.clone()), ..l }).collect()
+    lyrics
+        .into_iter()
+        .map(|l| Lyrics {
+            unison: Some(credit.clone()),
+            ..l
+        })
+        .collect()
 }
 
 // ------------------------------------------------------------------- shared helpers
@@ -661,7 +881,12 @@ fn insert_instrumentals(mut lines: Vec<Line>, song_ms: i32) -> Vec<Line> {
             lines[i].dur = (until - lines[i].start).max(0);
         }
     }
-    let gap = |start: i32, dur: i32| Line { start, dur, instrumental: true, ..Default::default() };
+    let gap = |start: i32, dur: i32| Line {
+        start,
+        dur,
+        instrumental: true,
+        ..Default::default()
+    };
     let mut out = Vec::with_capacity(lines.len() + 4);
     if lines[0].start > INSTRUMENTAL_GAP_MS {
         out.push(gap(0, lines[0].start));
@@ -687,10 +912,58 @@ fn insert_instrumentals(mut lines: Vec<Line>, song_ms: i32) -> Vec<Line> {
 }
 
 // Credit lines ("作词 : …", "Written by: …") that some providers put in the lyrics.
-const WRITER_TAGS: &[&str] = &["词", "詞", "作词", "作詞", "曲", "作曲", "词曲", "詞曲", "作词作曲", "作詞作曲", "writtenby", "lyricsby", "composedby", "lyricist", "composer"];
+const WRITER_TAGS: &[&str] = &[
+    "词",
+    "詞",
+    "作词",
+    "作詞",
+    "曲",
+    "作曲",
+    "词曲",
+    "詞曲",
+    "作词作曲",
+    "作詞作曲",
+    "writtenby",
+    "lyricsby",
+    "composedby",
+    "lyricist",
+    "composer",
+];
 const CREDIT_TAGS: &[&str] = &[
-    "编曲", "編曲", "和声", "和聲", "混音", "吉他", "制作人", "製作人", "演唱", "原唱", "翻唱", "后期", "後期", "和音", "录音", "錄音", "策划", "策劃", "伴奏", "美工", "海报", "海報", "旁白", "producedby",
-    "arrangedby", "mixing", "mastering", "vocal", "vocals", "guitar", "bass", "drums", "producer", "arranger",
+    "编曲",
+    "編曲",
+    "和声",
+    "和聲",
+    "混音",
+    "吉他",
+    "制作人",
+    "製作人",
+    "演唱",
+    "原唱",
+    "翻唱",
+    "后期",
+    "後期",
+    "和音",
+    "录音",
+    "錄音",
+    "策划",
+    "策劃",
+    "伴奏",
+    "美工",
+    "海报",
+    "海報",
+    "旁白",
+    "producedby",
+    "arrangedby",
+    "mixing",
+    "mastering",
+    "vocal",
+    "vocals",
+    "guitar",
+    "bass",
+    "drums",
+    "producer",
+    "arranger",
 ];
 const CREDIT_SUFFIXES: &[char] = &['词', '詞', '曲', '声', '聲', '音'];
 
@@ -699,12 +972,18 @@ fn norm_tag(t: &str) -> String {
 }
 
 fn is_credit_tag(t: &str) -> bool {
-    WRITER_TAGS.contains(&t) || CREDIT_TAGS.contains(&t) || (t.chars().count() <= 4 && t.ends_with(CREDIT_SUFFIXES))
+    WRITER_TAGS.contains(&t)
+        || CREDIT_TAGS.contains(&t)
+        || (t.chars().count() <= 4 && t.ends_with(CREDIT_SUFFIXES))
 }
 
 fn tag_pieces(n: &str) -> Vec<String> {
     let no_latin: String = n.chars().filter(|c| !c.is_ascii_lowercase()).collect();
-    no_latin.split(['/', '&', '、', ',', '，', '・', '·']).filter(|s| !s.is_empty()).map(str::to_owned).collect()
+    no_latin
+        .split(['/', '&', '、', ',', '，', '・', '·'])
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// `X`: a label that only names credits.
@@ -719,7 +998,11 @@ fn is_credit_label(t: &str) -> bool {
 
 fn is_writer_label(t: &str) -> bool {
     let n = norm_tag(t);
-    WRITER_TAGS.contains(&n.as_str()) || (is_credit_label(t) && tag_pieces(&n).iter().any(|p| WRITER_TAGS.contains(&p.as_str())))
+    WRITER_TAGS.contains(&n.as_str())
+        || (is_credit_label(t)
+            && tag_pieces(&n)
+                .iter()
+                .any(|p| WRITER_TAGS.contains(&p.as_str())))
 }
 
 fn split_label(t: &str) -> Option<(&str, &str)> {
@@ -735,7 +1018,11 @@ fn is_credit_line(t: &str) -> bool {
 }
 
 fn split_names(t: &str) -> Vec<String> {
-    t.split(['/', '、', '，', ',']).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect()
+    t.split(['/', '、', '，', ','])
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// `tt`: the writers named on a credit line.
@@ -764,14 +1051,23 @@ fn lrc_time(t: &str) -> i32 {
     let p: Vec<&str> = t.split(':').collect();
     let s = match p.len() {
         1 => p[0].parse::<f64>().unwrap_or(0.0) * 1000.0,
-        2 => p[0].parse::<f64>().unwrap_or(0.0).trunc() * 60_000.0 + p[1].parse::<f64>().unwrap_or(0.0) * 1000.0,
-        3 => p[0].parse::<f64>().unwrap_or(0.0).trunc() * 3_600_000.0 + p[1].parse::<f64>().unwrap_or(0.0).trunc() * 60_000.0 + p[2].parse::<f64>().unwrap_or(0.0) * 1000.0,
+        2 => {
+            p[0].parse::<f64>().unwrap_or(0.0).trunc() * 60_000.0
+                + p[1].parse::<f64>().unwrap_or(0.0) * 1000.0
+        }
+        3 => {
+            p[0].parse::<f64>().unwrap_or(0.0).trunc() * 3_600_000.0
+                + p[1].parse::<f64>().unwrap_or(0.0).trunc() * 60_000.0
+                + p[2].parse::<f64>().unwrap_or(0.0) * 1000.0
+        }
         _ => 0.0,
     };
     s.round() as i32
 }
 
-const LRC_META_TAGS: &[&str] = &["ti", "ar", "al", "au", "lr", "length", "by", "offset", "re", "tool", "ve", "#"];
+const LRC_META_TAGS: &[&str] = &[
+    "ti", "ar", "al", "au", "lr", "length", "by", "offset", "re", "tool", "ve", "#",
+];
 
 /// `[mm:ss.xx]` tags: (byte range, time text).
 fn line_stamps(s: &str) -> Vec<(std::ops::Range<usize>, &str)> {
@@ -788,10 +1084,18 @@ fn stamps(s: &str, open: char, close: char) -> Vec<(std::ops::Range<usize>, &str
     let mut i = 0;
     while let Some(o) = s[i..].find(open) {
         let o = i + o;
-        let Some(c) = s[o + 1..].find(close) else { break };
+        let Some(c) = s[o + 1..].find(close) else {
+            break;
+        };
         let inner = &s[o + 1..o + 1 + c];
         let is_time = inner.split_once(':').is_some_and(|(m, sec)| {
-            !m.is_empty() && m.bytes().all(|b| b.is_ascii_digit()) && sec.split_once('.').is_some_and(|(a, b)| !a.is_empty() && !b.is_empty() && a.bytes().chain(b.bytes()).all(|b| b.is_ascii_digit()))
+            !m.is_empty()
+                && m.bytes().all(|b| b.is_ascii_digit())
+                && sec.split_once('.').is_some_and(|(a, b)| {
+                    !a.is_empty()
+                        && !b.is_empty()
+                        && a.bytes().chain(b.bytes()).all(|b| b.is_ascii_digit())
+                })
         });
         if is_time {
             out.push((o..o + c + 2, inner));
@@ -859,7 +1163,9 @@ pub fn parse_lrc(text: &str, song_ms: i32) -> Vec<Line> {
         };
         let o = split_stamps(&main);
         // Whitespace-only text between two stamps: the words are spaced by their own segments.
-        let spaced = o.iter().enumerate().any(|(e, w)| e % 2 == 0 && e > 0 && e < o.len() - 1 && !w.is_empty() && w.trim().is_empty());
+        let spaced = o.iter().enumerate().any(|(e, w)| {
+            e % 2 == 0 && e > 0 && e < o.len() - 1 && !w.is_empty() && w.trim().is_empty()
+        });
         let mut parts: Vec<Part> = Vec::new();
         let mut prev: Option<i32> = None;
         let mut b = String::new();
@@ -869,7 +1175,11 @@ pub fn parse_lrc(text: &str, song_ms: i32) -> Vec<Line> {
                     let mut d = seg.to_owned();
                     if spaced {
                         let t = d.trim();
-                        d = if t.is_empty() && !d.is_empty() { " ".to_owned() } else { t.to_owned() };
+                        d = if t.is_empty() && !d.is_empty() {
+                            " ".to_owned()
+                        } else {
+                            t.to_owned()
+                        };
                     }
                     b.push_str(&d);
                     if let Some(last) = parts.last_mut() {
@@ -880,7 +1190,12 @@ pub fn parse_lrc(text: &str, song_ms: i32) -> Vec<Line> {
                     if let (Some(p), Some(last)) = (prev, parts.last_mut()) {
                         last.dur = d - p;
                     }
-                    parts.push(Part { start: d, dur: 0, text: String::new(), bg: is_bg });
+                    parts.push(Part {
+                        start: d,
+                        dur: 0,
+                        text: String::new(),
+                        bg: is_bg,
+                    });
                     prev = Some(d);
                 }
             }
@@ -893,7 +1208,13 @@ pub fn parse_lrc(text: &str, song_ms: i32) -> Vec<Line> {
         if is_credit_line(&plain) {
             continue;
         }
-        lines.push(Line { start: c, dur: u - c, text: b.trim().to_owned(), parts, ..Default::default() });
+        lines.push(Line {
+            start: c,
+            dur: u - c,
+            text: b.trim().to_owned(),
+            parts,
+            ..Default::default()
+        });
     }
     let n = lines.len();
     for l in 0..n {
@@ -1029,7 +1350,12 @@ fn lrc_songwriters(text: &str) -> Vec<String> {
 }
 
 pub fn parse_plain(text: &str) -> Vec<Line> {
-    text.split('\n').map(|s| Line { text: s.to_owned(), ..Default::default() }).collect()
+    text.split('\n')
+        .map(|s| Line {
+            text: s.to_owned(),
+            ..Default::default()
+        })
+        .collect()
 }
 
 // ------------------------------------------------------------------- QRC
@@ -1049,13 +1375,20 @@ struct Singers {
 }
 
 fn qrc_content(t: &str) -> String {
-    let Some(i) = t.find("LyricContent=\"") else { return t.to_owned() };
+    let Some(i) = t.find("LyricContent=\"") else {
+        return t.to_owned();
+    };
     let rest = &t[i + 14..];
     // Up to the closing quote that ends the attribute (`"/>`, `">` or `" name=`).
     let mut end = None;
     for (j, _) in rest.match_indices('"') {
         let after = rest[j + 1..].trim_start();
-        if after.starts_with("/>") || after.starts_with('>') || after.split_once('=').is_some_and(|(k, _)| !k.is_empty() && k.chars().all(|c| c.is_ascii_alphabetic())) {
+        if after.starts_with("/>")
+            || after.starts_with('>')
+            || after
+                .split_once('=')
+                .is_some_and(|(k, _)| !k.is_empty() && k.chars().all(|c| c.is_ascii_alphabetic()))
+        {
             end = Some(j);
             break;
         }
@@ -1121,7 +1454,10 @@ fn retime(line: &mut QrcLine) {
 
 /// `jt`: Sørensen–Dice similarity of character bigrams.
 fn similarity(a: &str, b: &str) -> f32 {
-    let (a, b): (Vec<char>, Vec<char>) = (a.to_lowercase().chars().collect(), b.to_lowercase().chars().collect());
+    let (a, b): (Vec<char>, Vec<char>) = (
+        a.to_lowercase().chars().collect(),
+        b.to_lowercase().chars().collect(),
+    );
     if a.len() < 2 || b.len() < 2 {
         return 0.0;
     }
@@ -1142,7 +1478,12 @@ fn similarity(a: &str, b: &str) -> f32 {
 }
 
 /// `Bt`: keep a QRC line? Drops title/credit lines and pulls "Singer: …" prefixes into agents.
-fn keep_qrc_line(t: &mut QrcLine, st: &mut Singers, early: bool, meta: Option<(&str, &str)>) -> bool {
+fn keep_qrc_line(
+    t: &mut QrcLine,
+    st: &mut Singers,
+    early: bool,
+    meta: Option<(&str, &str)>,
+) -> bool {
     if t.syllables.is_empty() {
         if let Some(c) = &st.current {
             t.agent = Some(c.clone());
@@ -1153,10 +1494,23 @@ fn keep_qrc_line(t: &mut QrcLine, st: &mut Singers, early: bool, meta: Option<(&
         if let Some((title, artist)) = meta
             && (!title.is_empty() || !artist.is_empty())
         {
-            let b = |p: &str| p.to_lowercase().chars().filter(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || ('\u{3000}'..='\u{9fff}').contains(c) || ('\u{ac00}'..='\u{d7af}').contains(c)).collect::<String>();
+            let b = |p: &str| {
+                p.to_lowercase()
+                    .chars()
+                    .filter(|c| {
+                        c.is_ascii_lowercase()
+                            || c.is_ascii_digit()
+                            || ('\u{3000}'..='\u{9fff}').contains(c)
+                            || ('\u{ac00}'..='\u{d7af}').contains(c)
+                    })
+                    .collect::<String>()
+            };
             let (h, tt, r) = (b(&t.text), b(title), b(artist));
             if (!tt.is_empty() && h.contains(&tt) && !r.is_empty() && h.contains(&r))
-                || (!tt.is_empty() && h.contains(&tt) && r.is_empty() && h.chars().count() < tt.chars().count() + 15)
+                || (!tt.is_empty()
+                    && h.contains(&tt)
+                    && r.is_empty()
+                    && h.chars().count() < tt.chars().count() + 15)
                 || (!r.is_empty() && h == r)
             {
                 return false;
@@ -1165,7 +1519,11 @@ fn keep_qrc_line(t: &mut QrcLine, st: &mut Singers, early: bool, meta: Option<(&
                 return false;
             }
         }
-        if t.syllables.len() > 2 && t.syllables.iter().all(|s| (s.2 - t.syllables[0].2).abs() < 10) {
+        if t.syllables.len() > 2
+            && t.syllables
+                .iter()
+                .all(|s| (s.2 - t.syllables[0].2).abs() < 10)
+        {
             return false;
         }
     }
@@ -1213,7 +1571,18 @@ fn keep_qrc_line(t: &mut QrcLine, st: &mut Singers, early: bool, meta: Option<(&
     }
     let rest = after.trim_start().to_owned();
     let u = o - 1;
-    let tail = t.syllables[u].0.find([':', '：']).map(|i| t.syllables[u].0[i..].chars().skip(1).collect::<String>().trim_start().to_owned()).unwrap_or_default();
+    let tail = t.syllables[u]
+        .0
+        .find([':', '：'])
+        .map(|i| {
+            t.syllables[u].0[i..]
+                .chars()
+                .skip(1)
+                .collect::<String>()
+                .trim_start()
+                .to_owned()
+        })
+        .unwrap_or_default();
     if !tail.is_empty() {
         t.syllables[u].0 = tail;
         t.syllables.drain(..u);
@@ -1234,16 +1603,33 @@ pub fn parse_qrc(text: &str, song_ms: i32, meta: Option<(&str, &str)>) -> Vec<Li
     }
     let content = qrc_content(text);
     let mut r: Vec<QrcLine> = Vec::new();
-    let mut st = Singers { aliases: HashMap::new(), next: 1, current: None };
+    let mut st = Singers {
+        aliases: HashMap::new(),
+        next: 1,
+        current: None,
+    };
     for a in content.split('\n') {
         let i = a.trim();
-        if i.is_empty() || (i.starts_with('[') && i[1..].find(':').is_some_and(|c| c > 0 && i[1..1 + c].chars().all(|ch| ch.is_ascii_alphabetic()))) {
+        if i.is_empty()
+            || (i.starts_with('[')
+                && i[1..].find(':').is_some_and(|c| {
+                    c > 0 && i[1..1 + c].chars().all(|ch| ch.is_ascii_alphabetic())
+                }))
+        {
             continue;
         }
-        let Some((time, duration, rest)) = qrc_header(i) else { continue };
+        let Some((time, duration, rest)) = qrc_header(i) else {
+            continue;
+        };
         let syllables = qrc_syllables(rest);
         let text = syllables.iter().map(|s| s.0.as_str()).collect::<String>();
-        let mut g = QrcLine { time, duration, text, syllables, agent: None };
+        let mut g = QrcLine {
+            time,
+            duration,
+            text,
+            syllables,
+            agent: None,
+        };
         let early = r.len() < 5;
         if keep_qrc_line(&mut g, &mut st, early, meta) {
             r.push(g);
@@ -1256,7 +1642,16 @@ pub fn parse_qrc(text: &str, song_ms: i32, meta: Option<(&str, &str)>) -> Vec<Li
     let lines = (0..n)
         .map(|i| {
             let a = &r[i];
-            let mut parts: Vec<Part> = a.syllables.iter().map(|(t, s, d)| Part { start: *s, dur: *d, text: t.clone(), bg: false }).collect();
+            let mut parts: Vec<Part> = a
+                .syllables
+                .iter()
+                .map(|(t, s, d)| Part {
+                    start: *s,
+                    dur: *d,
+                    text: t.clone(),
+                    bg: false,
+                })
+                .collect();
             let mut u = a.duration;
             if u == 0 && i + 1 < n {
                 u = (r[i + 1].time - a.time).max(0);
@@ -1266,9 +1661,20 @@ pub fn parse_qrc(text: &str, song_ms: i32, meta: Option<(&str, &str)>) -> Vec<Li
             if let Some(f) = parts.last_mut()
                 && f.dur == 0
             {
-                f.dur = if i + 1 < n { (r[i + 1].time - f.start).max(0) } else { song_ms - f.start };
+                f.dur = if i + 1 < n {
+                    (r[i + 1].time - f.start).max(0)
+                } else {
+                    song_ms - f.start
+                };
             }
-            Line { start: a.time, dur: u, text: a.text.clone(), parts, agent: a.agent.clone(), ..Default::default() }
+            Line {
+                start: a.time,
+                dur: u,
+                text: a.text.clone(),
+                parts,
+                agent: a.agent.clone(),
+                ..Default::default()
+            }
         })
         .collect();
     insert_instrumentals(lines, song_ms)
@@ -1300,7 +1706,12 @@ pub fn ttml_time(t: &str) -> i32 {
     if t.is_empty() {
         return 0;
     }
-    for (suffix, mul) in [("ms", 1.0), ("h", 3_600_000.0), ("m", 60_000.0), ("s", 1000.0)] {
+    for (suffix, mul) in [
+        ("ms", 1.0),
+        ("h", 3_600_000.0),
+        ("m", 60_000.0),
+        ("s", 1000.0),
+    ] {
         if let Some(n) = t.strip_suffix(suffix)
             && !n.is_empty()
             && n.bytes().all(|b| b.is_ascii_digit() || b == b'.')
@@ -1308,7 +1719,16 @@ pub fn ttml_time(t: &str) -> i32 {
             return (n.parse::<f64>().unwrap_or(0.0) * mul).round() as i32;
         }
     }
-    let s: Vec<f64> = t.split(':').map(|p| p.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect::<String>().parse::<f64>().unwrap_or(0.0)).collect();
+    let s: Vec<f64> = t
+        .split(':')
+        .map(|p| {
+            p.chars()
+                .filter(|c| c.is_ascii_digit() || *c == '.')
+                .collect::<String>()
+                .parse::<f64>()
+                .unwrap_or(0.0)
+        })
+        .collect();
     let ms = match s.len() {
         1 => s[0] * 1000.0,
         2 => s[0].trunc() * 60_000.0 + s[1] * 1000.0,
@@ -1320,12 +1740,19 @@ pub fn ttml_time(t: &str) -> i32 {
 
 /// `At`: declare prefixes the file uses without binding (an XML parser refuses them).
 fn bind_prefixes(t: &str) -> String {
-    let Some(start) = t.find("<tt") else { return t.to_owned() };
-    let Some(len) = t[start..].find('>') else { return t.to_owned() };
+    let Some(start) = t.find("<tt") else {
+        return t.to_owned();
+    };
+    let Some(len) = t[start..].find('>') else {
+        return t.to_owned();
+    };
     let tag = &t[start..start + len + 1];
     let mut declared: Vec<String> = vec!["xml".into(), "xmlns".into()];
     for (i, _) in tag.match_indices("xmlns:") {
-        let name: String = tag[i + 6..].chars().take_while(|c| c.is_alphanumeric() || matches!(c, '_' | '.' | '-')).collect();
+        let name: String = tag[i + 6..]
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || matches!(c, '_' | '.' | '-'))
+            .collect();
         declared.push(name);
     }
     let mut used: Vec<String> = Vec::new();
@@ -1338,14 +1765,22 @@ fn bind_prefixes(t: &str) -> String {
         if at_tag || at_attr {
             let mut j = i + 1;
             let mut name = String::new();
-            while j < bytes.len() && (bytes[j].is_alphanumeric() || matches!(bytes[j], '_' | '.' | '-')) {
+            while j < bytes.len()
+                && (bytes[j].is_alphanumeric() || matches!(bytes[j], '_' | '.' | '-'))
+            {
                 name.push(bytes[j]);
                 j += 1;
             }
-            if !name.is_empty() && name.starts_with(|c: char| c.is_ascii_alphabetic()) && j < bytes.len() && bytes[j] == ':' {
+            if !name.is_empty()
+                && name.starts_with(|c: char| c.is_ascii_alphabetic())
+                && j < bytes.len()
+                && bytes[j] == ':'
+            {
                 let ok = if at_attr {
                     let mut k = j + 1;
-                    while k < bytes.len() && (bytes[k].is_alphanumeric() || matches!(bytes[k], '_' | '.' | '-')) {
+                    while k < bytes.len()
+                        && (bytes[k].is_alphanumeric() || matches!(bytes[k], '_' | '.' | '-'))
+                    {
                         k += 1;
                     }
                     while k < bytes.len() && bytes[k].is_whitespace() {
@@ -1366,7 +1801,10 @@ fn bind_prefixes(t: &str) -> String {
     if missing.is_empty() {
         return t.to_owned();
     }
-    let extra: String = missing.iter().map(|m| format!(" xmlns:{m}=\"urn:braccato:unbound:{m}\"")).collect();
+    let extra: String = missing
+        .iter()
+        .map(|m| format!(" xmlns:{m}=\"urn:braccato:unbound:{m}\""))
+        .collect();
     let new_tag = format!("{}{}>", &tag[..tag.len() - 1], extra);
     t.replacen(tag, &new_tag, 1)
 }
@@ -1404,7 +1842,12 @@ fn ttml_parts(node: roxmltree::Node, line_start: i32) -> (Vec<Part>, String, boo
                 }
                 s.push_str(t);
                 let start = e.last().map_or(line_start, |p| p.start + p.dur);
-                e.push(Part { start, dur: 0, text: t.to_owned(), bg });
+                e.push(Part {
+                    start,
+                    dur: 0,
+                    text: t.to_owned(),
+                    bg,
+                });
             } else if m.is_element() && m.tag_name().name() == "span" {
                 let p = span_text(m);
                 if p.is_empty() {
@@ -1412,7 +1855,12 @@ fn ttml_parts(node: roxmltree::Node, line_start: i32) -> (Vec<Part>, String, boo
                 }
                 let b = ttml_time(attr(m, "begin").unwrap_or_default());
                 let h = ttml_time(attr(m, "end").unwrap_or_default());
-                e.push(Part { start: b, dur: h - b, text: p.clone(), bg });
+                e.push(Part {
+                    start: b,
+                    dur: h - b,
+                    text: p.clone(),
+                    bg,
+                });
                 s.push_str(&p);
                 timed = true;
             }
@@ -1427,9 +1875,20 @@ fn ttml_parts(node: roxmltree::Node, line_start: i32) -> (Vec<Part>, String, boo
 /// `parseTTMLContent`: Apple-style TTML with agents, background vocals, and the
 /// translations and transliterations in its iTunes metadata.
 pub fn parse_ttml(text: &str, song_ms: i32) -> Ttml {
-    let empty = |language| Ttml { lines: vec![], word_synced: false, language, songwriters: vec![] };
+    let empty = |language| Ttml {
+        lines: vec![],
+        word_synced: false,
+        language,
+        songwriters: vec![],
+    };
     let src = bind_prefixes(&text.replace("\\\"", "\""));
-    let Ok(doc) = roxmltree::Document::parse_with_options(&src, roxmltree::ParsingOptions { allow_dtd: true, ..Default::default() }) else {
+    let Ok(doc) = roxmltree::Document::parse_with_options(
+        &src,
+        roxmltree::ParsingOptions {
+            allow_dtd: true,
+            ..Default::default()
+        },
+    ) else {
         return empty(None);
     };
     let tt = doc.root_element();
@@ -1437,9 +1896,16 @@ pub fn parse_ttml(text: &str, song_ms: i32) -> Ttml {
         return empty(None);
     }
     let body = tt.children().find(|n| n.tag_name().name() == "body");
-    let language = attr(tt, "lang").or_else(|| body.and_then(|b| attr(b, "lang"))).map(str::to_owned);
-    let Some(body) = body else { return empty(language) };
-    let head_meta = tt.children().find(|n| n.tag_name().name() == "head").and_then(|h| h.children().find(|n| n.tag_name().name() == "metadata"));
+    let language = attr(tt, "lang")
+        .or_else(|| body.and_then(|b| attr(b, "lang")))
+        .map(str::to_owned);
+    let Some(body) = body else {
+        return empty(language);
+    };
+    let head_meta = tt
+        .children()
+        .find(|n| n.tag_name().name() == "head")
+        .and_then(|h| h.children().find(|n| n.tag_name().name() == "metadata"));
     // Agents: people and characters are v1, v2, …; anything else sings for everyone.
     let mut agents: HashMap<String, String> = HashMap::new();
     if let Some(m) = head_meta {
@@ -1455,7 +1921,11 @@ pub fn parse_ttml(text: &str, song_ms: i32) -> Ttml {
             }
         }
     }
-    let ps: Vec<roxmltree::Node> = body.children().filter(|n| n.tag_name().name() == "div").flat_map(|d| d.children().filter(|n| n.tag_name().name() == "p")).collect();
+    let ps: Vec<roxmltree::Node> = body
+        .children()
+        .filter(|n| n.tag_name().name() == "div")
+        .flat_map(|d| d.children().filter(|n| n.tag_name().name() == "p"))
+        .collect();
     if ps.is_empty() {
         return empty(language);
     }
@@ -1463,38 +1933,71 @@ pub fn parse_ttml(text: &str, song_ms: i32) -> Ttml {
     let mut keys: HashMap<String, Vec<usize>> = HashMap::new();
     let mut word_synced = false;
     for p in ps {
-        let Some(begin) = attr(p, "begin") else { continue };
+        let Some(begin) = attr(p, "begin") else {
+            continue;
+        };
         let start = ttml_time(begin);
         let end = ttml_time(attr(p, "end").unwrap_or_default());
         let (parts, text, timed) = ttml_parts(p, start);
         word_synced |= timed;
-        let agent = attr(p, "agent").map(|a| agents.get(a).cloned().unwrap_or_else(|| a.to_owned()));
+        let agent =
+            attr(p, "agent").map(|a| agents.get(a).cloned().unwrap_or_else(|| a.to_owned()));
         if let Some(k) = attr(p, "key") {
             keys.entry(k.to_owned()).or_default().push(lines.len());
         }
-        lines.push(Line { start, dur: end - start, text, parts, agent, ..Default::default() });
+        lines.push(Line {
+            start,
+            dur: end - start,
+            text,
+            parts,
+            agent,
+            ..Default::default()
+        });
     }
     // Translations and transliterations, matched to lines by key.
-    let meta_root = head_meta.and_then(|m| m.descendants().find(|n| n.tag_name().name() == "iTunesMetadata")).or(head_meta);
+    let meta_root = head_meta
+        .and_then(|m| {
+            m.descendants()
+                .find(|n| n.tag_name().name() == "iTunesMetadata")
+        })
+        .or(head_meta);
     if let Some(m) = meta_root {
-        if let Some(ts) = m.descendants().find(|n| n.tag_name().name() == "translations") {
+        if let Some(ts) = m
+            .descendants()
+            .find(|n| n.tag_name().name() == "translations")
+        {
             let default_lang = attr(ts, "lang");
-            for t in ts.children().filter(|n| n.tag_name().name() == "translation") {
+            for t in ts
+                .children()
+                .filter(|n| n.tag_name().name() == "translation")
+            {
                 let lang = attr(t, "lang").or(default_lang);
                 for item in t.children().filter(|n| n.is_element()) {
-                    let Some(key) = attr(item, "for").or_else(|| attr(t, "for")) else { continue };
+                    let Some(key) = attr(item, "for").or_else(|| attr(t, "for")) else {
+                        continue;
+                    };
                     let txt = span_text(item);
-                    let (Some(lang), false) = (lang, txt.is_empty()) else { continue };
+                    let (Some(lang), false) = (lang, txt.is_empty()) else {
+                        continue;
+                    };
                     for &i in keys.get(key).map(Vec::as_slice).unwrap_or_default() {
                         lines[i].translations.push((lang.to_owned(), txt.clone()));
                     }
                 }
             }
         }
-        if let Some(ts) = m.descendants().find(|n| n.tag_name().name() == "transliterations") {
-            for t in ts.children().filter(|n| n.tag_name().name() == "transliteration") {
+        if let Some(ts) = m
+            .descendants()
+            .find(|n| n.tag_name().name() == "transliterations")
+        {
+            for t in ts
+                .children()
+                .filter(|n| n.tag_name().name() == "transliteration")
+            {
                 for item in t.children().filter(|n| n.is_element()) {
-                    let Some(key) = attr(item, "for") else { continue };
+                    let Some(key) = attr(item, "for") else {
+                        continue;
+                    };
                     for &i in keys.get(key).map(Vec::as_slice).unwrap_or_default() {
                         let (parts, text, _) = ttml_parts(item, lines[i].start);
                         if text.is_empty() {
@@ -1511,8 +2014,14 @@ pub fn parse_ttml(text: &str, song_ms: i32) -> Ttml {
     let songwriters = {
         let mut n = Vec::new();
         if let Some(m) = head_meta {
-            if let Some(sw) = m.descendants().find(|n| n.tag_name().name() == "songwriters") {
-                for w in sw.children().filter(|n| n.tag_name().name() == "songwriter") {
+            if let Some(sw) = m
+                .descendants()
+                .find(|n| n.tag_name().name() == "songwriters")
+            {
+                for w in sw
+                    .children()
+                    .filter(|n| n.tag_name().name() == "songwriter")
+                {
                     n.push(span_text(w));
                 }
             }
@@ -1526,7 +2035,12 @@ pub fn parse_ttml(text: &str, song_ms: i32) -> Ttml {
         }
         dedup(n)
     };
-    Ttml { lines: insert_instrumentals(lines, song), word_synced, language, songwriters }
+    Ttml {
+        lines: insert_instrumentals(lines, song),
+        word_synced,
+        language,
+        songwriters,
+    }
 }
 
 #[cfg(test)]
@@ -1534,37 +2048,74 @@ mod tests {
     use super::*;
 
     fn timed(lines: &[(i32, i32, &str, bool)], sync: Sync) -> Lyrics {
-        let lines = lines.iter().map(|&(start, dur, text, instrumental)| Line { start, dur, text: text.into(), instrumental, ..Default::default() }).collect();
-        Lyrics { lines, sync, provider: Provider::LrclibSynced, language: None, songwriters: vec![], unison: None }
+        let lines = lines
+            .iter()
+            .map(|&(start, dur, text, instrumental)| Line {
+                start,
+                dur,
+                text: text.into(),
+                instrumental,
+                ..Default::default()
+            })
+            .collect();
+        Lyrics {
+            lines,
+            sync,
+            provider: Provider::LrclibSynced,
+            language: None,
+            songwriters: vec![],
+            unison: None,
+        }
     }
 
     #[test]
     fn lrc_has_a_timed_line_each_and_clears_the_quiet() {
         let l = timed(
-            &[(1500, 2000, " Hello ", false), (3500, 1000, "world", false), (4500, 8000, "", true), (12500, 1000, "again", false), (61_230, 500, "late", false)],
+            &[
+                (1500, 2000, " Hello ", false),
+                (3500, 1000, "world", false),
+                (4500, 8000, "", true),
+                (12500, 1000, "again", false),
+                (61_230, 500, "late", false),
+            ],
             Sync::Line,
         );
-        assert_eq!(to_lrc(&l, 0), "[00:01.50]Hello
+        assert_eq!(
+            to_lrc(&l, 0),
+            "[00:01.50]Hello
 [00:03.50]world
 [00:04.50]
 [00:12.50]again
 [00:13.50]
 [01:01.23]late
-[01:01.73]");
+[01:01.73]"
+        );
         // Shown 0.5 s later in the app: so in the file; never before the start.
         assert_eq!(to_lrc(&l, 500).lines().next(), Some("[00:02.00]Hello"));
         assert_eq!(to_lrc(&l, -2000).lines().next(), Some("[00:00.00]Hello"));
         // Word-timed lyrics go in by line: what every LRC reader takes.
-        assert_eq!(to_lrc(&timed(&[(0, 900, "Hi", false)], Sync::Word), 0), "[00:00.00]Hi
-[00:00.90]");
+        assert_eq!(
+            to_lrc(&timed(&[(0, 900, "Hi", false)], Sync::Word), 0),
+            "[00:00.00]Hi
+[00:00.90]"
+        );
         // Without timing, just the words.
-        assert_eq!(to_lrc(&timed(&[(0, 0, "One", false), (0, 0, "Two", false)], Sync::None), 0), "One
-Two");
+        assert_eq!(
+            to_lrc(
+                &timed(&[(0, 0, "One", false), (0, 0, "Two", false)], Sync::None),
+                0
+            ),
+            "One
+Two"
+        );
     }
 
     #[test]
     fn enhanced_lrc_parts() {
-        let l = parse_lrc("[00:31.69] <00:31.69> Like <00:35.63>   <00:35.64> the <00:35.69>\n[00:40.00] Next", 60_000);
+        let l = parse_lrc(
+            "[00:31.69] <00:31.69> Like <00:35.63>   <00:35.64> the <00:35.69>\n[00:40.00] Next",
+            60_000,
+        );
         assert_eq!(l[0].text, "Like the");
         assert_eq!(l[0].parts[0].start, 31690);
         // Spaced files: word segments are trimmed, spaces get their own parts.
@@ -1579,15 +2130,24 @@ Two");
     #[test]
     fn lrc_skips_credits_and_reads_offset() {
         // The extension reads `offset` in seconds.
-        let l = parse_lrc("[offset:+0.5]\n[00:01.00]作词 : 野田洋次郎\n[00:05.00]Hello\n[00:07.00]World", 10_000);
+        let l = parse_lrc(
+            "[offset:+0.5]\n[00:01.00]作词 : 野田洋次郎\n[00:05.00]Hello\n[00:07.00]World",
+            10_000,
+        );
         assert_eq!(l.len(), 2);
         assert_eq!(l[0].start, 4500);
-        assert_eq!(lrc_songwriters("[00:01.00]作词 : 野田洋次郎\n"), vec!["野田洋次郎"]);
+        assert_eq!(
+            lrc_songwriters("[00:01.00]作词 : 野田洋次郎\n"),
+            vec!["野田洋次郎"]
+        );
     }
 
     #[test]
     fn lrc_fixers_move_space_time_to_word() {
-        let mut l = parse_lrc("[00:01.00]<00:01.00>a<00:01.50> <00:02.00>b<00:02.50>\n[00:03.00]x", 5000);
+        let mut l = parse_lrc(
+            "[00:01.00]<00:01.00>a<00:01.50> <00:02.00>b<00:02.50>\n[00:03.00]x",
+            5000,
+        );
         lrc_fixers(&mut l);
         assert_eq!(l[0].parts[0].dur, 1000);
     }
@@ -1614,10 +2174,21 @@ Two");
         let l = &t.lines[0];
         assert_eq!(l.text, "こんに ちは(yeah)");
         assert_eq!(l.parts.len(), 5);
-        assert_eq!(l.parts[2], Part { start: 2000, dur: 0, text: " ".into(), bg: false });
+        assert_eq!(
+            l.parts[2],
+            Part {
+                start: 2000,
+                dur: 0,
+                text: " ".into(),
+                bg: false
+            }
+        );
         assert!(l.parts[4].bg && l.parts[4].start == 2500);
         assert_eq!(l.agent.as_deref(), Some("v1"));
-        assert_eq!(l.translations, vec![("en".to_owned(), "Hello world".to_owned())]);
+        assert_eq!(
+            l.translations,
+            vec![("en".to_owned(), "Hello world".to_owned())]
+        );
         assert_eq!(l.romanization.as_deref(), Some("kon nichiwa"));
         assert_eq!(l.timed_roman.len(), 3);
         // A gap of more than five seconds becomes an instrumental line.
@@ -1636,7 +2207,10 @@ Two");
 <p begin="00:07:54.200"><span begin="00:07:54.200" end="00:07:55.000">la</span></p>
 <p begin="00:07:56.000" end="00:00:00.000"></p></div></body></tt>"#;
         let lines = parse_ttml(xml, 0).lines;
-        assert!(lines.windows(2).all(|w| w[0].start <= w[1].start), "{lines:?}");
+        assert!(
+            lines.windows(2).all(|w| w[0].start <= w[1].start),
+            "{lines:?}"
+        );
         assert!(lines.iter().all(|l| l.dur >= 0), "{lines:?}");
         // (lines[0] is the break before the first line.) A line without an end runs to
         // the next one, and the empty last line to the song's end.
@@ -1648,10 +2222,18 @@ Two");
     #[test]
     fn break_after_the_last_line_follows_the_latest_end() {
         // The last line ends inside the one before it.
-        let line = |start, dur| Line { start, dur, text: "x".into(), ..Default::default() };
+        let line = |start, dur| Line {
+            start,
+            dur,
+            text: "x".into(),
+            ..Default::default()
+        };
         let out = insert_instrumentals(vec![line(1000, 20_000), line(2000, 1000)], 60_000);
         let gap = out.last().unwrap();
-        assert!(gap.instrumental && gap.start == 21_000 && gap.dur == 39_000, "{out:?}");
+        assert!(
+            gap.instrumental && gap.start == 21_000 && gap.dur == 39_000,
+            "{out:?}"
+        );
     }
 
     #[test]
@@ -1664,8 +2246,14 @@ Two");
         ]))
         .unwrap();
         let got = from_lrclib(&hits, 180_000);
-        assert_eq!(got.iter().map(|l| l.provider).collect::<Vec<_>>(), [Provider::LrclibSynced, Provider::LrclibPlain]);
-        assert_eq!(got[0].lines.iter().find(|l| !l.instrumental).unwrap().text, "synced");
+        assert_eq!(
+            got.iter().map(|l| l.provider).collect::<Vec<_>>(),
+            [Provider::LrclibSynced, Provider::LrclibPlain]
+        );
+        assert_eq!(
+            got[0].lines.iter().find(|l| !l.instrumental).unwrap().text,
+            "synced"
+        );
         // Nothing within 3 s: nothing, rather than another song's lyrics.
         assert!(from_lrclib(&hits, 120_000).is_empty());
     }
@@ -1680,39 +2268,96 @@ Two");
 
     #[test]
     fn unison_lyrics_saved_without_a_credit_credit_unison_alone() {
-        let lyrics = |provider, unison| Lyrics { lines: vec![], sync: Sync::None, provider, language: None, songwriters: vec![], unison };
-        let had = UnisonCredit { video_id: "v".into(), submitter: Some(("boidu".into(), "k".into())) };
-        let mut set = LyricsSet { sources: vec![lyrics(Provider::UnisonSynced, None), lyrics(Provider::UnisonPlain, Some(had.clone())), lyrics(Provider::LrclibSynced, None)] };
+        let lyrics = |provider, unison| Lyrics {
+            lines: vec![],
+            sync: Sync::None,
+            provider,
+            language: None,
+            songwriters: vec![],
+            unison,
+        };
+        let had = UnisonCredit {
+            video_id: "v".into(),
+            submitter: Some(("boidu".into(), "k".into())),
+        };
+        let mut set = LyricsSet {
+            sources: vec![
+                lyrics(Provider::UnisonSynced, None),
+                lyrics(Provider::UnisonPlain, Some(had.clone())),
+                lyrics(Provider::LrclibSynced, None),
+            ],
+        };
         set.credit_unison("v");
-        assert_eq!(set.sources[0].unison, Some(UnisonCredit { video_id: "v".into(), submitter: None }));
+        assert_eq!(
+            set.sources[0].unison,
+            Some(UnisonCredit {
+                video_id: "v".into(),
+                submitter: None
+            })
+        );
         // One that has its credit keeps it, and other sources get none.
-        assert_eq!((set.sources[1].unison.as_ref(), set.sources[2].unison.as_ref()), (Some(&had), None));
+        assert_eq!(
+            (
+                set.sources[1].unison.as_ref(),
+                set.sources[2].unison.as_ref()
+            ),
+            (Some(&had), None)
+        );
     }
 
     #[test]
     fn unison_credits_the_song_and_submitter() {
-        let v: Value = serde_json::from_str(include_str!("testdata/unison-hey-boyyy.json")).unwrap();
+        let v: Value =
+            serde_json::from_str(include_str!("testdata/unison-hey-boyyy.json")).unwrap();
         let got = from_unison(&v["data"], "asked", 180_000);
         let c = got[0].unison.as_ref().unwrap();
         assert_eq!(got[0].provider, Provider::UnisonRich);
-        assert_eq!(c.song_url(), "https://unison.betterlyrics.org/song/Xk_vH2uOb2c");
+        assert_eq!(
+            c.song_url(),
+            "https://unison.betterlyrics.org/song/Xk_vH2uOb2c"
+        );
         let (name, key) = c.submitter.as_ref().unwrap();
         assert_eq!(name, "boidu");
-        assert_eq!(UnisonCredit::submitter_url(key), "https://unison.betterlyrics.org/curator/a80e8e35cf2d400a2d6a52abb66118690f0c81a7bfad4c4a1603d61e85ae6ea2");
+        assert_eq!(
+            UnisonCredit::submitter_url(key),
+            "https://unison.betterlyrics.org/curator/a80e8e35cf2d400a2d6a52abb66118690f0c81a7bfad4c4a1603d61e85ae6ea2"
+        );
         // No submitter or video id: Unison alone, linked to the song asked for.
         let bare = serde_json::json!({ "format": "plain", "lyrics": "la la" });
         let c = from_unison(&bare, "asked", 0)[0].unison.clone().unwrap();
-        assert_eq!(c, UnisonCredit { video_id: "asked".into(), submitter: None });
+        assert_eq!(
+            c,
+            UnisonCredit {
+                video_id: "asked".into(),
+                submitter: None
+            }
+        );
     }
 
     #[test]
     fn real_stream_parses_every_provider() {
-        let Ok(body) = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/research/nandemonaiya.sse")) else { return };
-        let q = Query { video_id: "n89SKAymNfA", song: "Nandemonaiya - movie ver.", artist: "RADWIMPS", album: None, duration: Some(343), bare_song: "", main_artist: "" };
+        let Ok(body) = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/research/nandemonaiya.sse"
+        )) else {
+            return;
+        };
+        let q = Query {
+            video_id: "n89SKAymNfA",
+            song: "Nandemonaiya - movie ver.",
+            artist: "RADWIMPS",
+            album: None,
+            duration: Some(343),
+            bare_song: "",
+            main_artist: "",
+        };
         let got = from_stream(&body, &q);
         let keys: Vec<&str> = got.iter().map(|l| l.provider.key()).collect();
         assert!(keys.contains(&"bLyrics-richsynced"), "{keys:?}");
-        let bl = got.iter().find(|l| l.provider == Provider::BLyricsRich).unwrap();
+        let bl = got
+            .iter()
+            .find(|l| l.provider == Provider::BLyricsRich)
+            .unwrap();
         assert_eq!(bl.sync, Sync::Word);
         assert!(bl.lines.iter().any(|l| l.timed_roman.len() > 3));
         assert_eq!(bl.songwriters, vec!["野田洋次郎"]);

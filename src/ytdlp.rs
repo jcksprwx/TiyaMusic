@@ -74,7 +74,14 @@ pub struct Stream {
 /// Path to an up-to-date `name` in the data folder, downloading `asset` from the latest
 /// release of GitHub's `repo` if it's missing or older than `max_age`. When a newer one
 /// can't be fetched, the one there goes on being used, and the next song tries again.
-async fn ensure(http: &reqwest::Client, data_dir: &Path, name: &str, repo: &str, asset: &str, max_age: Duration) -> anyhow::Result<PathBuf> {
+async fn ensure(
+    http: &reqwest::Client,
+    data_dir: &Path,
+    name: &str,
+    repo: &str,
+    asset: &str,
+    max_age: Duration,
+) -> anyhow::Result<PathBuf> {
     let bin = data_dir.join(name);
     let fresh = std::fs::metadata(&bin)
         .and_then(|m| m.modified())
@@ -83,7 +90,9 @@ async fn ensure(http: &reqwest::Client, data_dir: &Path, name: &str, repo: &str,
         return Ok(bin);
     }
     match fetch(http, &bin, repo, asset).await {
-        Err(e) if bin.is_file() => log::warn!("couldn't fetch a newer {name}, using the one here: {e:#}"),
+        Err(e) if bin.is_file() => {
+            log::warn!("couldn't fetch a newer {name}, using the one here: {e:#}")
+        }
         r => r?,
     }
     Ok(bin)
@@ -92,9 +101,22 @@ async fn ensure(http: &reqwest::Client, data_dir: &Path, name: &str, repo: &str,
 /// Downloads `asset` from `repo`'s latest release to `bin`, checked against the SHA-256
 /// GitHub's API gives for it: it's a program this app runs, with the session's cookies.
 async fn fetch(http: &reqwest::Client, bin: &Path, repo: &str, asset: &str) -> anyhow::Result<()> {
-    let get = |url: String, secs: u64| async move { http.get(url).timeout(Duration::from_secs(secs)).send().await?.error_for_status() };
-    let release: Value = crate::update::github_api(http, &format!("https://api.github.com/repos/{repo}/releases/latest")).await?.json().await?;
-    let (url, want) = download_of(&release, asset).ok_or_else(|| anyhow::anyhow!("{repo}'s latest release has no {asset} with a SHA-256"))?;
+    let get = |url: String, secs: u64| async move {
+        http.get(url)
+            .timeout(Duration::from_secs(secs))
+            .send()
+            .await?
+            .error_for_status()
+    };
+    let release: Value = crate::update::github_api(
+        http,
+        &format!("https://api.github.com/repos/{repo}/releases/latest"),
+    )
+    .await?
+    .json()
+    .await?;
+    let (url, want) = download_of(&release, asset)
+        .ok_or_else(|| anyhow::anyhow!("{repo}'s latest release has no {asset} with a SHA-256"))?;
     log::info!("downloading {asset}");
     let bytes = get(url, 120).await?.bytes().await?;
     let got = format!("{:x}", Sha256::digest(&bytes));
@@ -112,13 +134,21 @@ async fn fetch(http: &reqwest::Client, bin: &Path, repo: &str, asset: &str) -> a
 
 /// Where a release has `asset`, and its SHA-256.
 fn download_of(release: &Value, asset: &str) -> Option<(String, String)> {
-    let a = release["assets"].as_array()?.iter().find(|a| a["name"] == asset)?;
-    Some((a["browser_download_url"].as_str()?.to_owned(), crate::update::asset_sha256(a)?))
+    let a = release["assets"]
+        .as_array()?
+        .iter()
+        .find(|a| a["name"] == asset)?;
+    Some((
+        a["browser_download_url"].as_str()?.to_owned(),
+        crate::update::asset_sha256(a)?,
+    ))
 }
 
 /// Cookie files a crash left behind, with the session in them: nothing's using them at launch.
 pub fn remove_leftover_cookies(data_dir: &Path) {
-    let Ok(files) = std::fs::read_dir(data_dir) else { return };
+    let Ok(files) = std::fs::read_dir(data_dir) else {
+        return;
+    };
     for f in files.flatten() {
         let name = f.file_name();
         let name = name.to_string_lossy();
@@ -130,12 +160,27 @@ pub fn remove_leftover_cookies(data_dir: &Path) {
 
 /// Whether yt-dlp will find a JavaScript runtime of its own: Node or Deno on the `PATH`.
 fn has_runtime() -> bool {
-    let exe = |name: &str| if cfg!(windows) { format!("{name}.exe") } else { name.to_owned() };
-    let Some(path) = std::env::var_os("PATH") else { return false };
-    std::env::split_paths(&path).any(|dir| ["node", "deno"].iter().any(|n| dir.join(exe(n)).is_file()))
+    let exe = |name: &str| {
+        if cfg!(windows) {
+            format!("{name}.exe")
+        } else {
+            name.to_owned()
+        }
+    };
+    let Some(path) = std::env::var_os("PATH") else {
+        return false;
+    };
+    std::env::split_paths(&path)
+        .any(|dir| ["node", "deno"].iter().any(|n| dir.join(exe(n)).is_file()))
 }
 
-pub async fn resolve(http: &reqwest::Client, data_dir: &Path, cookie: &str, video_id: &str, format: Format) -> anyhow::Result<Stream> {
+pub async fn resolve(
+    http: &reqwest::Client,
+    data_dir: &Path,
+    cookie: &str,
+    video_id: &str,
+    format: Format,
+) -> anyhow::Result<Stream> {
     let bin = ensure(http, data_dir, BIN, REPO, ASSET, MAX_AGE).await?;
     // Signed in, yt-dlp can't get at the audio without solving YouTube's challenges: with
     // Node or Deno installed, or the Node fetched for it. Until that's here, QuickJS, at
@@ -156,23 +201,53 @@ pub async fn resolve(http: &reqwest::Client, data_dir: &Path, cookie: &str, vide
     };
     let data_dir = data_dir.to_owned();
     let (cookie, video_id) = (cookie.to_owned(), video_id.to_owned());
-    let mut s = tokio::task::spawn_blocking(move || run(&bin, runtime.as_deref(), &data_dir, &video_id, &cookie, format)).await??;
+    let mut s = tokio::task::spawn_blocking(move || {
+        run(
+            &bin,
+            runtime.as_deref(),
+            &data_dir,
+            &video_id,
+            &cookie,
+            format,
+        )
+    })
+    .await??;
     // The range downloader needs the exact size; yt-dlp sometimes only estimates it.
     if format == Format::File && s.size == 0 {
         // Errors leave the URL out: it carries the client's IP address and signatures (logs).
-        let head = http.head(&s.url).header("User-Agent", &s.user_agent).send().await.and_then(reqwest::Response::error_for_status).map_err(reqwest::Error::without_url)?;
+        let head = http
+            .head(&s.url)
+            .header("User-Agent", &s.user_agent)
+            .send()
+            .await
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(reqwest::Error::without_url)?;
         // Not `content_length()`: for a HEAD response that reports the empty body.
-        let len = head.headers().get(reqwest::header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
-        s.size = len.filter(|&n| n > 0).ok_or_else(|| anyhow::anyhow!("unknown stream size"))?;
+        let len = head
+            .headers()
+            .get(reqwest::header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
+        s.size = len
+            .filter(|&n| n > 0)
+            .ok_or_else(|| anyhow::anyhow!("unknown stream size"))?;
     }
     Ok(s)
 }
 
 /// `runtime`: a JavaScript runtime yt-dlp is told about (`node:<path>`, `quickjs:<path>`)
 /// when there's no Node or Deno on the `PATH` for it to find.
-fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cookie: &str, format: Format) -> anyhow::Result<Stream> {
+fn run(
+    bin: &Path,
+    runtime: Option<&str>,
+    data_dir: &Path,
+    video_id: &str,
+    cookie: &str,
+    format: Format,
+) -> anyhow::Result<Stream> {
     // Unique name per call; removed on every exit path by the guard below.
-    let nonce = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let nonce = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
     let jar = data_dir.join(format!("cookies-{nonce}.txt"));
     struct Remove<'a>(&'a Path);
     impl Drop for Remove<'_> {
@@ -184,7 +259,9 @@ fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cooki
     let mut txt = String::from("# Netscape HTTP Cookie File\n");
     for kv in cookie.split(';') {
         if let Some((k, v)) = kv.trim().split_once('=') {
-            txt.push_str(&format!(".youtube.com\tTRUE\t/\tTRUE\t2147483647\t{k}\t{v}\n"));
+            txt.push_str(&format!(
+                ".youtube.com\tTRUE\t/\tTRUE\t2147483647\t{k}\t{v}\n"
+            ));
         }
     }
     std::fs::write(&jar, txt)?;
@@ -199,11 +276,22 @@ fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cooki
         }
     };
     // No colours, even if its own config asks for them: `warnings` reads its stderr.
-    cmd.args(["--js-runtimes", "node", "--no-playlist", "--no-cache-dir", "--color", "never", "-f", selector, "-j", "--cookies"])
-        .arg(&jar)
-        .args(runtime.into_iter().flat_map(|r| ["--js-runtimes", r]))
-        .args(crate::proxy::ytdlp_args())
-        .arg(format!("https://music.youtube.com/watch?v={video_id}"));
+    cmd.args([
+        "--js-runtimes",
+        "node",
+        "--no-playlist",
+        "--no-cache-dir",
+        "--color",
+        "never",
+        "-f",
+        selector,
+        "-j",
+        "--cookies",
+    ])
+    .arg(&jar)
+    .args(runtime.into_iter().flat_map(|r| ["--js-runtimes", r]))
+    .args(crate::proxy::ytdlp_args())
+    .arg(format!("https://music.youtube.com/watch?v={video_id}"));
     crate::proxy::ytdlp_env(&mut cmd);
     #[cfg(windows)]
     {
@@ -220,8 +308,15 @@ fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cooki
     }
     // A stuck run (yt-dlp or its Node child hung on the network) would leave the song
     // buffering for good: give it a minute and a half, then end its process tree.
-    let child = cmd.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn()?;
-    let (pid, done) = (child.id(), std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)));
+    let child = cmd
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()?;
+    let (pid, done) = (
+        child.id(),
+        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+    );
     let watch = done.clone();
     std::thread::spawn(move || {
         for _ in 0..90 {
@@ -235,7 +330,9 @@ fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cooki
         {
             use std::os::windows::process::CommandExt;
             let mut kill = Command::new("taskkill");
-            kill.args(["/PID", &pid.to_string(), "/T", "/F"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+            kill.args(["/PID", &pid.to_string(), "/T", "/F"])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null());
             kill.creation_flags(0x0800_0000);
             let _ = kill.status();
         }
@@ -258,7 +355,8 @@ fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cooki
     if !out.status.success() {
         let line = error(&err);
         // No runtime to solve the challenges with: only the video's preview images were left.
-        if line.contains("Requested format is not available") && runtime.is_none() && !has_runtime() {
+        if line.contains("Requested format is not available") && runtime.is_none() && !has_runtime()
+        {
             anyhow::bail!("this song needs Node.js (nodejs.org) installed to play");
         }
         anyhow::bail!("{}", line.trim());
@@ -273,22 +371,36 @@ fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cooki
         .filter(|l| !l.starts_with('#'))
         .filter_map(|l| {
             let f: Vec<&str> = l.split('\t').collect();
-            (f.len() >= 7 && f[0].trim_start_matches('.').eq_ignore_ascii_case("youtube.com")).then(|| format!("{}={}; Domain=.youtube.com", f[5], f[6]))
+            (f.len() >= 7
+                && f[0]
+                    .trim_start_matches('.')
+                    .eq_ignore_ascii_case("youtube.com"))
+            .then(|| format!("{}={}; Domain=.youtube.com", f[5], f[6]))
         })
         .collect();
     Ok(Stream {
         replaced,
-        url: v["url"].as_str().ok_or_else(|| anyhow::anyhow!("yt-dlp returned no URL"))?.to_owned(),
+        url: v["url"]
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("yt-dlp returned no URL"))?
+            .to_owned(),
         size: v["filesize"].as_u64().unwrap_or(0),
         duration_ms: v["duration"].as_f64().map_or(0, |d| (d * 1000.0) as u64),
-        user_agent: v["http_headers"]["User-Agent"].as_str().unwrap_or_default().to_owned(),
+        user_agent: v["http_headers"]["User-Agent"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
     })
 }
 
 /// yt-dlp's last error line in its stderr, without its "ERROR: " prefix. Only its own:
 /// a warning can quote a secret, "ERROR" and all.
 fn error(stderr: &str) -> &str {
-    stderr.lines().rev().find_map(|l| l.strip_prefix("ERROR: ")).unwrap_or("yt-dlp failed")
+    stderr
+        .lines()
+        .rev()
+        .find_map(|l| l.strip_prefix("ERROR: "))
+        .unwrap_or("yt-dlp failed")
 }
 
 /// What yt-dlp warns about a song not playing, in its words. A warning is logged as the
@@ -320,7 +432,9 @@ fn warnings(stderr: &str) -> Vec<String> {
         }
     }
     if others > 0 {
-        out.push(format!("{others} other warning(s), not shown: they can quote a secret"));
+        out.push(format!(
+            "{others} other warning(s), not shown: they can quote a secret"
+        ));
     }
     out
 }
@@ -332,7 +446,10 @@ mod tests {
     #[test]
     fn its_warnings_are_picked_out_of_stderr() {
         let stderr = "[youtube] Extracting URL\nWARNING: [youtube] The provided YouTube account cookies are no longer valid.\nERROR: [youtube] x: Video unavailable\n";
-        assert_eq!(warnings(stderr), ["…The provided YouTube account cookies are no longer valid…"]);
+        assert_eq!(
+            warnings(stderr),
+            ["…The provided YouTube account cookies are no longer valid…"]
+        );
         assert!(warnings("").is_empty());
         let challenge = "WARNING: [youtube] abc: n challenge solving failed: Some formats may be missing. Ensure you have a supported JavaScript runtime\n";
         assert_eq!(warnings(challenge), ["…n challenge solving failed…"]);
@@ -348,10 +465,16 @@ mod tests {
             "WARNING: [youtube] parsing .netrc: bad follower token 'pa\\'!ss\"secret' (/home/u/.netrc, line 3)\n",
             "WARNING: [youtube] Malformed storyboard 1: 48#27#100#10#10#0#default#rs$secret\n",
         );
-        assert_eq!(warnings(secrets), ["4 other warning(s), not shown: they can quote a secret"]);
+        assert_eq!(
+            warnings(secrets),
+            ["4 other warning(s), not shown: they can quote a secret"]
+        );
         // The error is its own line, not a warning that quotes "ERROR".
         assert_eq!(error(stderr), "[youtube] x: Video unavailable");
-        assert_eq!(error("WARNING: parsing .netrc: bad follower token 'ERROR secret'\n"), "yt-dlp failed");
+        assert_eq!(
+            error("WARNING: parsing .netrc: bad follower token 'ERROR secret'\n"),
+            "yt-dlp failed"
+        );
     }
 
     #[test]
@@ -361,7 +484,13 @@ mod tests {
             { "name": "yt-dlp_linux", "browser_download_url": "https://example.com/yt-dlp_linux", "digest": "sha256:AB12" },
             { "name": "yt-dlp_macos", "browser_download_url": "https://example.com/yt-dlp_macos", "digest": null },
         ] });
-        assert_eq!(download_of(&release, "yt-dlp_linux"), Some(("https://example.com/yt-dlp_linux".to_owned(), "ab12".to_owned())));
+        assert_eq!(
+            download_of(&release, "yt-dlp_linux"),
+            Some((
+                "https://example.com/yt-dlp_linux".to_owned(),
+                "ab12".to_owned()
+            ))
+        );
         // Without a hash to check it against, it isn't downloaded.
         assert_eq!(download_of(&release, "yt-dlp_macos"), None);
         assert_eq!(download_of(&release, "yt-dlp.exe"), None);
@@ -377,11 +506,25 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let rt = tokio::runtime::Runtime::new().unwrap();
         rt.block_on(async {
-            let http = reqwest::Client::builder().user_agent("ytm-rs").build().unwrap();
-            for (name, repo, asset, flag) in [(BIN, REPO, ASSET, "--version"), (QJS, QJS_REPO, QJS_ASSET, "--help")] {
-                let bin = ensure(&http, &dir, name, repo, asset, MAX_AGE).await.unwrap();
+            let http = reqwest::Client::builder()
+                .user_agent("ytm-rs")
+                .build()
+                .unwrap();
+            for (name, repo, asset, flag) in [
+                (BIN, REPO, ASSET, "--version"),
+                (QJS, QJS_REPO, QJS_ASSET, "--help"),
+            ] {
+                let bin = ensure(&http, &dir, name, repo, asset, MAX_AGE)
+                    .await
+                    .unwrap();
                 let out = std::process::Command::new(&bin).arg(flag).output().unwrap();
-                println!("{name}: {}", String::from_utf8_lossy(&out.stdout).lines().next().unwrap_or_default());
+                println!(
+                    "{name}: {}",
+                    String::from_utf8_lossy(&out.stdout)
+                        .lines()
+                        .next()
+                        .unwrap_or_default()
+                );
                 assert!(!out.stdout.is_empty(), "{name} didn't run");
             }
         });

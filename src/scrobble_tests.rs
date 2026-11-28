@@ -1,5 +1,8 @@
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, atomic::{AtomicU64, Ordering}};
+use std::sync::{
+    Mutex,
+    atomic::{AtomicU64, Ordering},
+};
 
 use crate::scrobble_store::Credentials;
 
@@ -11,7 +14,10 @@ pub(super) struct MemoryCredentials {
 
 impl MemoryCredentials {
     pub(super) fn checking_set(check: fn(&Path)) -> Self {
-        Self { after_set: Some(check), ..Self::default() }
+        Self {
+            after_set: Some(check),
+            ..Self::default()
+        }
     }
 }
 
@@ -36,8 +42,15 @@ pub(super) struct Profile(pub PathBuf);
 impl Profile {
     pub(super) fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
-        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().canonicalize().unwrap().join(format!("ytm-scrobble-{}-{at}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        let at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().canonicalize().unwrap().join(format!(
+            "ytm-scrobble-{}-{at}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         std::fs::create_dir(&path).unwrap();
         Self(path)
     }
@@ -47,7 +60,10 @@ impl Drop for Profile {
     fn drop(&mut self) {
         let path = self.0.canonicalize().unwrap();
         assert_eq!(path, self.0);
-        assert_eq!(path.parent(), Some(std::env::temp_dir().canonicalize().unwrap().as_path()));
+        assert_eq!(
+            path.parent(),
+            Some(std::env::temp_dir().canonicalize().unwrap().as_path())
+        );
         std::fs::remove_dir_all(path).unwrap();
     }
 }

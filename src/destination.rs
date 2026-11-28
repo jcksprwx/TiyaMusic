@@ -74,14 +74,27 @@ impl Destination {
         if saved.is_empty() {
             return Self::default();
         }
-        if let Some((kind, members)) = saved.strip_prefix("remote:").and_then(|r| r.split_once(':'))
+        if let Some((kind, members)) = saved
+            .strip_prefix("remote:")
+            .and_then(|r| r.split_once(':'))
             && let Some(kind) = Kind::from_key(kind)
         {
-            let members: Vec<String> = members.split(',').filter(|m| !m.is_empty()).map(str::to_owned).collect();
-            return if members.is_empty() { Self::default() } else { Self::Remote { kind, members } };
+            let members: Vec<String> = members
+                .split(',')
+                .filter(|m| !m.is_empty())
+                .map(str::to_owned)
+                .collect();
+            return if members.is_empty() {
+                Self::default()
+            } else {
+                Self::Remote { kind, members }
+            };
         }
         if let Some(name) = saved.strip_prefix(airplay::PREFIX) {
-            return Self::Remote { kind: Kind::AirPlay, members: vec![airplay::device_id(name)] };
+            return Self::Remote {
+                kind: Kind::AirPlay,
+                members: vec![airplay::device_id(name)],
+            };
         }
         // A kind this version doesn't know, saved by a newer one: not a sound card.
         if saved.starts_with("remote:") {
@@ -96,7 +109,9 @@ impl Destination {
         match self {
             Self::Local(None) => String::new(),
             Self::Local(Some(id)) => id.clone(),
-            Self::Remote { kind, members } => format!("remote:{}:{}", kind.key(), members.join(",")),
+            Self::Remote { kind, members } => {
+                format!("remote:{}:{}", kind.key(), members.join(","))
+            }
         }
     }
 
@@ -121,7 +136,10 @@ impl Destination {
 
     /// Plays on this one network speaker alone, the best way it has.
     pub fn speaker(r: &Receiver) -> Self {
-        Self::Remote { kind: r.best(), members: vec![r.id.clone()] }
+        Self::Remote {
+            kind: r.best(),
+            members: vec![r.id.clone()],
+        }
     }
 }
 
@@ -184,15 +202,22 @@ pub fn discover() {
 /// The speakers on the network, by name: each device once, however many ways it's found.
 pub fn receivers() -> Vec<Receiver> {
     let mut all: Vec<Receiver> = Vec::new();
-    let found = airplay::speakers().into_iter().map(|s| (s.id.clone(), s.name.clone(), Way::AirPlay(s)));
+    let found = airplay::speakers()
+        .into_iter()
+        .map(|s| (s.id.clone(), s.name.clone(), Way::AirPlay(s)));
     for (id, name, way) in found {
         match all.iter_mut().find(|r| r.id == id) {
             Some(r) => r.ways.push(way),
-            None => all.push(Receiver { id, name, ways: vec![way] }),
+            None => all.push(Receiver {
+                id,
+                name,
+                ways: vec![way],
+            }),
         }
     }
     for r in &mut all {
-        r.ways.sort_by_key(|w| Kind::ALL.iter().position(|&k| k == w.kind()));
+        r.ways
+            .sort_by_key(|w| Kind::ALL.iter().position(|&k| k == w.kind()));
     }
     all.sort_by_key(|r| r.name.to_lowercase());
     all
@@ -201,7 +226,10 @@ pub fn receivers() -> Vec<Receiver> {
 /// The speakers of `members` that are on the network, if all are.
 pub fn find_all(members: &[String]) -> Option<Vec<Receiver>> {
     let all = receivers();
-    members.iter().map(|m| all.iter().find(|r| &r.id == m).cloned()).collect()
+    members
+        .iter()
+        .map(|m| all.iter().find(|r| &r.id == m).cloned())
+        .collect()
 }
 
 /// A network destination connected to, ready to play.
@@ -216,7 +244,10 @@ impl Session {
         match kind {
             // One speaker: grouping AirPlay speakers isn't offered yet.
             Kind::AirPlay => {
-                let Way::AirPlay(speaker) = members.iter().find_map(|r| r.way(kind)).ok_or_else(|| anyhow::anyhow!("no AirPlay speaker"))?;
+                let Way::AirPlay(speaker) = members
+                    .iter()
+                    .find_map(|r| r.way(kind))
+                    .ok_or_else(|| anyhow::anyhow!("no AirPlay speaker"))?;
                 airplay::Session::connect(speaker).map(Self::AirPlay)
             }
         }
@@ -297,10 +328,16 @@ mod tests {
     fn what_was_saved_before_play_on_still_reads() {
         assert_eq!(Destination::parse(""), Destination::Local(None));
         let card = "{0.0.0.00000000}.{5f3c3a1e-1f1e-4b8f-9d4e-1a2b3c4d5e6f}";
-        assert_eq!(Destination::parse(card), Destination::Local(Some(card.into())));
+        assert_eq!(
+            Destination::parse(card),
+            Destination::Local(Some(card.into()))
+        );
         assert_eq!(
             Destination::parse("airplay:5CAAFD0A1B2C@Living Room._raop._tcp.local."),
-            Destination::Remote { kind: Kind::AirPlay, members: vec!["5caafd0a1b2c".into()] }
+            Destination::Remote {
+                kind: Kind::AirPlay,
+                members: vec!["5caafd0a1b2c".into()]
+            }
         );
     }
 
@@ -309,18 +346,33 @@ mod tests {
         let all = [
             Destination::Local(None),
             Destination::Local(Some("wasapi:{abc}".into())),
-            Destination::Remote { kind: Kind::AirPlay, members: vec!["5caafd0a1b2c".into()] },
-            Destination::Remote { kind: Kind::AirPlay, members: vec!["5caafd0a1b2c".into(), "a1b2c3d4e5f6".into()] },
+            Destination::Remote {
+                kind: Kind::AirPlay,
+                members: vec!["5caafd0a1b2c".into()],
+            },
+            Destination::Remote {
+                kind: Kind::AirPlay,
+                members: vec!["5caafd0a1b2c".into(), "a1b2c3d4e5f6".into()],
+            },
         ];
         for d in all {
             assert_eq!(Destination::parse(&d.key()), d, "{:?}", d.key());
         }
         // A sound card saves as it always did, so nothing changes for anyone on one.
         assert_eq!(Destination::Local(None).key(), "");
-        assert_eq!(Destination::Local(Some("wasapi:{abc}".into())).key(), "wasapi:{abc}");
+        assert_eq!(
+            Destination::Local(Some("wasapi:{abc}".into())).key(),
+            "wasapi:{abc}"
+        );
         // Something unreadable plays on the default.
-        assert_eq!(Destination::parse("remote:airplay:"), Destination::Local(None));
+        assert_eq!(
+            Destination::parse("remote:airplay:"),
+            Destination::Local(None)
+        );
         // A kind from a newer version isn't taken for a sound card.
-        assert_eq!(Destination::parse("remote:sonos:rincon_5caafd0a1b2c"), Destination::Local(None));
+        assert_eq!(
+            Destination::parse("remote:sonos:rincon_5caafd0a1b2c"),
+            Destination::Local(None)
+        );
     }
 }

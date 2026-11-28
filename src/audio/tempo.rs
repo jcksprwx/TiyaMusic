@@ -38,7 +38,11 @@ pub struct Speed {
 
 impl Default for Speed {
     fn default() -> Self {
-        Self { bits: AtomicU32::new(1f32.to_bits()), keep_pitch: AtomicBool::new(true), pitch: AtomicU32::new(1f32.to_bits()) }
+        Self {
+            bits: AtomicU32::new(1f32.to_bits()),
+            keep_pitch: AtomicBool::new(true),
+            pitch: AtomicU32::new(1f32.to_bits()),
+        }
     }
 }
 
@@ -81,7 +85,8 @@ impl Speed {
 
     /// Higher or lower by `semitones`, at any speed.
     pub fn set_pitch(&self, semitones: i32) {
-        self.pitch.store(pitch_ratio(semitones).to_bits(), Ordering::Relaxed);
+        self.pitch
+            .store(pitch_ratio(semitones).to_bits(), Ordering::Relaxed);
     }
 
     pub fn pitch(&self) -> f32 {
@@ -135,8 +140,18 @@ impl Stretch {
     fn new(rate: u32, ch: usize) -> Self {
         let n = ((rate as f64 * STRETCH_WINDOW) as usize).max(64) & !1;
         let s = (rate as f64 * STRETCH_SEARCH) as usize;
-        let hann = (0..n).map(|i| (0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / n as f64).cos()) as f32).collect();
-        Self { n, h: n / 2, s, hann, tail: vec![0.0; n / 2 * ch], natural: 0, on: false }
+        let hann = (0..n)
+            .map(|i| (0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / n as f64).cos()) as f32)
+            .collect();
+        Self {
+            n,
+            h: n / 2,
+            s,
+            hann,
+            tail: vec![0.0; n / 2 * ch],
+            natural: 0,
+            on: false,
+        }
     }
 
     /// Silence kept past the song's end, for windows reaching over it.
@@ -164,7 +179,11 @@ impl Kernel {
     fn new() -> Self {
         // Room for the widest, at the top ratio: changing speed or pitch never allocates.
         let widest = ZEROS / (0.95 / MAX_RATIO as f64);
-        let mut k = Self { ratio: 0.0, half: 0, table: Vec::with_capacity((widest * RES as f64).ceil() as usize + 2) };
+        let mut k = Self {
+            ratio: 0.0,
+            half: 0,
+            table: Vec::with_capacity((widest * RES as f64).ceil() as usize + 2),
+        };
         k.set(1.0);
         k
     }
@@ -172,7 +191,13 @@ impl Kernel {
     fn set(&mut self, ratio: f32) {
         let cutoff = (1.0 / ratio as f64).min(1.0) * 0.95;
         let width = ZEROS / cutoff;
-        let sinc = |x: f64| if x == 0.0 { 1.0 } else { (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x) };
+        let sinc = |x: f64| {
+            if x == 0.0 {
+                1.0
+            } else {
+                (std::f64::consts::PI * x).sin() / (std::f64::consts::PI * x)
+            }
+        };
         // Blackman, from its middle at 0 to its edge at `width`.
         let window = |x: f64| {
             let u = std::f64::consts::PI * x / width;
@@ -200,7 +225,10 @@ impl Kernel {
 
 /// Frames kept before the one going out, for the filter to reach back over.
 const HISTORY: usize = 48;
-const _: () = assert!(HISTORY as f64 > ZEROS / (0.95 / MAX_RATIO as f64) + 1.0, "HISTORY must cover the filter at MAX_RATIO");
+const _: () = assert!(
+    HISTORY as f64 > ZEROS / (0.95 / MAX_RATIO as f64) + 1.0,
+    "HISTORY must cover the filter at MAX_RATIO"
+);
 /// Frames read from the song at a time.
 const CHUNK: usize = 256;
 /// Frames played before letting go of them.
@@ -355,7 +383,8 @@ impl<S: rodio::Source> Tempo<S> {
         let (ch, to) = (self.ch(), have.min(from + CHUNK));
         self.mid.extend_from_slice(&self.buf[from * ch..to * ch]);
         let (first, rate) = (self.first as f64, self.rate.get() as f64);
-        self.mid_ms.extend((from..to).map(|f| (first + f as f64) * 1000.0 / rate));
+        self.mid_ms
+            .extend((from..to).map(|f| (first + f as f64) * 1000.0 / rate));
         self.t = to as f64;
         // Let go of what's gone on, keeping the history.
         let done = to.saturating_sub(HISTORY);
@@ -406,7 +435,9 @@ impl<S: rodio::Source> Tempo<S> {
             self.stretch.natural = target;
             for j in 0..h {
                 for c in 0..ch {
-                    self.stretch.tail[j * ch + c] = self.buf.get((target + j) * ch + c).copied().unwrap_or(0.0) * self.stretch.hann[h + j];
+                    self.stretch.tail[j * ch + c] =
+                        self.buf.get((target + j) * ch + c).copied().unwrap_or(0.0)
+                            * self.stretch.hann[h + j];
                 }
             }
             self.stretch.on = true;
@@ -422,18 +453,22 @@ impl<S: rodio::Source> Tempo<S> {
         for j in 0..h {
             for c in 0..ch {
                 let k = j * ch + c;
-                self.mid.push(st.tail[k] + self.buf[(best + j) * ch + c] * st.hann[j]);
+                self.mid
+                    .push(st.tail[k] + self.buf[(best + j) * ch + c] * st.hann[j]);
                 st.tail[k] = self.buf[(best + h + j) * ch + c] * st.hann[h + j];
             }
         }
         // On the song's clock: the hop covers `h × speed` of it.
         let rate = self.rate.get() as f64;
         let (first, t) = (self.first as f64, self.t);
-        self.mid_ms.extend((0..h).map(|j| (first + t + j as f64 * speed as f64) * 1000.0 / rate));
+        self.mid_ms
+            .extend((0..h).map(|j| (first + t + j as f64 * speed as f64) * 1000.0 / rate));
         self.t += h as f64 * speed as f64;
         self.stretch.natural = best + h;
         // Let go of what's played, keeping what the search and the next window reach back to.
-        let done = (self.t as usize).min(self.stretch.natural).saturating_sub(s + HISTORY);
+        let done = (self.t as usize)
+            .min(self.stretch.natural)
+            .saturating_sub(s + HISTORY);
         if done >= DRAIN {
             self.buf.drain(..done * ch);
             self.t -= done as f64;
@@ -461,14 +496,23 @@ impl<S: rodio::Source> Tempo<S> {
         };
         let (lo, hi) = (target.saturating_sub(s), target + s);
         let best_of = |from: usize, to: usize, by: usize, step: usize| {
-            (from..=to).step_by(by).map(|c| (c, score(c, step))).fold((target, f32::MIN), |b, x| if x.1 > b.1 { x } else { b })
+            (from..=to)
+                .step_by(by)
+                .map(|c| (c, score(c, step)))
+                .fold((target, f32::MIN), |b, x| if x.1 > b.1 { x } else { b })
         };
         let (rough, sc) = best_of(lo, hi, COARSE, COARSE);
         if sc == f32::MIN {
             // Silence: anywhere fits.
             return target;
         }
-        best_of(rough.saturating_sub(COARSE - 1).max(lo), (rough + COARSE - 1).min(hi), 1, 1).0
+        best_of(
+            rough.saturating_sub(COARSE - 1).max(lo),
+            (rough + COARSE - 1).min(hi),
+            1,
+            1,
+        )
+        .0
     }
 
     /// The next frame, resampled to the pitch (and, not keeping it, the speed), onto
@@ -488,7 +532,8 @@ impl<S: rodio::Source> Tempo<S> {
         }
         let (ch, start, base) = (self.ch(), self.out.len(), self.mid_t as usize);
         if ratio == 1.0 {
-            self.out.extend_from_slice(&self.mid[base * ch..(base + 1) * ch]);
+            self.out
+                .extend_from_slice(&self.mid[base * ch..(base + 1) * ch]);
         } else {
             self.out.resize(start + ch, 0.0);
             let frame = &mut self.out[start..];
@@ -529,7 +574,8 @@ impl<S: rodio::Source> Iterator for Tempo<S> {
         let sample = *self.out.get(self.out_pos)?;
         let ch = self.ch();
         if self.out_pos.is_multiple_of(ch) {
-            self.pos.store(self.out_ms[self.out_pos / ch], Ordering::Relaxed);
+            self.pos
+                .store(self.out_ms[self.out_pos / ch], Ordering::Relaxed);
         }
         self.out_pos += 1;
         // The next block at once, so the span after this one is known.
@@ -576,25 +622,51 @@ mod tests {
             let s = (std::f32::consts::TAU * hz * i as f32 / RATE as f32).sin() * 0.5;
             [s, s]
         });
-        rodio::buffer::SamplesBuffer::new(NonZero::new(2).unwrap(), NonZero::new(RATE).unwrap(), samples.collect::<Vec<_>>())
+        rodio::buffer::SamplesBuffer::new(
+            NonZero::new(2).unwrap(),
+            NonZero::new(RATE).unwrap(),
+            samples.collect::<Vec<_>>(),
+        )
     }
 
     /// Resampling, like a record.
-    fn tempo(src: rodio::buffer::SamplesBuffer, at: f32) -> (Tempo<rodio::buffer::SamplesBuffer>, Arc<Speed>, Arc<AtomicU64>) {
+    fn tempo(
+        src: rodio::buffer::SamplesBuffer,
+        at: f32,
+    ) -> (
+        Tempo<rodio::buffer::SamplesBuffer>,
+        Arc<Speed>,
+        Arc<AtomicU64>,
+    ) {
         tempo_with(src, at, false)
     }
 
-    fn tempo_with(src: rodio::buffer::SamplesBuffer, at: f32, keep_pitch: bool) -> (Tempo<rodio::buffer::SamplesBuffer>, Arc<Speed>, Arc<AtomicU64>) {
+    fn tempo_with(
+        src: rodio::buffer::SamplesBuffer,
+        at: f32,
+        keep_pitch: bool,
+    ) -> (
+        Tempo<rodio::buffer::SamplesBuffer>,
+        Arc<Speed>,
+        Arc<AtomicU64>,
+    ) {
         let speed = Arc::new(Speed::default());
         speed.set(at);
         speed.set_keep_pitch(keep_pitch);
         let pos = Arc::new(AtomicU64::new(0));
-        (Tempo::new(src, speed.clone(), Duration::ZERO, pos.clone()), speed, pos)
+        (
+            Tempo::new(src, speed.clone(), Duration::ZERO, pos.clone()),
+            speed,
+            pos,
+        )
     }
 
     /// The pitch of the left channel, by counting upward zero crossings.
     fn hz(left: &[f32]) -> f32 {
-        let ups = left.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+        let ups = left
+            .windows(2)
+            .filter(|w| w[0] < 0.0 && w[1] >= 0.0)
+            .count();
         ups as f32 * RATE as f32 / left.len() as f32
     }
 
@@ -615,10 +687,22 @@ mod tests {
         let (t, _, pos) = tempo(sine(440.0, 2.0), 1.5);
         let out: Vec<f32> = t.collect();
         // Two seconds of song in 1.33 s.
-        assert!((out.len() as f32 / 2.0 / RATE as f32 - 2.0 / 1.5).abs() < 0.01, "{}", out.len());
+        assert!(
+            (out.len() as f32 / 2.0 / RATE as f32 - 2.0 / 1.5).abs() < 0.01,
+            "{}",
+            out.len()
+        );
         let left = left(&out);
-        assert!((hz(&left[4800..60000]) - 660.0).abs() < 3.0, "{}", hz(&left[4800..60000]));
-        assert!(pos.load(Ordering::Relaxed) >= 1990, "{}", pos.load(Ordering::Relaxed));
+        assert!(
+            (hz(&left[4800..60000]) - 660.0).abs() < 3.0,
+            "{}",
+            hz(&left[4800..60000])
+        );
+        assert!(
+            pos.load(Ordering::Relaxed) >= 1990,
+            "{}",
+            pos.load(Ordering::Relaxed)
+        );
         // Clean: nothing over the level that went in.
         assert!(out.iter().all(|s| s.abs() < 0.51));
     }
@@ -656,7 +740,10 @@ mod tests {
             n += len;
         }
         assert!(t.is_exhausted() && t.next().is_none());
-        assert!((n as f32 / 2.0 / RATE as f32 - 1.0 / 1.5).abs() < 0.01, "{n}");
+        assert!(
+            (n as f32 / 2.0 / RATE as f32 - 1.0 / 1.5).abs() < 0.01,
+            "{n}"
+        );
     }
 
     #[test]
@@ -669,7 +756,10 @@ mod tests {
         out.extend(t);
         // No jump bigger than the fastest sine's own steepest step, with a little room.
         let step = std::f32::consts::TAU * 440.0 * 1.25 / RATE as f32 * 0.5;
-        let worst = left(&out).windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        let worst = left(&out)
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0.0, f32::max);
         assert!(worst < step * 1.2, "{worst} vs {step}");
     }
 
@@ -697,11 +787,18 @@ mod tests {
             let left = left(&out);
             let mid = &left[left.len() / 4..left.len() * 3 / 4];
             assert!((hz(mid) - 440.0).abs() < 3.0, "{at}x: {} Hz", hz(mid));
-            assert!(pos.load(Ordering::Relaxed) as f32 >= secs * 1000.0 - 30.0, "{at}x: {}", pos.load(Ordering::Relaxed));
+            assert!(
+                pos.load(Ordering::Relaxed) as f32 >= secs * 1000.0 - 30.0,
+                "{at}x: {}",
+                pos.load(Ordering::Relaxed)
+            );
             // Windows that line up add back to the level that went in, without clicks.
             assert!(mid.iter().all(|s| s.abs() < 0.52), "{at}x: louder");
             let step = std::f32::consts::TAU * 440.0 / RATE as f32 * 0.5;
-            let worst = mid.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+            let worst = mid
+                .windows(2)
+                .map(|w| (w[1] - w[0]).abs())
+                .fold(0.0, f32::max);
             assert!(worst < step * 1.3, "{at}x: {worst} vs {step}");
         }
     }
@@ -726,18 +823,34 @@ mod tests {
         speed.set(1.0);
         out.extend(t);
         let step = std::f32::consts::TAU * 440.0 * 1.25 / RATE as f32 * 0.5;
-        let worst = left(&out).windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        let worst = left(&out)
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0.0, f32::max);
         assert!(worst < step * 1.5, "{worst} vs {step}");
     }
 
     /// A song at `at` speed, `semitones` up (or down).
-    fn shifted(src: rodio::buffer::SamplesBuffer, at: f32, keep_pitch: bool, semitones: i32) -> (Tempo<rodio::buffer::SamplesBuffer>, Arc<Speed>, Arc<AtomicU64>) {
+    fn shifted(
+        src: rodio::buffer::SamplesBuffer,
+        at: f32,
+        keep_pitch: bool,
+        semitones: i32,
+    ) -> (
+        Tempo<rodio::buffer::SamplesBuffer>,
+        Arc<Speed>,
+        Arc<AtomicU64>,
+    ) {
         let speed = Arc::new(Speed::default());
         speed.set(at);
         speed.set_keep_pitch(keep_pitch);
         speed.set_pitch(semitones);
         let pos = Arc::new(AtomicU64::new(0));
-        (Tempo::new(src, speed.clone(), Duration::ZERO, pos.clone()), speed, pos)
+        (
+            Tempo::new(src, speed.clone(), Duration::ZERO, pos.clone()),
+            speed,
+            pos,
+        )
     }
 
     #[test]
@@ -760,8 +873,14 @@ mod tests {
                     speed.set_keep_pitch(keep);
                     speed.set_pitch(semitones);
                     let (stretch, resample) = speed.stages();
-                    assert!(stretch <= MAX_SPEED + 1e-6, "{at}x {keep} {semitones:+}: {stretch}");
-                    assert!((stretch * resample - at).abs() < 1e-5, "{at}x {keep} {semitones:+}");
+                    assert!(
+                        stretch <= MAX_SPEED + 1e-6,
+                        "{at}x {keep} {semitones:+}: {stretch}"
+                    );
+                    assert!(
+                        (stretch * resample - at).abs() < 1e-5,
+                        "{at}x {keep} {semitones:+}"
+                    );
                 }
             }
         }
@@ -785,8 +904,13 @@ mod tests {
             speed.set(at);
             speed.set_pitch(lowest);
             // Within a few cents of what's asked; one lower wouldn't be.
-            let cents = |s: &Speed, semitones| 1200.0 * (s.stages().1 / pitch_ratio(semitones)).log2();
-            assert!(cents(&speed, lowest).abs() < 5.0, "{at}x {lowest}: {} cents", cents(&speed, lowest));
+            let cents =
+                |s: &Speed, semitones| 1200.0 * (s.stages().1 / pitch_ratio(semitones)).log2();
+            assert!(
+                cents(&speed, lowest).abs() < 5.0,
+                "{at}x {lowest}: {} cents",
+                cents(&speed, lowest)
+            );
             if lowest > -MAX_SEMITONES {
                 speed.set_pitch(lowest - 1);
                 assert!(cents(&speed, lowest - 1) > 5.0, "{at}x {}", lowest - 1);
@@ -805,8 +929,16 @@ mod tests {
             let want = 440.0 * 2f32.powf(semitones as f32 / 12.0);
             let left = left(&out);
             let mid = &left[left.len() / 4..left.len() * 3 / 4];
-            assert!((hz(mid) - want).abs() < want * 0.01, "{semitones:+}: {} Hz, want {want}", hz(mid));
-            assert!(pos.load(Ordering::Relaxed) as f32 >= secs * 1000.0 - 30.0, "{semitones:+}: {}", pos.load(Ordering::Relaxed));
+            assert!(
+                (hz(mid) - want).abs() < want * 0.01,
+                "{semitones:+}: {} Hz, want {want}",
+                hz(mid)
+            );
+            assert!(
+                pos.load(Ordering::Relaxed) as f32 >= secs * 1000.0 - 30.0,
+                "{semitones:+}: {}",
+                pos.load(Ordering::Relaxed)
+            );
             assert!(mid.iter().all(|s| s.abs() < 0.55), "{semitones:+}: louder");
         }
     }
@@ -828,11 +960,22 @@ mod tests {
             let (t, _, pos) = shifted(sine(440.0, secs), at, keep, semitones);
             let out: Vec<f32> = t.collect();
             let played = out.len() as f32 / 2.0 / RATE as f32;
-            assert!((played - secs / at).abs() < 0.04, "{at}x {semitones:+}: {played} s");
+            assert!(
+                (played - secs / at).abs() < 0.04,
+                "{at}x {semitones:+}: {played} s"
+            );
             let left = left(&out);
             let mid = &left[left.len() / 4..left.len() * 3 / 4];
-            assert!((hz(mid) - want).abs() < want * 0.01, "{at}x {semitones:+}: {} Hz, want {want}", hz(mid));
-            assert!(pos.load(Ordering::Relaxed) as f32 >= secs * 1000.0 - 40.0, "{at}x {semitones:+}: {}", pos.load(Ordering::Relaxed));
+            assert!(
+                (hz(mid) - want).abs() < want * 0.01,
+                "{at}x {semitones:+}: {} Hz, want {want}",
+                hz(mid)
+            );
+            assert!(
+                pos.load(Ordering::Relaxed) as f32 >= secs * 1000.0 - 40.0,
+                "{at}x {semitones:+}: {}",
+                pos.load(Ordering::Relaxed)
+            );
         }
     }
 
@@ -853,7 +996,10 @@ mod tests {
         let played = out.len() as f32 / 2.0 / RATE as f32;
         assert!((played - 4.0).abs() < 0.04, "{played} s");
         let step = std::f32::consts::TAU * 440.0 * 2f32.powf(4.0 / 12.0) / RATE as f32 * 0.5;
-        let worst = left(&out).windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
+        let worst = left(&out)
+            .windows(2)
+            .map(|w| (w[1] - w[0]).abs())
+            .fold(0.0, f32::max);
         assert!(worst < step * 1.5, "{worst} vs {step}");
     }
 

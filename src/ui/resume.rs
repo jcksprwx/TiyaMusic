@@ -41,7 +41,10 @@ impl Points {
 
     /// Where to pick up track `id`, if it was left partway.
     pub fn at(&self, id: &str) -> Option<Duration> {
-        self.0.iter().find(|(i, _)| i == id).map(|&(_, at)| Duration::from_secs(at.into()))
+        self.0
+            .iter()
+            .find(|(i, _)| i == id)
+            .map(|&(_, at)| Duration::from_secs(at.into()))
     }
 }
 

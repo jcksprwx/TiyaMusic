@@ -60,19 +60,35 @@ impl QueueFile {
     }
 
     /// Only credentials recovered at startup may identify a legacy queue's owner.
-    pub fn restore<T: Serialize + DeserializeOwned>(&self, owner: Option<&str>) -> anyhow::Result<Vec<T>> {
-        let Some(owner) = owner else { return Ok(Vec::new()) };
+    pub fn restore<T: Serialize + DeserializeOwned>(
+        &self,
+        owner: Option<&str>,
+    ) -> anyhow::Result<Vec<T>> {
+        let Some(owner) = owner else {
+            return Ok(Vec::new());
+        };
         if !self.regular_file_exists()? {
             return Ok(Vec::new());
         }
         match self.read()? {
             Data::Owned(q) => {
-                anyhow::ensure!(q.version == 1, "unsupported scrobble queue version {}", q.version);
-                Ok(if q.owner == owner { q.items } else { Vec::new() })
+                anyhow::ensure!(
+                    q.version == 1,
+                    "unsupported scrobble queue version {}",
+                    q.version
+                );
+                Ok(if q.owner == owner {
+                    q.items
+                } else {
+                    Vec::new()
+                })
             }
             Data::Legacy(items) => {
                 if let Err(e) = self.write(owner, &items) {
-                    log::warn!("couldn't migrate scrobble queue at {}: {e:#}", self.0.display());
+                    log::warn!(
+                        "couldn't migrate scrobble queue at {}: {e:#}",
+                        self.0.display()
+                    );
                 }
                 Ok(items)
             }
@@ -116,7 +132,11 @@ impl QueueFile {
             owner: &'a str,
             items: &'a [T],
         }
-        let bytes = serde_json::to_vec(&Output { version: 1, owner, items })?;
+        let bytes = serde_json::to_vec(&Output {
+            version: 1,
+            owner,
+            items,
+        })?;
         loop {
             let temp = self.temp_path();
             let mut options = fs::OpenOptions::new();
@@ -145,8 +165,16 @@ impl QueueFile {
 
     fn temp_path(&self) -> PathBuf {
         static NEXT: AtomicU64 = AtomicU64::new(0);
-        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
-        self.0.with_file_name(format!("{}.tmp-{}-{at}-{}", self.0.file_name().unwrap().to_string_lossy(), std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)))
+        let at = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos();
+        self.0.with_file_name(format!(
+            "{}.tmp-{}-{at}-{}",
+            self.0.file_name().unwrap().to_string_lossy(),
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ))
     }
 }
 
@@ -159,7 +187,11 @@ mod tests {
     fn sign_in_discards_foreign_unknown_and_malformed_queues() {
         let profile = Profile::new();
         let file = QueueFile(profile.0.join("queue.json"));
-        for bytes in [r#"{"version":1,"owner":"bob","items":[2]}"#, r#"{"version":2,"owner":"alice","items":[1]}"#, "broken json"] {
+        for bytes in [
+            r#"{"version":1,"owner":"bob","items":[2]}"#,
+            r#"{"version":2,"owner":"alice","items":[1]}"#,
+            "broken json",
+        ] {
             fs::write(&file.0, bytes).unwrap();
             assert!(file.prepare::<u32>("alice").unwrap().is_empty());
             assert!(!file.0.exists());
@@ -178,7 +210,10 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(fs::metadata(&file.0).unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(
+                fs::metadata(&file.0).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
         }
         file.save::<u32>("alice", &[]).unwrap();
         assert!(!file.0.exists());
