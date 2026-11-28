@@ -1,12 +1,12 @@
 <div align="center">
   <img src="assets/icon/icon.png" alt="TiyaMusic app icon" width="96">
-  <h1>TiyaMusic <a href="https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.0"><code>v1.2.0</code></a></h1>
+  <h1>TiyaMusic <a href="https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1"><code>v1.2.1</code></a></h1>
   <p><strong>Your Music. Your World.</strong> · Author: <strong>Rituraj</strong></p>
   <p>Fast, native desktop YouTube Music client for Windows 10 &amp; Windows 11 x64, built in Rust with <code>egui</code> and <code>rodio</code>.<br>
   No Electron, no hidden browser player, and around 130 MB of memory while playing.</p>
 
   <p>
-    <a href="https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/version-v1.2.0-ff5c7c?style=flat-square" alt="Version v1.2.0"></a>
+    <a href="https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1"><img src="https://img.shields.io/badge/version-v1.2.1-ff5c7c?style=flat-square" alt="Version v1.2.1"></a>
     <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-1b1d22?style=flat-square" alt="Platform: Windows 10 | 11 x64">
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-ff5c7c?style=flat-square" alt="License: GPL-3.0"></a>
   </p>
@@ -74,7 +74,7 @@ Most YouTube Music desktop apps embed the website inside a hidden Chromium shell
 
 ## Installation
 
-Installers and portable builds for **Windows 10 and Windows 11 x64** (**v1.2.0**) are published on the [latest release](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.0) (see [RELEASE_NOTES.md](RELEASE_NOTES.md)).
+Installers and portable builds for **Windows 10 and Windows 11 x64** (**v1.2.1**) are published on the [latest release](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1) (see [RELEASE_NOTES.md](RELEASE_NOTES.md)).
 
 Once installed, TiyaMusic checks for updates automatically (configurable or switchable to nightly builds in **Settings › About › Updates**). Behind shared networks/VPNs, set `YTM_GITHUB_TOKEN` to a read-only GitHub token to raise the API rate limit from 60 to 5,000 requests/hour.
 
@@ -83,7 +83,7 @@ TiyaMusic sends zero telemetry or crash reporting; see [Privacy](PRIVACY.md) for
 <details open>
 <summary><b>Windows 10 / Windows 11 x64 Installer</b></summary>
 
-1. Download `TiyaMusic-setup-1.2.0.exe` from the [v1.2.0 release](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.0).
+1. Download `TiyaMusic-setup-1.2.1.exe` from the [v1.2.1 release](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1).
 2. Run the installer (per-user install by default with no UAC prompt, or choose all-users install).
 3. Installs `TiyaMusic.exe`, registers `tiyamusic://` deep links, creates Start Menu shortcuts, and adds an uninstaller in Windows Settings.
 
@@ -92,7 +92,7 @@ TiyaMusic sends zero telemetry or crash reporting; see [Privacy](PRIVACY.md) for
 <details>
 <summary><b>Windows Portable ZIP</b></summary>
 
-1. Download `TiyaMusic-portable-1.2.0.zip` from the [v1.2.0 release](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.0).
+1. Download `TiyaMusic-portable-1.2.1.zip` from the [v1.2.1 release](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1).
 2. Extract anywhere and launch `TiyaMusic.exe`.
 3. While `portable.txt` sits alongside `TiyaMusic.exe`, all settings, caches, and self-updates stay inside the local `data\` folder instead of `%APPDATA%\TiyaMusic`.
 

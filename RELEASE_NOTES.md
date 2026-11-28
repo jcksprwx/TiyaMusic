@@ -1,8 +1,8 @@
-# TiyaMusic v1.2.0 Release Notes (Windows 10 & Windows 11 x64)
+# TiyaMusic v1.2.1 Release Notes (Windows 10 & Windows 11 x64)
 
 > **Tagline:** *Your Music. Your World.*  
 > **Author:** **Rituraj**  
-> **Release:** Feature upgrade over TiyaMusic `v1.1.0` (`v0.4.0` baseline derived from `grapedjuice/ytm-rs`, `GNU GPL-3.0`)
+> **Release:** Maintenance, Clippy & Windows CI release over TiyaMusic `v1.2.0` (`v0.4.0` baseline derived from `grapedjuice/ytm-rs`, `GNU GPL-3.0`)
 
 ---
 
@@ -36,8 +36,8 @@
 | Artifact | Purpose |
 | :--- | :--- |
 | `TiyaMusic.exe` | Optimized standalone Windows x64 executable (`[profile.release]`: `opt-level = 3`, `lto = "fat"`, `codegen-units = 1`, `strip = true`) |
-| `TiyaMusic-Setup.exe` | Inno Setup 6 installer (`TiyaMusic-setup-1.2.0.exe`) supporting per-user (no UAC) and optional all-users installs, Start Menu shortcuts, optional Desktop icon, `tiyamusic://` protocol registration, and clean uninstall |
-| `TiyaMusic-Portable.zip` | Portable ZIP archive (`TiyaMusic-portable-1.2.0.zip`) with `TiyaMusic.exe`, `portable.txt`, `README.md`, and `LICENSE`, storing settings in a local `data\` folder |
+| `TiyaMusic-Setup.exe` | Inno Setup 6 installer (`TiyaMusic-setup-1.2.1.exe`) supporting per-user (no UAC) and optional all-users installs, Start Menu shortcuts, optional Desktop icon, `tiyamusic://` protocol registration, and clean uninstall |
+| `TiyaMusic-Portable.zip` | Portable ZIP archive (`TiyaMusic-portable-1.2.1.zip`) with `TiyaMusic.exe`, `portable.txt`, `README.md`, and `LICENSE`, storing settings in a local `data\` folder |
 
 ---
 

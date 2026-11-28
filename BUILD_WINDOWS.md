@@ -61,8 +61,8 @@ Copy `target\release\TiyaMusic.exe` (and `WebView2Loader.dll` from `target\relea
 Compile the existing Inno Setup script (`installer\tiyamusic.iss`):
 
 ```powershell
-& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=1.2.0" installer\tiyamusic.iss
-Copy-Item "installer\Output\TiyaMusic-setup-1.2.0.exe" "dist\TiyaMusic-Setup.exe" -Force
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=1.2.1" installer\tiyamusic.iss
+Copy-Item "installer\Output\TiyaMusic-setup-1.2.1.exe" "dist\TiyaMusic-Setup.exe" -Force
 ```
 
 *(CI uses `"${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"` for system-wide Inno Setup installs; `installer\tiyamusic.iss` reads `target\release\TiyaMusic.exe` and optional `target\release\WebView2Loader.dll` via `skipifsourcedoesntexist`.)*
