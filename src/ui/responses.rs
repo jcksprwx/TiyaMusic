@@ -1007,6 +1007,9 @@ impl App {
             }
             Resp::LoggedIn(v) => self.on_logged_in(v, now),
             // Only what the page was waiting for says why it failed, not some other request.
+            Resp::Notice(msg) => {
+                self.toast(msg);
+            }
             Resp::Error(e) => {
                 if self.page_waiting() {
                     self.offline = false;

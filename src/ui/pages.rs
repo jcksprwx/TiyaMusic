@@ -4240,35 +4240,6 @@ fn settings_downloads(app: &mut App, ui: &mut Ui) {
                 },
             );
             divider(ui);
-            use crate::downloads::FileLyrics;
-            let label = |m: FileLyrics| match m {
-                FileLyrics::Synced => tr!("settings-file-lyrics-synced"),
-                FileLyrics::Plain => tr!("settings-file-lyrics-plain"),
-                FileLyrics::Off => tr!("settings-file-lyrics-off"),
-            };
-            let mut pick = None;
-            setting_row(
-                ui,
-                tr!("settings-file-lyrics"),
-                Some(tr!("settings-file-lyrics-desc")),
-                |ui| {
-                    let now = crate::downloads::file_lyrics();
-                    let btn = dropdown_button(ui, label(now), 160.0, tr!("settings-file-lyrics"));
-                    widgets::menu_popup(&btn).show(|ui| {
-                        widgets::menu_body(ui, 160.0);
-                        for m in FileLyrics::ALL {
-                            if option_row(ui, label(m), m == now).clicked() {
-                                pick = Some(m);
-                                ui.close();
-                            }
-                        }
-                    });
-                },
-            );
-            if let Some(m) = pick {
-                crate::downloads::set_file_lyrics(m);
-            }
-            divider(ui);
             use crate::convert::{DownloadFormat, DownloadSpec};
             let mut spec = crate::downloads::default_spec();
             let mut pick_fmt = None;
@@ -4363,6 +4334,257 @@ fn settings_downloads(app: &mut App, ui: &mut Ui) {
             );
         },
     );
+
+    ui.add_space(16.0);
+    settings_file_organization(ui);
+}
+
+fn settings_file_organization(ui: &mut Ui) {
+    use crate::downloads::{
+        FileLyrics, SeparateLyricsFormat, SubfolderMode, build_filename_stem, file_lyrics,
+        file_org, resolve_target_folder, set_file_lyrics, set_file_org,
+    };
+    use crate::model::{Link, Track};
+
+    let mut org = file_org();
+    let original = org.clone();
+    let spec = crate::downloads::default_spec();
+
+    let subfolder_label = |m: SubfolderMode| match m {
+        SubfolderMode::Artist => tr!("settings-subfolder-artist"),
+        SubfolderMode::ArtistAlbum => tr!("settings-subfolder-artist-album"),
+        SubfolderMode::Album => tr!("settings-subfolder-album"),
+        SubfolderMode::Main => tr!("settings-subfolder-main"),
+    };
+    let sep_fmt_label = |f: SeparateLyricsFormat| match f {
+        SeparateLyricsFormat::Lrc => tr!("settings-separate-lyrics-lrc"),
+        SeparateLyricsFormat::Txt => tr!("settings-separate-lyrics-txt"),
+    };
+    let file_lyrics_label = |m: FileLyrics| match m {
+        FileLyrics::Synced => tr!("settings-file-lyrics-synced"),
+        FileLyrics::Plain => tr!("settings-file-lyrics-plain"),
+        FileLyrics::Off => tr!("settings-file-lyrics-off"),
+    };
+
+    settings_section(
+        ui,
+        tr!("settings-file-organization"),
+        None,
+        Some(tr!("settings-file-organization-note")),
+        |ui| {
+            setting_row(
+                ui,
+                tr!("settings-organize-subfolders"),
+                Some(tr!("settings-organize-subfolders-desc")),
+                |ui| {
+                    toggle(
+                        ui,
+                        &mut org.organize_subfolders,
+                        tr!("settings-organize-subfolders"),
+                    );
+                },
+            );
+            if org.organize_subfolders {
+                divider(ui);
+                let mut pick_sub = None;
+                setting_row(ui, tr!("settings-subfolder-mode"), None, |ui| {
+                    let btn = dropdown_button(
+                        ui,
+                        subfolder_label(org.subfolder_mode),
+                        220.0,
+                        tr!("settings-subfolder-mode"),
+                    );
+                    widgets::menu_popup(&btn).show(|ui| {
+                        widgets::menu_body(ui, 220.0);
+                        for mode in SubfolderMode::ALL {
+                            if option_row(ui, subfolder_label(mode), mode == org.subfolder_mode)
+                                .clicked()
+                            {
+                                pick_sub = Some(mode);
+                                ui.close();
+                            }
+                        }
+                    });
+                });
+                if let Some(m) = pick_sub {
+                    org.subfolder_mode = m;
+                }
+            }
+
+            divider(ui);
+            setting_row(
+                ui,
+                tr!("settings-include-track-number"),
+                Some(tr!("settings-include-track-number-desc")),
+                |ui| {
+                    toggle(
+                        ui,
+                        &mut org.include_track_number,
+                        tr!("settings-include-track-number"),
+                    );
+                },
+            );
+            divider(ui);
+            setting_row(
+                ui,
+                tr!("settings-include-album-name"),
+                Some(tr!("settings-include-album-name-desc")),
+                |ui| {
+                    toggle(
+                        ui,
+                        &mut org.include_album_name,
+                        tr!("settings-include-album-name"),
+                    );
+                },
+            );
+            divider(ui);
+            setting_row(
+                ui,
+                tr!("settings-use-artist-name"),
+                Some(tr!("settings-use-artist-name-desc")),
+                |ui| {
+                    toggle(
+                        ui,
+                        &mut org.include_artist_name,
+                        tr!("settings-use-artist-name"),
+                    );
+                },
+            );
+
+            // Live path preview computed using the centralized folder and filename functions.
+            let sample = Track {
+                id: "preview".into(),
+                title: "Blinding Lights".into(),
+                artists: vec![Link {
+                    name: "The Weeknd".into(),
+                    id: None,
+                }],
+                album: Some(Link {
+                    name: "After Hours".into(),
+                    id: None,
+                }),
+                track_nr: Some(1),
+                ..Default::default()
+            };
+            let preview_root = std::path::Path::new("Music").join("TiyaMusic");
+            let preview_folder = resolve_target_folder(
+                &sample,
+                None,
+                &std::collections::HashSet::new(),
+                &preview_root,
+                &org,
+            );
+            let preview_file = format!(
+                "{}.{}",
+                build_filename_stem(&sample, &org),
+                spec.format.extension()
+            );
+            let preview_path = preview_folder
+                .join(preview_file)
+                .to_string_lossy()
+                .replace('\\', "/");
+            divider(ui);
+            setting_row(
+                ui,
+                tr!("settings-filename-preview"),
+                Some(&preview_path),
+                |_| {},
+            );
+
+            divider(ui);
+            setting_row(
+                ui,
+                tr!("settings-embed-lyrics"),
+                Some(tr!("settings-embed-lyrics-desc")),
+                |ui| {
+                    if toggle(ui, &mut org.embed_lyrics, tr!("settings-embed-lyrics")).changed() {
+                        if org.embed_lyrics && file_lyrics() == FileLyrics::Off {
+                            set_file_lyrics(FileLyrics::Synced);
+                        } else if !org.embed_lyrics {
+                            set_file_lyrics(FileLyrics::Off);
+                        }
+                    }
+                },
+            );
+            if org.embed_lyrics {
+                divider(ui);
+                let mut pick_lyr = None;
+                setting_row(
+                    ui,
+                    tr!("settings-file-lyrics"),
+                    Some(tr!("settings-file-lyrics-desc")),
+                    |ui| {
+                        let now = file_lyrics();
+                        let btn = dropdown_button(
+                            ui,
+                            file_lyrics_label(now),
+                            160.0,
+                            tr!("settings-file-lyrics"),
+                        );
+                        widgets::menu_popup(&btn).show(|ui| {
+                            widgets::menu_body(ui, 160.0);
+                            for m in FileLyrics::ALL {
+                                if option_row(ui, file_lyrics_label(m), m == now).clicked() {
+                                    pick_lyr = Some(m);
+                                    ui.close();
+                                }
+                            }
+                        });
+                    },
+                );
+                if let Some(m) = pick_lyr {
+                    set_file_lyrics(m);
+                    if m == FileLyrics::Off {
+                        org.embed_lyrics = false;
+                    }
+                }
+            }
+
+            divider(ui);
+            setting_row(
+                ui,
+                tr!("settings-save-separate-lyrics"),
+                Some(tr!("settings-save-separate-lyrics-desc")),
+                |ui| {
+                    toggle(
+                        ui,
+                        &mut org.save_separate_lyrics,
+                        tr!("settings-save-separate-lyrics"),
+                    );
+                },
+            );
+            if org.save_separate_lyrics {
+                divider(ui);
+                let mut pick_sep = None;
+                setting_row(ui, tr!("settings-separate-lyrics-format"), None, |ui| {
+                    let btn = dropdown_button(
+                        ui,
+                        sep_fmt_label(org.separate_lyrics_format),
+                        160.0,
+                        tr!("settings-separate-lyrics-format"),
+                    );
+                    widgets::menu_popup(&btn).show(|ui| {
+                        widgets::menu_body(ui, 160.0);
+                        for fmt in SeparateLyricsFormat::ALL {
+                            if option_row(ui, sep_fmt_label(fmt), fmt == org.separate_lyrics_format)
+                                .clicked()
+                            {
+                                pick_sep = Some(fmt);
+                                ui.close();
+                            }
+                        }
+                    });
+                });
+                if let Some(f) = pick_sep {
+                    org.separate_lyrics_format = f;
+                }
+            }
+        },
+    );
+
+    if org != original {
+        set_file_org(org);
+    }
 }
 
 /// Settings › Storage: how much room the cache takes, and clearing it.

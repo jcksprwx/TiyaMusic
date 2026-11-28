@@ -7,6 +7,7 @@
 **TiyaMusic** is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License as published by the Free Software Foundation, version 3** (`GPL-3.0-only`).
 
 - Full license text: [LICENSE](LICENSE)
+- Author: **Rituraj**
 - Source repository: `https://github.com/jcksprwx/TiyaMusic`
 
 TiyaMusic is a rebranding, Windows desktop UI redesign, and continuation derived from:

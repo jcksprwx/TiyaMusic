@@ -411,6 +411,29 @@ settings-download-quality = Default audio quality
 settings-download-quality-desc = Target bitrate for converted downloads when supported by the chosen format.
 settings-download-engine = Conversion engine
 settings-download-engine-builtin = Built-in encoders active (MP3, OPUS, FLAC, WAV)
+settings-file-organization = File Organization
+settings-file-organization-note = Customize subfolder layout, dynamic filenames, embedded lyrics metadata, and optional separate lyrics export for downloaded tracks.
+settings-organize-subfolders = Organize downloads into subfolders
+settings-organize-subfolders-desc = Group downloaded songs into customizable folders inside Music/TiyaMusic for single songs, albums, and playlists.
+settings-subfolder-mode = Subfolder layout
+settings-subfolder-artist = Artist folder
+settings-subfolder-artist-album = Artist / Album folders
+settings-subfolder-album = Album folder
+settings-subfolder-main = Save everything in main TiyaMusic folder
+settings-include-track-number = Include track number in filename
+settings-include-track-number-desc = Prefix filenames with a two-digit track number when available (01 - Song Title).
+settings-include-album-name = Include album name in filename
+settings-include-album-name-desc = Append the album title after the song title and artist when available.
+settings-use-artist-name = Use artist name in filename
+settings-use-artist-name-desc = Include the artist name in filenames (default: Song Title - Artist Name).
+settings-filename-preview = Path preview
+settings-embed-lyrics = Embed lyrics into audio files
+settings-embed-lyrics-desc = Embed lyrics directly in audio metadata (USLT/SYLT on MP3 & WAV, Vorbis comments on FLAC & OPUS, lyrics atom on M4A) without creating separate files.
+settings-save-separate-lyrics = Save lyrics as separate files
+settings-save-separate-lyrics-desc = Also export a standalone .lrc or .txt lyrics file alongside downloaded audio files.
+settings-separate-lyrics-format = Separate lyrics format
+settings-separate-lyrics-lrc = LRC
+settings-separate-lyrics-txt = TXT
 
 ## Network
 
@@ -540,7 +563,7 @@ settings-whats-new-in = What's new in { $version }
 
 settings-about-tagline = Your Music. Your World. — A fast, native YouTube Music client.
 settings-about-license = License & origin
-settings-about-license-desc = GNU GPL v3.0 • Built on ytm-rs by grapedjuice
+settings-about-license-desc = GNU GPL v3.0 • Author: Rituraj (built on ytm-rs by grapedjuice)
 settings-about-lyrics-sources = Better Lyrics API: Musixmatch, LRCLIB, QQ, KuGou and Better Lyrics TTML
 settings-about-themes-credit = Adapted from the Better Lyrics theme store; each card credits its creators
 settings-background = Background

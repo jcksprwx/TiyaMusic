@@ -1,7 +1,8 @@
 [package]
 name = "tiyamusic"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
+authors = ["Rituraj"]
 license = "GPL-3.0-only"
 repository = "https://github.com/jcksprwx/TiyaMusic"
 description = "TiyaMusic — Your Music. Your World. Native desktop YouTube Music client (based on ytm-rs)"

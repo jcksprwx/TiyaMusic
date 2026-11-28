@@ -1079,6 +1079,26 @@ impl App {
         let dl_qual =
             crate::convert::DownloadQuality::from_key(&get("download_quality").unwrap_or_default());
         crate::downloads::set_default_spec(crate::convert::DownloadSpec::new(dl_fmt, dl_qual));
+        let legacy_lyrics =
+            crate::downloads::FileLyrics::from_key(&get("download_lyrics").unwrap_or_default());
+        let dl_org = crate::downloads::FileOrganization {
+            organize_subfolders: get("download_org_subfolders").is_some_and(|v| v == "1"),
+            subfolder_mode: crate::downloads::SubfolderMode::from_key(
+                &get("download_subfolder_mode").unwrap_or_default(),
+            ),
+            include_track_number: get("download_track_number").is_some_and(|v| v == "1"),
+            include_album_name: get("download_album_name").is_some_and(|v| v == "1"),
+            include_artist_name: get("download_artist_name").is_none_or(|v| v == "1"),
+            embed_lyrics: get("download_embed_lyrics")
+                .map_or(legacy_lyrics != crate::downloads::FileLyrics::Off, |v| {
+                    v == "1"
+                }),
+            save_separate_lyrics: get("download_separate_lyrics").is_some_and(|v| v == "1"),
+            separate_lyrics_format: crate::downloads::SeparateLyricsFormat::from_key(
+                &get("download_separate_lyrics_format").unwrap_or_default(),
+            ),
+        };
+        crate::downloads::set_file_org(dl_org);
         crate::lastfm::init(backend.data_dir());
         let logged_in = backend.is_logged_in();
         // Before any request: a song started at launch (dev hooks) must see this setting.
@@ -2847,6 +2867,21 @@ impl eframe::App for App {
         let dl_spec = crate::downloads::default_spec();
         storage.set_string("download_format", dl_spec.format.key().to_owned());
         storage.set_string("download_quality", dl_spec.quality.key().to_owned());
+        let dl_org = crate::downloads::file_org();
+        storage.set_string("download_org_subfolders", b(dl_org.organize_subfolders));
+        storage.set_string(
+            "download_subfolder_mode",
+            dl_org.subfolder_mode.key().to_owned(),
+        );
+        storage.set_string("download_track_number", b(dl_org.include_track_number));
+        storage.set_string("download_album_name", b(dl_org.include_album_name));
+        storage.set_string("download_artist_name", b(dl_org.include_artist_name));
+        storage.set_string("download_embed_lyrics", b(dl_org.embed_lyrics));
+        storage.set_string("download_separate_lyrics", b(dl_org.save_separate_lyrics));
+        storage.set_string(
+            "download_separate_lyrics_format",
+            dl_org.separate_lyrics_format.key().to_owned(),
+        );
         storage.set_string("output_device", self.destination.key());
         storage.set_string("output_device_name", self.destination_name.clone());
         storage.set_string("language", self.language.clone().unwrap_or_default());

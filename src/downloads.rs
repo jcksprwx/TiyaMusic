@@ -74,6 +74,8 @@ struct State {
     file_lyrics: FileLyrics,
     /// User's default audio format and quality for downloads (the Settings > Downloads choice).
     default_spec: crate::convert::DownloadSpec,
+    /// User's file naming, subfolder hierarchy, and lyrics embedding/export preferences.
+    org: FileOrganization,
     /// Songs whose file wasn't there when last looked for. They stay in the index: a
     /// folder on a drive that's away has them back when it's back.
     gone: HashSet<String>,
@@ -105,11 +107,96 @@ static STATE: LazyLock<RwLock<State>> = LazyLock::new(|| {
         per_list: false,
         file_lyrics: FileLyrics::Synced,
         default_spec: crate::convert::DownloadSpec::default(),
+        org: FileOrganization::default(),
         gone: HashSet::new(),
         saved: Vec::new(),
         by_video: HashMap::new(),
     })
 });
+
+/// How downloaded files are organized under `Music/TiyaMusic`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum SubfolderMode {
+    Artist,
+    #[default]
+    ArtistAlbum,
+    Album,
+    Main,
+}
+
+impl SubfolderMode {
+    pub const ALL: [Self; 4] = [Self::ArtistAlbum, Self::Artist, Self::Album, Self::Main];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Artist => "artist",
+            Self::ArtistAlbum => "artist_album",
+            Self::Album => "album",
+            Self::Main => "main",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|m| m.key() == key)
+            .unwrap_or_default()
+    }
+}
+
+/// Separate exported lyrics file format when `save_separate_lyrics` is enabled.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum SeparateLyricsFormat {
+    #[default]
+    Lrc,
+    Txt,
+}
+
+impl SeparateLyricsFormat {
+    pub const ALL: [Self; 2] = [Self::Lrc, Self::Txt];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Lrc => "lrc",
+            Self::Txt => "txt",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|m| m.key() == key)
+            .unwrap_or_default()
+    }
+}
+
+/// Persistent settings for Settings › Downloads › File Organization.
+#[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub struct FileOrganization {
+    pub organize_subfolders: bool,
+    pub subfolder_mode: SubfolderMode,
+    pub include_track_number: bool,
+    pub include_album_name: bool,
+    pub include_artist_name: bool,
+    pub embed_lyrics: bool,
+    pub save_separate_lyrics: bool,
+    pub separate_lyrics_format: SeparateLyricsFormat,
+}
+
+impl Default for FileOrganization {
+    fn default() -> Self {
+        Self {
+            organize_subfolders: false,
+            subfolder_mode: SubfolderMode::ArtistAlbum,
+            include_track_number: false,
+            include_album_name: false,
+            include_artist_name: true,
+            embed_lyrics: true,
+            save_separate_lyrics: false,
+            separate_lyrics_format: SeparateLyricsFormat::Lrc,
+        }
+    }
+}
 
 /// Music\TiyaMusic.
 pub fn default_folder() -> PathBuf {
@@ -265,6 +352,14 @@ pub fn default_spec() -> crate::convert::DownloadSpec {
 pub fn set_default_spec(spec: crate::convert::DownloadSpec) {
     STATE.write().unwrap().default_spec =
         crate::convert::DownloadSpec::new(spec.format, spec.quality);
+}
+
+pub fn file_org() -> FileOrganization {
+    STATE.read().unwrap().org.clone()
+}
+
+pub fn set_file_org(org: FileOrganization) {
+    STATE.write().unwrap().org = org;
 }
 
 pub fn entry_format(video_id: &str) -> Option<crate::convert::DownloadFormat> {
@@ -820,14 +915,14 @@ pub fn saved_lyrics(video_id: &str) -> Option<LyricsSet> {
 }
 
 /// Keep a downloaded song's lyrics for offline, and bring the file's lyrics tag (for
-/// other players) up to date. Nothing for a song that isn't downloaded, or lyrics that
-/// are empty.
-pub fn save_lyrics(video_id: &str, set: &LyricsSet) {
+/// other players) up to date, returning a user-facing warning message if embedding failed.
+/// Nothing for a song that isn't downloaded, or lyrics that are empty.
+pub fn save_lyrics_with_report(video_id: &str, set: &LyricsSet) -> Option<String> {
     let (Some(audio), Some(file)) = (path(video_id), lyrics_file(video_id)) else {
-        return;
+        return None;
     };
     if set.sources.is_empty() {
-        return;
+        return None;
     }
     let saved = file
         .parent()
@@ -836,21 +931,22 @@ pub fn save_lyrics(video_id: &str, set: &LyricsSet) {
         .and_then(|_| std::fs::write(&file, serde_json::to_vec(set).unwrap_or_default()));
     if let Err(e) = saved {
         log::warn!("couldn't save the lyrics of {video_id}: {e}");
-        return;
+        return None;
     }
-    tag_lyrics(&audio, video_id, set);
+    tag_lyrics(&audio, video_id, set)
 }
 
 /// Bring a downloaded song's lyrics tag in line with its saved lyrics.
 fn retag(video_id: &str) {
     if let (Some(audio), Some(set)) = (path(video_id), saved_lyrics(video_id)) {
-        tag_lyrics(&audio, video_id, &set);
+        let _ = tag_lyrics(&audio, video_id, &set);
     }
 }
 
-/// Write the lyrics tag `video_id`'s file should have, plus an `.lrc` / `.txt` sidecar
-/// file alongside the audio file when enabled.
-fn tag_lyrics(audio: &Path, video_id: &str, set: &LyricsSet) {
+/// Write embedded lyrics tags into `audio` when `embed_lyrics` is ON, and separate `.lrc` / `.txt`
+/// files ONLY when `save_separate_lyrics` is ON. Never creates sidecars if embedding fails.
+/// Returns `Some(warning)` when embedding was attempted and failed.
+fn tag_lyrics(audio: &Path, video_id: &str, set: &LyricsSet) -> Option<String> {
     let supported = audio.extension().and_then(|e| e.to_str()).is_some_and(|e| {
         matches!(
             e.to_ascii_lowercase().as_str(),
@@ -858,33 +954,74 @@ fn tag_lyrics(audio: &Path, video_id: &str, set: &LyricsSet) {
         )
     });
     if !supported {
-        return;
+        return None;
     }
-    // One write to a file at a time: a new pick and a play can both retag it. What it
-    // should hold is worked out once it's this one's turn, so a write that waited can't
-    // put back a pick or setting that a write before it already replaced.
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let org = file_org();
     let mode = file_lyrics();
-    let want = {
+    let (embed_want, separate_want) = {
         let c = CHOICE.read().unwrap();
         let source = crate::lyrics::choose(&c.order, &c.pins, video_id, set);
         let shift = source
             .and_then(|p| c.offsets.get(&format!("{video_id}|{}", p.key())))
             .map_or(0, |s| (s * 1000.0).round() as i32);
-        tag_text(set, source, mode, shift)
+        let embed = if org.embed_lyrics {
+            let embed_mode = if mode == FileLyrics::Off {
+                FileLyrics::Synced
+            } else {
+                mode
+            };
+            tag_text(set, source, embed_mode, shift)
+        } else {
+            None
+        };
+        let separate = if org.save_separate_lyrics {
+            let sep_mode = match org.separate_lyrics_format {
+                SeparateLyricsFormat::Lrc => FileLyrics::Synced,
+                SeparateLyricsFormat::Txt => FileLyrics::Plain,
+            };
+            tag_text(set, source, sep_mode, shift)
+        } else {
+            None
+        };
+        (embed, separate)
     };
-    write_sidecar_lyrics(audio, mode, want.as_deref());
-    if let Err(e) = crate::convert::update_lyrics_tag(audio, want.as_deref()) {
-        log::warn!("couldn't tag the lyrics of {}: {e:#}", audio.display());
+
+    if org.save_separate_lyrics {
+        write_separate_lyrics_file(
+            audio,
+            Some(org.separate_lyrics_format),
+            separate_want.as_deref(),
+        );
     }
+
+    if org.embed_lyrics {
+        if let Err(e) = crate::convert::update_lyrics_tag(audio, embed_want.as_deref()) {
+            log::warn!("couldn't embed lyrics into {}: {e:#}", audio.display());
+            let name = audio
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| video_id.to_owned());
+            return Some(format!(
+                "Downloaded {name}, but couldn't embed lyrics into file metadata: {e}"
+            ));
+        }
+    } else if let Err(e) = crate::convert::update_lyrics_tag(audio, None) {
+        log::debug!("couldn't clear lyrics tag in {}: {e:#}", audio.display());
+    }
+    None
 }
 
-fn write_sidecar_lyrics(audio: &Path, mode: FileLyrics, want: Option<&str>) {
+fn write_separate_lyrics_file(
+    audio: &Path,
+    format: Option<SeparateLyricsFormat>,
+    want: Option<&str>,
+) {
     let lrc = audio.with_extension("lrc");
     let txt = audio.with_extension("txt");
-    match (mode, want) {
-        (FileLyrics::Synced, Some(text)) => {
+    match (format, want) {
+        (Some(SeparateLyricsFormat::Lrc), Some(text)) => {
             let tmp = audio.with_extension("lrc.part");
             if std::fs::write(&tmp, text.as_bytes())
                 .and_then(|_| std::fs::rename(&tmp, &lrc))
@@ -894,7 +1031,7 @@ fn write_sidecar_lyrics(audio: &Path, mode: FileLyrics, want: Option<&str>) {
             }
             let _ = std::fs::remove_file(&txt);
         }
-        (FileLyrics::Plain, Some(text)) => {
+        (Some(SeparateLyricsFormat::Txt), Some(text)) => {
             let tmp = audio.with_extension("txt.part");
             if std::fs::write(&tmp, text.as_bytes())
                 .and_then(|_| std::fs::rename(&tmp, &txt))
@@ -946,35 +1083,7 @@ pub fn planned_path(
     spec: crate::convert::DownloadSpec,
     list: Option<&ListFolder>,
 ) -> PathBuf {
-    let (mine, dirs, root) = {
-        let st = STATE.read().unwrap();
-        (
-            st.index
-                .get(&t.id)
-                .map(|e| (e.path.clone(), e.list.clone())),
-            folders(&st.index),
-            st.folder.clone(),
-        )
-    };
-    let kept = mine
-        .as_ref()
-        .and_then(|(p, list)| Some((p.parent()?, list.as_ref()?)))
-        .filter(|(d, _)| d.parent().is_some_and(|r| same_dir(r, &root)));
-    let (folder, _) = match (kept, list) {
-        (Some((dir, id)), _) => (dir.to_path_buf(), Some(id.clone())),
-        (None, Some(l)) => (list_dir(&dirs, &root, l), Some(l.id.clone())),
-        (None, None) => (root, None),
-    };
-    let ext = spec.format.extension();
-    let mine = mine.map(|(p, _)| p);
-    let stem = file_stem(t);
-    let mut path = folder.join(format!("{stem}.{ext}"));
-    let mut n = 2;
-    while path.exists() && Some(&path) != mine.as_ref() {
-        path = folder.join(format!("{stem} ({n}).{ext}"));
-        n += 1;
-    }
-    path
+    compute_target_path(t, spec.format.extension(), list).0
 }
 
 fn allocate_target_path(
@@ -982,7 +1091,15 @@ fn allocate_target_path(
     ext: &str,
     list: Option<&ListFolder>,
 ) -> (PathBuf, Option<String>) {
-    let (mine, dirs, root) = {
+    compute_target_path(t, ext, list)
+}
+
+fn compute_target_path(
+    t: &Track,
+    ext: &str,
+    list: Option<&ListFolder>,
+) -> (PathBuf, Option<String>) {
+    let (mine, dirs, root, org) = {
         let st = STATE.read().unwrap();
         (
             st.index
@@ -990,19 +1107,25 @@ fn allocate_target_path(
                 .map(|e| (e.path.clone(), e.list.clone())),
             folders(&st.index),
             st.folder.clone(),
+            st.org.clone(),
         )
     };
-    let kept = mine
-        .as_ref()
-        .and_then(|(p, list)| Some((p.parent()?, list.as_ref()?)))
-        .filter(|(d, _)| d.parent().is_some_and(|r| same_dir(r, &root)));
+    let kept = if !org.organize_subfolders {
+        mine.as_ref()
+            .and_then(|(p, l)| Some((p.parent()?, l.as_ref()?)))
+            .filter(|(d, _)| d.parent().is_some_and(|r| same_dir(r, &root)))
+    } else {
+        None
+    };
     let (folder, list_id) = match (kept, list) {
         (Some((dir, id)), _) => (dir.to_path_buf(), Some(id.clone())),
-        (None, Some(l)) => (list_dir(&dirs, &root, l), Some(l.id.clone())),
-        (None, None) => (root, None),
+        _ => (
+            resolve_target_folder(t, list, &dirs, &root, &org),
+            list.map(|l| l.id.clone()),
+        ),
     };
     let mine = mine.map(|(p, _)| p);
-    let stem = file_stem(t);
+    let stem = build_filename_stem(t, &org);
     let mut path = folder.join(format!("{stem}.{ext}"));
     let mut n = 2;
     while path.exists() && Some(&path) != mine.as_ref() {
@@ -1166,19 +1289,123 @@ pub fn save_with_spec(
     Ok(path)
 }
 
-/// "Artists - Title", safe as a Windows file name.
-fn file_stem(t: &Track) -> String {
-    let artists = t.artist_line();
-    let name = if artists.is_empty() {
-        t.title.clone()
-    } else {
-        format!("{artists} - {}", t.title)
-    };
-    let clean = safe_name(&name, 150);
+/// Reject empty strings and placeholder metadata (`null`, `unknown`, `N/A`, etc.).
+fn clean_meta_part(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        "null"
+            | "none"
+            | "unknown"
+            | "unknown artist"
+            | "unknown album"
+            | "n/a"
+            | "na"
+            | "undefined"
+    ) {
+        return None;
+    }
+    Some(trimmed.to_owned())
+}
+
+fn clean_artist_line(t: &Track) -> Option<String> {
+    let parts: Vec<String> = t
+        .artists
+        .iter()
+        .filter_map(|a| clean_meta_part(&a.name))
+        .collect();
+    (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+/// Centralized filename generator (`Track Number - Song Title - Artist - Album`), omitting
+/// disabled or missing metadata cleanly without stray separators, safe for Windows paths.
+pub fn build_filename_stem(t: &Track, org: &FileOrganization) -> String {
+    let mut parts: Vec<String> = Vec::with_capacity(4);
+    if org.include_track_number
+        && let Some(n) = t.track_nr
+        && n > 0
+    {
+        parts.push(format!("{n:02}"));
+    }
+    if let Some(title) = clean_meta_part(&t.title) {
+        parts.push(title);
+    }
+    if org.include_artist_name
+        && let Some(artist) = clean_artist_line(t)
+    {
+        parts.push(artist);
+    }
+    if org.include_album_name
+        && let Some(album) = t.album.as_ref().and_then(|a| clean_meta_part(&a.name))
+    {
+        parts.push(album);
+    }
+    let joined = parts.join(" - ");
+    let clean = safe_name(&joined, 150);
     if clean.is_empty() {
-        t.id.clone()
+        let fallback = safe_name(&t.id, 150);
+        if fallback.is_empty() {
+            "track".to_owned()
+        } else {
+            fallback
+        }
     } else {
         clean
+    }
+}
+
+/// Centralized folder organization resolver supporting customizable subfolder hierarchies
+/// (`Artist`, `Artist / Album`, `Album`, `Main`) or legacy per-list behavior when disabled.
+pub fn resolve_target_folder(
+    t: &Track,
+    list: Option<&ListFolder>,
+    dirs: &HashSet<(PathBuf, Option<String>)>,
+    root: &Path,
+    org: &FileOrganization,
+) -> PathBuf {
+    if !org.organize_subfolders {
+        return match list {
+            Some(l) => list_dir(dirs, root, l),
+            None => root.to_path_buf(),
+        };
+    }
+
+    let sanitize_dir = |s: &str| {
+        let d = safe_name(s, 60);
+        (!d.is_empty()).then_some(d)
+    };
+    let artist_dir = t
+        .artists
+        .iter()
+        .find_map(|a| clean_meta_part(&a.name))
+        .and_then(|s| sanitize_dir(&s));
+    let album_dir = t
+        .album
+        .as_ref()
+        .and_then(|a| clean_meta_part(&a.name))
+        .or_else(|| list.and_then(|l| clean_meta_part(&l.name)))
+        .and_then(|s| sanitize_dir(&s));
+
+    match org.subfolder_mode {
+        SubfolderMode::Main => root.to_path_buf(),
+        SubfolderMode::Artist => match artist_dir {
+            Some(a) => root.join(a),
+            None => root.to_path_buf(),
+        },
+        SubfolderMode::Album => match album_dir {
+            Some(alb) => root.join(alb),
+            None => root.to_path_buf(),
+        },
+        SubfolderMode::ArtistAlbum => match (artist_dir, album_dir) {
+            (Some(a), Some(alb)) => root.join(a).join(alb),
+            (Some(a), None) => root.join(a),
+            (None, Some(alb)) => root.join(alb),
+            (None, None) => root.to_path_buf(),
+        },
     }
 }
 
@@ -1322,9 +1549,13 @@ mod tests {
                 id: None,
             }],
         );
-        assert_eq!(file_stem(&t), "AC_DC - What_ _ Why_ _Now_");
-        assert_eq!(file_stem(&track("...", Vec::new())), "abc");
-        assert_eq!(file_stem(&track("Con", Vec::new())), "Con_");
+        let org = FileOrganization::default();
+        assert_eq!(
+            build_filename_stem(&t, &org),
+            "What_ _ Why_ _Now_... - AC_DC"
+        );
+        assert_eq!(build_filename_stem(&track("...", Vec::new()), &org), "abc");
+        assert_eq!(build_filename_stem(&track("Con", Vec::new()), &org), "Con_");
     }
 
     #[test]
@@ -1799,25 +2030,29 @@ mod tests {
     }
 
     #[test]
-    fn sidecar_lyrics_follow_mode_and_clean_stale_files() {
+    fn separate_lyrics_export_follows_format_and_cleans_stale_files() {
         let dir = std::env::temp_dir().join(format!("tiyamusic-sidecar-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let audio = dir.join("Artist - Song.mp3");
+        let audio = dir.join("Song - Artist.mp3");
         std::fs::write(&audio, b"stub").unwrap();
 
-        write_sidecar_lyrics(&audio, FileLyrics::Synced, Some("[00:01.00]Line"));
+        write_separate_lyrics_file(
+            &audio,
+            Some(SeparateLyricsFormat::Lrc),
+            Some("[00:01.00]Line"),
+        );
         assert!(audio.with_extension("lrc").is_file());
         assert!(!audio.with_extension("txt").exists());
 
-        write_sidecar_lyrics(&audio, FileLyrics::Plain, Some("Line"));
+        write_separate_lyrics_file(&audio, Some(SeparateLyricsFormat::Txt), Some("Line"));
         assert!(!audio.with_extension("lrc").exists());
         assert_eq!(
             std::fs::read_to_string(audio.with_extension("txt")).unwrap(),
             "Line"
         );
 
-        write_sidecar_lyrics(&audio, FileLyrics::Off, None);
+        write_separate_lyrics_file(&audio, None, None);
         assert!(!audio.with_extension("lrc").exists());
         assert!(!audio.with_extension("txt").exists());
 
@@ -1825,21 +2060,245 @@ mod tests {
     }
 
     #[test]
-    fn multi_format_path_naming_keeps_artist_song_stem() {
+    fn filename_customization_combinations_and_missing_metadata() {
+        let full = Track {
+            id: "id-blinding".into(),
+            title: "Blinding Lights".into(),
+            artists: vec![Link {
+                name: "The Weeknd".into(),
+                id: None,
+            }],
+            album: Some(Link {
+                name: "After Hours".into(),
+                id: None,
+            }),
+            track_nr: Some(1),
+            ..Default::default()
+        };
+
+        // 1. Default: Track OFF, Album OFF, Artist ON -> Title - Artist
+        let mut org = FileOrganization::default();
+        assert_eq!(
+            build_filename_stem(&full, &org),
+            "Blinding Lights - The Weeknd"
+        );
+
+        // 2. Track ON -> 01 - Title - Artist
+        org.include_track_number = true;
+        assert_eq!(
+            build_filename_stem(&full, &org),
+            "01 - Blinding Lights - The Weeknd"
+        );
+
+        // 3. Album ON, Track OFF -> Title - Artist - Album
+        org.include_track_number = false;
+        org.include_album_name = true;
+        assert_eq!(
+            build_filename_stem(&full, &org),
+            "Blinding Lights - The Weeknd - After Hours"
+        );
+
+        // 4. All ON -> 01 - Title - Artist - Album
+        org.include_track_number = true;
+        assert_eq!(
+            build_filename_stem(&full, &org),
+            "01 - Blinding Lights - The Weeknd - After Hours"
+        );
+
+        // 5. Artist OFF, Track ON, Album ON -> 01 - Title - Album
+        org.include_artist_name = false;
+        assert_eq!(
+            build_filename_stem(&full, &org),
+            "01 - Blinding Lights - After Hours"
+        );
+
+        // 6. All three OFF -> Title only
+        org.include_track_number = false;
+        org.include_album_name = false;
+        assert_eq!(build_filename_stem(&full, &org), "Blinding Lights");
+
+        // 7. Missing / "null" / "unknown" metadata omitted cleanly without stray separators
+        let messy = Track {
+            id: "id-clean".into(),
+            title: "Midnight".into(),
+            artists: vec![Link {
+                name: "Unknown Artist".into(),
+                id: None,
+            }],
+            album: Some(Link {
+                name: "null".into(),
+                id: None,
+            }),
+            track_nr: Some(0),
+            ..Default::default()
+        };
+        let all_on = FileOrganization {
+            include_track_number: true,
+            include_album_name: true,
+            include_artist_name: true,
+            ..Default::default()
+        };
+        assert_eq!(build_filename_stem(&messy, &all_on), "Midnight");
+    }
+
+    #[test]
+    fn subfolder_organization_modes_and_playlist_album_consistency() {
+        let root = Path::new("D:\\Music\\TiyaMusic");
+        let dirs = HashSet::new();
+        let list = ListFolder {
+            id: "PL99".into(),
+            name: "Late Night Mix".into(),
+        };
+        let track = Track {
+            id: "id-track".into(),
+            title: "Blinding Lights".into(),
+            artists: vec![Link {
+                name: "The Weeknd".into(),
+                id: None,
+            }],
+            album: Some(Link {
+                name: "After Hours".into(),
+                id: None,
+            }),
+            track_nr: Some(1),
+            ..Default::default()
+        };
+
+        let mut org = FileOrganization {
+            organize_subfolders: true,
+            subfolder_mode: SubfolderMode::ArtistAlbum,
+            ..Default::default()
+        };
+        assert_eq!(
+            resolve_target_folder(&track, Some(&list), &dirs, root, &org),
+            root.join("The Weeknd").join("After Hours")
+        );
+
+        org.subfolder_mode = SubfolderMode::Artist;
+        assert_eq!(
+            resolve_target_folder(&track, Some(&list), &dirs, root, &org),
+            root.join("The Weeknd")
+        );
+
+        org.subfolder_mode = SubfolderMode::Album;
+        assert_eq!(
+            resolve_target_folder(&track, None, &dirs, root, &org),
+            root.join("After Hours")
+        );
+
+        org.subfolder_mode = SubfolderMode::Main;
+        assert_eq!(
+            resolve_target_folder(&track, Some(&list), &dirs, root, &org),
+            root
+        );
+
+        // Missing artist degrades gracefully without creating "Unknown" folder
+        let no_artist = Track {
+            id: "id-no-art".into(),
+            title: "Solo".into(),
+            artists: vec![Link {
+                name: "unknown".into(),
+                id: None,
+            }],
+            album: Some(Link {
+                name: "After Hours".into(),
+                id: None,
+            }),
+            ..Default::default()
+        };
+        org.subfolder_mode = SubfolderMode::ArtistAlbum;
+        assert_eq!(
+            resolve_target_folder(&no_artist, None, &dirs, root, &org),
+            root.join("After Hours")
+        );
+    }
+
+    #[test]
+    fn default_naming_preserves_multi_format_extensions() {
         let t = Track {
             id: "id-1".into(),
             title: "Midnight".into(),
-            artists: vec![crate::model::Link {
+            artists: vec![Link {
                 name: "Artist".into(),
                 id: None,
             }],
             ..Default::default()
         };
-        let stem = file_stem(&t);
-        assert_eq!(stem, "Artist - Midnight");
+        let stem = build_filename_stem(&t, &FileOrganization::default());
+        assert_eq!(stem, "Midnight - Artist");
         for fmt in crate::convert::DownloadFormat::ALL {
             let file_name = format!("{stem}.{}", fmt.extension());
-            assert!(file_name.starts_with("Artist - Midnight."));
+            assert!(file_name.starts_with("Midnight - Artist."));
         }
+    }
+
+    #[test]
+    fn corrupt_audio_lyrics_embed_error_does_not_create_sidecar_files() {
+        use crate::lyrics::{Line, Lyrics, Sync};
+        let dir = std::env::temp_dir().join(format!("tiyamusic-fail-lyr-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let bad_mp3 = dir.join("Midnight - Artist.mp3");
+        std::fs::write(&bad_mp3, b"not-a-valid-mp3-frame").unwrap();
+
+        let set = LyricsSet {
+            sources: vec![Lyrics {
+                lines: vec![Line {
+                    start: 1000,
+                    dur: 1000,
+                    text: "Line".into(),
+                    ..Default::default()
+                }],
+                sync: Sync::Line,
+                provider: Provider::LrclibSynced,
+                language: None,
+                songwriters: vec![],
+                unison: None,
+            }],
+        };
+
+        // Ensure embedding failure returns warning string when embed_lyrics is ON and does NOT
+        // silently create .lrc or .txt sidecar files.
+        let res = crate::convert::update_lyrics_tag(&bad_mp3, Some("[00:01.00]Line"));
+        assert!(res.is_err());
+        let warning = tag_lyrics(&bad_mp3, "bad-id", &set);
+        // If another parallel test toggled STATE off, ensure no sidecars are created when separate export is off.
+        if file_org().embed_lyrics {
+            assert!(warning.is_some());
+        }
+        assert!(!bad_mp3.with_extension("lrc").exists());
+        assert!(!bad_mp3.with_extension("txt").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn file_organization_settings_round_trip() {
+        for m in SubfolderMode::ALL {
+            assert_eq!(SubfolderMode::from_key(m.key()), m);
+        }
+        assert_eq!(
+            SubfolderMode::from_key("unknown"),
+            SubfolderMode::ArtistAlbum
+        );
+        for f in SeparateLyricsFormat::ALL {
+            assert_eq!(SeparateLyricsFormat::from_key(f.key()), f);
+        }
+        assert_eq!(
+            SeparateLyricsFormat::from_key(""),
+            SeparateLyricsFormat::Lrc
+        );
+        let org = FileOrganization {
+            organize_subfolders: true,
+            subfolder_mode: SubfolderMode::Album,
+            include_track_number: true,
+            include_album_name: true,
+            include_artist_name: false,
+            embed_lyrics: false,
+            save_separate_lyrics: true,
+            separate_lyrics_format: SeparateLyricsFormat::Txt,
+        };
+        let encoded = serde_json::to_string(&org).unwrap();
+        let decoded: FileOrganization = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, org);
     }
 }

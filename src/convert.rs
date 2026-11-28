@@ -1243,35 +1243,88 @@ fn tag_m4a(
     Ok(())
 }
 
-fn tag_with_lofty(
-    path: &Path,
-    format: DownloadFormat,
+/// Parsed embedded lyrics returned by [`read_embedded_lyrics`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct EmbeddedLyrics {
+    pub unsync: Option<String>,
+    pub sync: Vec<(u32, String)>,
+}
+
+/// Parse standard LRC timestamp tags (`[mm:ss.xx]`, `[mm:ss.xxx]`, or `[hh:mm:ss.xx]`)
+/// into sorted `(timestamp_ms, line_text)` entries suitable for ID3v2 `SYLT` frames.
+pub fn parse_lrc_timestamps(lrc: &str) -> Vec<(u32, String)> {
+    let mut entries = Vec::new();
+    for raw_line in lrc.lines() {
+        let mut rest = raw_line.trim();
+        let mut line_times = Vec::new();
+        while let Some(after_open) = rest.strip_prefix('[') {
+            let Some((tag, rem)) = after_open.split_once(']') else {
+                break;
+            };
+            if let Some(ms) = parse_lrc_tag_ms(tag) {
+                line_times.push(ms);
+                rest = rem;
+            } else {
+                break;
+            }
+        }
+        if !line_times.is_empty() {
+            let text = rest.trim().to_owned();
+            for ms in line_times {
+                entries.push((ms, text.clone()));
+            }
+        }
+    }
+    entries.sort_by_key(|(ms, _)| *ms);
+    entries
+}
+
+fn parse_lrc_tag_ms(tag: &str) -> Option<u32> {
+    let parts: Vec<&str> = tag.trim().split(':').collect();
+    let (mins, sec_part) = match parts.as_slice() {
+        [m, s] => (m.parse::<u64>().ok()?, *s),
+        [h, m, s] => (
+            h.parse::<u64>().ok()?.saturating_mul(60) + m.parse::<u64>().ok()?,
+            *s,
+        ),
+        _ => return None,
+    };
+    let (secs_str, frac_str) = match sec_part.split_once('.') {
+        Some((s, f)) => (s, f),
+        None => (sec_part, "0"),
+    };
+    let secs = secs_str.parse::<u64>().ok()?;
+    let frac = frac_str.trim();
+    let frac_ms = if frac.is_empty() {
+        0
+    } else if frac.len() == 1 {
+        frac.parse::<u64>().ok()? * 100
+    } else if frac.len() == 2 {
+        frac.parse::<u64>().ok()? * 10
+    } else {
+        frac[..3].parse::<u64>().ok()?
+    };
+    u32::try_from(mins * 60_000 + secs * 1000 + frac_ms).ok()
+}
+
+fn populate_lofty_tag(
+    tag: &mut lofty::tag::Tag,
+    tag_type: lofty::tag::TagType,
     t: &Track,
     cover: Option<&[u8]>,
     lyrics: Option<&str>,
-) -> anyhow::Result<()> {
-    use lofty::config::WriteOptions;
-    use lofty::file::{AudioFile, TaggedFileExt};
+) {
     use lofty::picture::{MimeType, Picture, PictureType};
-    use lofty::tag::{Accessor, ItemKey, Tag};
-
-    let mut tagged = lofty::probe::Probe::open(path)?
-        .set_file_type(lofty_file_type(format))
-        .read()?;
-    let tag_type = tagged.primary_tag_type();
-    if tagged.tag(tag_type).is_none() {
-        tagged.insert_tag(Tag::new(tag_type));
-    }
-    let tag = tagged
-        .tag_mut(tag_type)
-        .ok_or_else(|| anyhow::anyhow!("no primary tag container"))?;
+    use lofty::tag::{Accessor, ItemKey};
 
     tag.set_title(t.title.clone());
     let artists_joined = t.artist_line();
     if !artists_joined.is_empty() {
         tag.set_artist(artists_joined);
     }
-    if let Some(a) = t.artists.first() {
+    if tag_type != lofty::tag::TagType::RiffInfo
+        && let Some(a) = t.artists.first()
+    {
         tag.insert_text(ItemKey::AlbumArtist, a.name.clone());
     }
     if let Some(album) = &t.album {
@@ -1284,7 +1337,9 @@ fn tag_with_lofty(
         let y = year.trim();
         if !y.is_empty() {
             tag.insert_text(ItemKey::Year, y.to_owned());
-            tag.insert_text(ItemKey::RecordingDate, y.to_owned());
+            if tag_type != lofty::tag::TagType::RiffInfo {
+                tag.insert_text(ItemKey::RecordingDate, y.to_owned());
+            }
         }
     }
     if let Some(genre) = &t.genre
@@ -1292,13 +1347,17 @@ fn tag_with_lofty(
     {
         tag.set_genre(genre.trim().to_owned());
     }
-    if let Some(text) = lyrics.filter(|l| !l.trim().is_empty()) {
+    if tag_type != lofty::tag::TagType::RiffInfo
+        && let Some(text) = lyrics.filter(|l| !l.trim().is_empty())
+    {
         tag.insert_text(ItemKey::UnsyncLyrics, text.to_owned());
         if tag_type == lofty::tag::TagType::VorbisComments {
             tag.insert_text(ItemKey::Lyrics, text.to_owned());
         }
     }
-    if let Some((bytes, is_png)) = cover.and_then(normalize_cover) {
+    if tag_type != lofty::tag::TagType::RiffInfo
+        && let Some((bytes, is_png)) = cover.and_then(normalize_cover)
+    {
         let pic = Picture::unchecked(bytes)
             .pic_type(PictureType::CoverFront)
             .mime_type(if is_png {
@@ -1309,7 +1368,138 @@ fn tag_with_lofty(
             .build();
         tag.set_picture(0, pic);
     }
+}
+
+fn read_id3v2_for(
+    path: &Path,
+    format: DownloadFormat,
+) -> anyhow::Result<Option<lofty::id3::v2::Id3v2Tag>> {
+    use lofty::config::ParseOptions;
+    use lofty::file::AudioFile;
+    let mut file = std::fs::File::open(path)?;
+    Ok(match format {
+        DownloadFormat::Mp3 => lofty::mpeg::MpegFile::read_from(&mut file, ParseOptions::new())?
+            .id3v2()
+            .cloned(),
+        DownloadFormat::Wav => lofty::iff::wav::WavFile::read_from(&mut file, ParseOptions::new())?
+            .id3v2()
+            .cloned(),
+        _ => None,
+    })
+}
+
+fn apply_id3v2_lyrics(
+    id3: &mut lofty::id3::v2::Id3v2Tag,
+    want: Option<&str>,
+    opts: lofty::config::WriteOptions,
+) -> anyhow::Result<()> {
+    use lofty::TextEncoding;
+    use lofty::id3::v2::{
+        BinaryFrame, Frame, FrameId, SyncTextContentType, SynchronizedTextFrame, TimestampFormat,
+        UnsynchronizedTextFrame,
+    };
+    use std::borrow::Cow;
+
+    let uslt_id = FrameId::Valid(Cow::Borrowed("USLT"));
+    let sylt_id = FrameId::Valid(Cow::Borrowed("SYLT"));
+    let _ = id3.remove(&uslt_id);
+    let _ = id3.remove(&sylt_id);
+
+    if let Some(text) = want.filter(|l| !l.trim().is_empty()) {
+        id3.insert(Frame::UnsynchronizedText(UnsynchronizedTextFrame::new(
+            TextEncoding::UTF8,
+            *b"eng",
+            String::new(),
+            text.to_owned(),
+        )));
+        let sync_pairs = parse_lrc_timestamps(text);
+        if !sync_pairs.is_empty() {
+            let sylt = SynchronizedTextFrame::new(
+                TextEncoding::UTF8,
+                *b"eng",
+                TimestampFormat::MS,
+                SyncTextContentType::Lyrics,
+                None,
+                sync_pairs,
+            );
+            let bytes = sylt.as_bytes(opts)?;
+            id3.insert(Frame::Binary(BinaryFrame::new(sylt_id, bytes)));
+        }
+    }
+    Ok(())
+}
+
+fn write_id3v2_lyrics_for(
+    path: &Path,
+    format: DownloadFormat,
+    want: Option<&str>,
+) -> anyhow::Result<()> {
+    use lofty::config::WriteOptions;
+    use lofty::tag::TagExt;
+
+    let Some(mut id3) = read_id3v2_for(path, format)? else {
+        if want.is_none() {
+            return Ok(());
+        }
+        let mut id3 = lofty::id3::v2::Id3v2Tag::default();
+        let opts = WriteOptions::default();
+        apply_id3v2_lyrics(&mut id3, want, opts)?;
+        id3.save_to_path(path, opts)?;
+        return Ok(());
+    };
+    let opts = WriteOptions::default();
+    apply_id3v2_lyrics(&mut id3, want, opts)?;
+    id3.save_to_path(path, opts)?;
+    Ok(())
+}
+
+fn tag_with_lofty(
+    path: &Path,
+    format: DownloadFormat,
+    t: &Track,
+    cover: Option<&[u8]>,
+    lyrics: Option<&str>,
+) -> anyhow::Result<()> {
+    use lofty::config::WriteOptions;
+    use lofty::file::{AudioFile, TaggedFileExt};
+    use lofty::tag::{Tag, TagType};
+
+    let mut tagged = lofty::probe::Probe::open(path)?
+        .set_file_type(lofty_file_type(format))
+        .read()?;
+
+    if format == DownloadFormat::Wav {
+        // WAV carries both standard RIFF INFO text chunks and an `id3 ` chunk for full UTF-8,
+        // album cover art, USLT unsynchronized lyrics, and SYLT synchronized lyrics.
+        if tagged.tag(TagType::RiffInfo).is_none() {
+            tagged.insert_tag(Tag::new(TagType::RiffInfo));
+        }
+        if let Some(riff) = tagged.tag_mut(TagType::RiffInfo) {
+            populate_lofty_tag(riff, TagType::RiffInfo, t, None, None);
+        }
+        if tagged.tag(TagType::Id3v2).is_none() {
+            tagged.insert_tag(Tag::new(TagType::Id3v2));
+        }
+        if let Some(id3) = tagged.tag_mut(TagType::Id3v2) {
+            populate_lofty_tag(id3, TagType::Id3v2, t, cover, lyrics);
+        }
+    } else {
+        let tag_type = tagged.primary_tag_type();
+        if tagged.tag(tag_type).is_none() {
+            tagged.insert_tag(Tag::new(tag_type));
+        }
+        if let Some(tag) = tagged.tag_mut(tag_type) {
+            populate_lofty_tag(tag, tag_type, t, cover, lyrics);
+        }
+    }
+
     tagged.save_to_path(path, WriteOptions::default())?;
+
+    if matches!(format, DownloadFormat::Mp3 | DownloadFormat::Wav)
+        && let Some(text) = lyrics.filter(|l| !l.trim().is_empty())
+    {
+        write_id3v2_lyrics_for(path, format, Some(text))?;
+    }
     Ok(())
 }
 
@@ -1337,50 +1527,56 @@ pub fn update_lyrics_tag(path: &Path, want: Option<&str>) -> anyhow::Result<bool
 
     use lofty::config::WriteOptions;
     use lofty::file::{AudioFile, TaggedFileExt};
-    use lofty::tag::{ItemKey, Tag};
+    use lofty::tag::{ItemKey, Tag, TagType};
 
-    let mut tagged = match format_from_path(path) {
-        Some(fmt) => lofty::probe::Probe::open(path)?
-            .set_file_type(lofty_file_type(fmt))
+    let fmt = format_from_path(path);
+    if matches!(fmt, Some(DownloadFormat::Mp3 | DownloadFormat::Wav))
+        && let Some(fmt) = fmt
+    {
+        let current = read_embedded_lyrics(path).unwrap_or_default();
+        let want_sync = want.map(parse_lrc_timestamps).unwrap_or_default();
+        let want_norm = want.filter(|s| !s.trim().is_empty()).map(str::to_owned);
+        if current.unsync == want_norm && current.sync == want_sync {
+            return Ok(false);
+        }
+        let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("tmp");
+        let part = path.with_extension(format!("{ext}.lyrics.part"));
+        let _guard = TempFileGuard::new(part.clone());
+        std::fs::copy(path, &part)?;
+        write_id3v2_lyrics_for(&part, fmt, want_norm.as_deref())?;
+        _guard.commit(path)?;
+        return Ok(true);
+    }
+
+    let tagged = match fmt {
+        Some(f) => lofty::probe::Probe::open(path)?
+            .set_file_type(lofty_file_type(f))
             .read()?,
         None => lofty::probe::Probe::open(path)?.guess_file_type()?.read()?,
     };
-    let tag_type = tagged.primary_tag_type();
+    let tag_type = if fmt == Some(DownloadFormat::Wav) {
+        TagType::Id3v2
+    } else {
+        tagged.primary_tag_type()
+    };
     let current = tagged.tag(tag_type).and_then(|t| {
-        t.get_string(ItemKey::UnsyncLyrics)
-            .or_else(|| t.get_string(ItemKey::Lyrics))
+        t.get_string(ItemKey::Lyrics)
+            .or_else(|| t.get_string(ItemKey::UnsyncLyrics))
     });
-    if current == want {
+    let want_norm = want.filter(|s| !s.trim().is_empty());
+    if current == want_norm {
         return Ok(false);
     }
-    if tagged.tag(tag_type).is_none() {
-        if want.is_none() {
-            return Ok(false);
-        }
-        tagged.insert_tag(Tag::new(tag_type));
-    }
-    let tag = tagged
-        .tag_mut(tag_type)
-        .ok_or_else(|| anyhow::anyhow!("missing tag"))?;
-    match want {
-        Some(w) => {
-            tag.insert_text(ItemKey::UnsyncLyrics, w.to_owned());
-            if tag_type == lofty::tag::TagType::VorbisComments {
-                tag.insert_text(ItemKey::Lyrics, w.to_owned());
-            }
-        }
-        None => {
-            tag.remove_key(ItemKey::UnsyncLyrics);
-            tag.remove_key(ItemKey::Lyrics);
-        }
+    if tagged.tag(tag_type).is_none() && want_norm.is_none() {
+        return Ok(false);
     }
     let ext = path.extension().and_then(|s| s.to_str()).unwrap_or("tmp");
     let part = path.with_extension(format!("{ext}.lyrics.part"));
     let _guard = TempFileGuard::new(part.clone());
     std::fs::copy(path, &part)?;
-    let mut part_tagged = match format_from_path(path) {
-        Some(fmt) => lofty::probe::Probe::open(&part)?
-            .set_file_type(lofty_file_type(fmt))
+    let mut part_tagged = match fmt {
+        Some(f) => lofty::probe::Probe::open(&part)?
+            .set_file_type(lofty_file_type(f))
             .read()?,
         None => lofty::probe::Probe::open(&part)?
             .guess_file_type()?
@@ -1390,10 +1586,10 @@ pub fn update_lyrics_tag(path: &Path, want: Option<&str>) -> anyhow::Result<bool
         part_tagged.insert_tag(Tag::new(tag_type));
     }
     if let Some(pt) = part_tagged.tag_mut(tag_type) {
-        match want {
+        match want_norm {
             Some(w) => {
                 pt.insert_text(ItemKey::UnsyncLyrics, w.to_owned());
-                if tag_type == lofty::tag::TagType::VorbisComments {
+                if tag_type == TagType::VorbisComments {
                     pt.insert_text(ItemKey::Lyrics, w.to_owned());
                 }
             }
@@ -1406,6 +1602,63 @@ pub fn update_lyrics_tag(path: &Path, want: Option<&str>) -> anyhow::Result<bool
     part_tagged.save_to_path(&part, WriteOptions::default())?;
     _guard.commit(path)?;
     Ok(true)
+}
+
+/// Read embedded unsynchronized and synchronized lyrics back from any downloaded audio file.
+pub fn read_embedded_lyrics(path: &Path) -> Option<EmbeddedLyrics> {
+    if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("m4a"))
+    {
+        let tag = mp4ameta::Tag::read_from_path(path).ok()?;
+        let unsync = tag.lyrics().map(str::to_owned);
+        let sync = unsync
+            .as_deref()
+            .map(parse_lrc_timestamps)
+            .unwrap_or_default();
+        return (unsync.is_some() || !sync.is_empty()).then_some(EmbeddedLyrics { unsync, sync });
+    }
+
+    let fmt = format_from_path(path);
+    if let Some(f @ (DownloadFormat::Mp3 | DownloadFormat::Wav)) = fmt
+        && let Ok(Some(id3)) = read_id3v2_for(path, f)
+    {
+        use lofty::id3::v2::{Frame, SynchronizedTextFrame};
+        let unsync = id3
+            .unsync_text()
+            .map(|u| u.content.to_string())
+            .find(|s| !s.trim().is_empty());
+        let mut sync = Vec::new();
+        for frame in &id3 {
+            if frame.id().as_str() == "SYLT"
+                && let Frame::Binary(bin) = frame
+                && let Ok(parsed) = SynchronizedTextFrame::parse(&bin.data, bin.flags())
+            {
+                sync = parsed.content;
+                break;
+            }
+        }
+        return (unsync.is_some() || !sync.is_empty()).then_some(EmbeddedLyrics { unsync, sync });
+    }
+
+    use lofty::file::TaggedFileExt;
+    use lofty::tag::ItemKey;
+    let tagged = lofty::probe::Probe::open(path)
+        .ok()?
+        .guess_file_type()
+        .ok()?
+        .read()
+        .ok()?;
+    let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
+    let unsync = tag
+        .get_string(ItemKey::Lyrics)
+        .or_else(|| tag.get_string(ItemKey::UnsyncLyrics))
+        .map(str::to_owned);
+    let sync = unsync
+        .as_deref()
+        .map(parse_lrc_timestamps)
+        .unwrap_or_default();
+    (unsync.is_some() || !sync.is_empty()).then_some(EmbeddedLyrics { unsync, sync })
 }
 
 /// Read cover bytes from any downloaded audio file (M4A, MP3, OPUS, FLAC, WAV).
@@ -1425,8 +1678,11 @@ pub fn read_cover(path: &Path) -> Option<Vec<u8>> {
         .ok()?
         .read()
         .ok()?;
-    let tag = tagged.primary_tag().or_else(|| tagged.first_tag())?;
-    tag.pictures().first().map(|p| p.data().to_vec())
+    tagged
+        .primary_tag()
+        .and_then(|t| t.pictures().first())
+        .or_else(|| tagged.tags().iter().flat_map(|t| t.pictures()).next())
+        .map(|p| p.data().to_vec())
 }
 
 /// Read basic `Track` tags back from any downloaded audio file format.
@@ -1468,7 +1724,7 @@ pub fn read_track_tags(id: &str, path: &Path) -> Track {
     }
 
     use lofty::file::TaggedFileExt;
-    use lofty::tag::{Accessor, ItemKey};
+    use lofty::tag::{Accessor, ItemKey, TagType};
     let Some(tagged) = lofty::probe::Probe::open(path)
         .ok()
         .and_then(|p| p.guess_file_type().ok())
@@ -1480,7 +1736,10 @@ pub fn read_track_tags(id: &str, path: &Path) -> Track {
             ..Default::default()
         };
     };
-    let tag = tagged.primary_tag().or_else(|| tagged.first_tag());
+    let tag = tagged
+        .tag(TagType::Id3v2)
+        .or_else(|| tagged.primary_tag())
+        .or_else(|| tagged.first_tag());
     let title = tag
         .and_then(|t| t.title().as_deref().map(str::to_owned))
         .unwrap_or(fallback_name);
@@ -1695,6 +1954,26 @@ mod tests {
                 "{} should preserve cover art",
                 spec.format.label()
             );
+
+            // Embedded lyrics & synchronized timestamp verification
+            let embedded = read_embedded_lyrics(&out)
+                .unwrap_or_else(|| panic!("{} should have embedded lyrics", spec.format.label()));
+            assert!(
+                embedded
+                    .unsync
+                    .as_deref()
+                    .is_some_and(|s| s.contains("Hello TiyaMusic")),
+                "{} unsync lyrics missing",
+                spec.format.label()
+            );
+            assert_eq!(
+                embedded.sync,
+                vec![(500, "Hello TiyaMusic".to_owned())],
+                "{} synchronized lyrics timestamps mismatch",
+                spec.format.label()
+            );
+            assert!(update_lyrics_tag(&out, None).unwrap());
+            assert_eq!(read_embedded_lyrics(&out), None);
         }
 
         let _ = std::fs::remove_dir_all(&dir);
@@ -1821,6 +2100,8 @@ mod tests {
         assert_eq!(parsed.artist_line(), "Tiya Artist");
         assert_eq!(parsed.year.as_deref(), Some("2026"));
         assert!(read_cover(&out).is_some());
+        let emb = read_embedded_lyrics(&out).unwrap();
+        assert_eq!(emb.unsync.as_deref(), Some("Test lyrics line"));
 
         // Size estimation sanity across formats (3 min track)
         let m4a_est = estimate_bytes(Some(180), DownloadSpec::default(), Some(3_000_000)).unwrap();

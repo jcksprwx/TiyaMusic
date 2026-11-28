@@ -650,6 +650,8 @@ pub enum Resp {
         path: PathBuf,
         format: crate::convert::DownloadFormat,
     },
+    /// Non-fatal user notification (e.g. lyrics could not be embedded after saving audio).
+    Notice(String),
     /// Active individual downloads (single-song or inside a run) with phase/progress/format.
     ActiveDownloads(Vec<ActiveDownload>),
     /// Every album, playlist or selection being downloaded, after one of them moved on.
@@ -2715,9 +2717,14 @@ impl Backend {
             }
             let set = this.fetch_lyrics(&t).await;
             let keep = set.clone();
-            let _ =
-                tokio::task::spawn_blocking(move || crate::downloads::save_lyrics(&t.id, &keep))
-                    .await;
+            if let Ok(Some(warning)) = tokio::task::spawn_blocking(move || {
+                crate::downloads::save_lyrics_with_report(&t.id, &keep)
+            })
+            .await
+            {
+                let _ = this.tx.send(Resp::Notice(warning));
+                this.wake();
+            }
             set
         });
         match saved {

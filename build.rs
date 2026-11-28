@@ -38,10 +38,10 @@ fn main() {
             .set_manifest(MANIFEST)
             .set("ProductName", "TiyaMusic")
             .set("FileDescription", "TiyaMusic — Your Music. Your World.")
-            .set("CompanyName", "TiyaMusic Contributors")
+            .set("CompanyName", "Rituraj")
             .set(
                 "LegalCopyright",
-                "GNU General Public License v3.0 (based on ytm-rs by grapedjuice)",
+                "Copyright © Rituraj — GNU General Public License v3.0 (based on ytm-rs by grapedjuice)",
             )
             .set("OriginalFilename", "TiyaMusic.exe")
             .set("InternalName", "TiyaMusic");

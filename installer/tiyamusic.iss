@@ -6,7 +6,7 @@
 #define AppName "TiyaMusic"
 ; A nightly build passes its own: iscc /DAppVersion=0.4.1-nightly.20261110
 #ifndef AppVersion
-  #define AppVersion "1.1.0"
+  #define AppVersion "1.2.0"
 #endif
 #define AppExe "TiyaMusic.exe"
 #define Arch "x64compatible"
@@ -17,7 +17,7 @@
 AppId={{3762F458-F074-4C52-B94D-44373DCFABA9}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=TiyaMusic Contributors
+AppPublisher=Rituraj
 AppPublisherURL=https://github.com/jcksprwx/TiyaMusic
 AppSupportURL=https://github.com/jcksprwx/TiyaMusic/issues
 DefaultDirName={autopf}\{#AppName}
