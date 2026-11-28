@@ -9,9 +9,15 @@
   #define AppVersion "1.2.0"
 #endif
 #define AppExe "TiyaMusic.exe"
-#define Arch "x64compatible"
-#define Suffix ""
-#define BinDir "..\target\release"
+#ifdef Arm64
+  #define Arch "arm64"
+  #define Suffix "-arm64"
+  #define BinDir "..\target\aarch64-pc-windows-msvc\release"
+#else
+  #define Arch "x64compatible"
+  #define Suffix ""
+  #define BinDir "..\target\release"
+#endif
 
 [Setup]
 AppId={{3762F458-F074-4C52-B94D-44373DCFABA9}
