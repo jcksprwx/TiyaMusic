@@ -274,9 +274,9 @@ impl Shared {
     /// A buffer that already holds the whole file (a downloaded song).
     pub fn from_bytes(data: Vec<u8>, duration_ms: u64, loudness_db: Option<f32>) -> Arc<Self> {
         let total = data.len() as u64;
+        let is_opus = data.starts_with(b"OggS") || data.starts_with(b"\x1a\x45\xdf\xa3");
         let data = Bytes::from(data);
-        // Saved songs are AAC (downloads take that stream).
-        let shared = Self::new(total, duration_ms, loudness_db, false, false);
+        let shared = Self::new(total, duration_ms, loudness_db, is_opus, false);
         let n = shared.inner.lock().unwrap().blocks.len();
         let blocks: Vec<Option<Bytes>> = (0..n)
             .map(|i| {
@@ -312,6 +312,13 @@ impl Shared {
             .blocks
             .iter()
             .all(Option::is_some)
+    }
+
+    /// Fraction of stream blocks fetched so far (`0.0..=1.0`).
+    pub fn progress(&self) -> f32 {
+        let inner = self.inner.lock().unwrap();
+        let total = inner.blocks.len().max(1);
+        (inner.fetched as f32 / total as f32).clamp(0.0, 1.0)
     }
 
     /// How much of the song's start is in memory, unbroken: reading that far won't wait
@@ -1058,15 +1065,46 @@ pub fn decoder(shared: Arc<Shared>, seekable: bool) -> anyhow::Result<TrackDecod
     // MP3's length is guessed from its first frames, and gapless trimming would cut
     // whatever runs past the guess.
     let mut reader = StreamReader::new(shared);
+    let head = reader.block_at(0).ok().unwrap_or_default();
+    if !feed {
+        if head.starts_with(b"fLaC") {
+            let dec = rodio::Decoder::builder()
+                .with_data(reader)
+                .with_byte_len(size)
+                .with_seekable(true)
+                .with_mime_type("audio/flac")
+                .with_hint("flac")
+                .build()?;
+            return Ok(TrackDecoder::File(dec));
+        }
+        if head.starts_with(b"RIFF") {
+            let dec = rodio::Decoder::builder()
+                .with_data(reader)
+                .with_byte_len(size)
+                .with_seekable(true)
+                .with_mime_type("audio/wav")
+                .with_hint("wav")
+                .build()?;
+            return Ok(TrackDecoder::File(dec));
+        }
+        if head.starts_with(b"ID3")
+            || (head.len() >= 2 && head[0] == 0xFF && (head[1] & 0xE0) == 0xE0)
+        {
+            let dec = rodio::Decoder::builder()
+                .with_data(reader)
+                .with_byte_len(size)
+                .with_seekable(true)
+                .with_mime_type("audio/mpeg")
+                .with_hint("mp3")
+                .build()?;
+            return Ok(TrackDecoder::File(dec));
+        }
+    }
     // Symphonia's ISO-MP4 demuxer ignores the `elst` edit list, leaving ~36 ms of leading
     // AAC priming silence and ~5-20 ms of trailing padding on YouTube's fragmented MP4s
     // (itag 140/141, including uploads and downloads). Read `elst` from `moov` so `Mp4Trim`
     // trims both ends to exact sample boundaries.
-    let elst = if feed {
-        None
-    } else {
-        reader.block_at(0).ok().and_then(|b| parse_mp4_elst(&b))
-    };
+    let elst = if feed { None } else { parse_mp4_elst(&head) };
     let builder = rodio::Decoder::builder()
         .with_data(reader)
         .with_byte_len(size)
@@ -1256,9 +1294,11 @@ fn parse_mp4_elst(mut head: &[u8]) -> Option<Mp4Elst> {
         })
 }
 
-/// A song's decoder: rodio's own (AAC, or a podcast feed's MP3) or Opus.
+/// A song's decoder: rodio's own (AAC, MP3, FLAC, WAV, or a podcast feed) or Opus.
 pub enum TrackDecoder {
     Aac(Mp4Trim<rodio::Decoder<StreamReader>>),
+    /// Downloaded non-MP4 formats (MP3, FLAC, WAV) decoded by rodio/Symphonia.
+    File(rodio::Decoder<StreamReader>),
     /// Boxed: its decoder state is about 11 KB.
     Opus(Box<crate::opus::OpusSource>),
     /// AAC from HLS segments.
@@ -1271,6 +1311,7 @@ impl Iterator for TrackDecoder {
     fn next(&mut self) -> Option<rodio::Sample> {
         match self {
             Self::Aac(d) => d.next(),
+            Self::File(d) => d.next(),
             Self::Opus(d) => d.next(),
             Self::Hls(d) => d.next(),
         }
@@ -1281,6 +1322,7 @@ impl rodio::Source for TrackDecoder {
     fn current_span_len(&self) -> Option<usize> {
         match self {
             Self::Aac(d) => d.current_span_len(),
+            Self::File(d) => d.current_span_len(),
             Self::Opus(d) => d.current_span_len(),
             Self::Hls(d) => d.current_span_len(),
         }
@@ -1288,6 +1330,7 @@ impl rodio::Source for TrackDecoder {
     fn channels(&self) -> rodio::ChannelCount {
         match self {
             Self::Aac(d) => d.channels(),
+            Self::File(d) => d.channels(),
             Self::Opus(d) => d.channels(),
             Self::Hls(d) => d.channels(),
         }
@@ -1295,6 +1338,7 @@ impl rodio::Source for TrackDecoder {
     fn sample_rate(&self) -> rodio::SampleRate {
         match self {
             Self::Aac(d) => d.sample_rate(),
+            Self::File(d) => d.sample_rate(),
             Self::Opus(d) => d.sample_rate(),
             Self::Hls(d) => d.sample_rate(),
         }
@@ -1302,6 +1346,7 @@ impl rodio::Source for TrackDecoder {
     fn total_duration(&self) -> Option<Duration> {
         match self {
             Self::Aac(d) => d.total_duration(),
+            Self::File(d) => d.total_duration(),
             Self::Opus(d) => d.total_duration(),
             Self::Hls(d) => d.total_duration(),
         }
@@ -1309,6 +1354,7 @@ impl rodio::Source for TrackDecoder {
     fn try_seek(&mut self, pos: Duration) -> Result<(), rodio::source::SeekError> {
         match self {
             Self::Aac(d) => d.try_seek(pos),
+            Self::File(d) => d.try_seek(pos),
             Self::Opus(d) => d.try_seek(pos),
             Self::Hls(d) => d.try_seek(pos),
         }

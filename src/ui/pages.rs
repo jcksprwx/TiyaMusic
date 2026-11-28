@@ -1990,14 +1990,19 @@ fn run_thumbs<'a>(app: &'a App, key: &str) -> &'a [crate::model::Thumb] {
 }
 
 /// A download of many songs in Library › Downloads: its cover (veiled as it goes), its
-/// name, how far it's got, and a button to cancel it. True when cancelled.
+/// name, output format, active conversion/download status, and a button to cancel it.
 fn download_run(
     ui: &mut Ui,
     r: &crate::backend::DownloadRun,
     thumbs: &[crate::model::Thumb],
     width: f32,
 ) -> bool {
-    let (rect, _) = ui.allocate_exact_size(vec2(width, 64.0), Sense::hover());
+    let height = if r.active_filename.is_some() {
+        78.0
+    } else {
+        64.0
+    };
+    let (rect, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
     let p = ui.painter();
     p.rect_filled(rect, 10.0, theme::glass(0.04));
     let img = Rect::from_min_size(rect.min + vec2(10.0, 10.0), Vec2::splat(44.0));
@@ -2014,38 +2019,57 @@ fn download_run(
     );
     let x = img.right() + 14.0;
     let w = close.left() - 14.0 - x;
-    let title = if r.title.is_empty() {
+    let base_title = if r.title.is_empty() {
         crate::tr!("ui-selected-songs")
     } else {
         &r.title
     };
+    let title = format!("{base_title}  [{}]", r.spec.format.label());
     widgets::text_at(
         ui,
         pos2(x, rect.top() + 11.0),
-        title,
+        &title,
         theme::semibold(14.0),
         theme::text(),
         w,
     );
+    let status = if r.cancelled {
+        crate::tr!("ui-stopping").to_owned()
+    } else {
+        tr!("ui-download-count-progress", done = r.done, total = r.total)
+    };
     widgets::text_at(
         ui,
         pos2(x, rect.top() + 30.0),
-        &if r.cancelled {
-            crate::tr!("ui-stopping").to_owned()
-        } else {
-            tr!("ui-download-count-progress", done = r.done, total = r.total)
-        },
+        &status,
         theme::regular(12.5),
         theme::text_dim(),
         w,
     );
+    if let (Some(fname), Some(phase)) = (&r.active_filename, r.active_phase) {
+        let phase_txt = match phase {
+            crate::backend::DownloadPhase::Downloading => "Downloading",
+            crate::backend::DownloadPhase::Converting => "Converting",
+            crate::backend::DownloadPhase::Tagging => "Tagging",
+        };
+        let pct = (r.active_progress.clamp(0.0, 1.0) * 100.0).round() as u32;
+        widgets::text_at(
+            ui,
+            pos2(x, rect.top() + 47.0),
+            &format!("{phase_txt} {pct}% • {fname}"),
+            theme::regular(11.5),
+            theme::text_faint(),
+            w,
+        );
+    }
     let bar = Rect::from_min_size(pos2(x, rect.bottom() - 12.0), vec2(w, 3.0));
-    let f = theme::anim(
-        ui.ctx(),
-        ("download-run-bar", &r.key),
-        r.done as f32 / r.total.max(1) as f32,
-        0.4,
-    );
+    let frac = if r.total > 0 {
+        (r.done as f32 + r.active_progress.clamp(0.0, 0.99)) / r.total as f32
+    } else {
+        0.0
+    }
+    .clamp(0.0, 1.0);
+    let f = theme::anim(ui.ctx(), ("download-run-bar", &r.key), frac, 0.4);
     let accent = ui
         .ctx()
         .data(|d| d.get_temp::<Color32>(egui::Id::unique("accent")))
@@ -2059,6 +2083,69 @@ fn download_run(
     if r.cancelled {
         return false;
     }
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(close));
+    widgets::icon_button(
+        &mut child,
+        icon::X,
+        16.0,
+        crate::tr!("ui-cancel-download"),
+        false,
+    )
+    .clicked()
+}
+
+fn active_download_card(ui: &mut Ui, a: &crate::backend::ActiveDownload, width: f32) -> bool {
+    let (rect, _) = ui.allocate_exact_size(vec2(width, 66.0), Sense::hover());
+    let p = ui.painter();
+    p.rect_filled(rect, 10.0, theme::glass(0.04));
+    let img = Rect::from_min_size(rect.min + vec2(10.0, 11.0), Vec2::splat(44.0));
+    p.rect_filled(img, theme::thumb_radius(), theme::glass_panel(0.07));
+    widgets::icon_at(ui, img.center(), icon::DOWNLOAD, 20.0, theme::text_dim());
+    let close = Rect::from_center_size(
+        pos2(rect.right() - 26.0, rect.center().y),
+        Vec2::splat(32.0),
+    );
+    let x = img.right() + 14.0;
+    let w = close.left() - 14.0 - x;
+    widgets::text_at(
+        ui,
+        pos2(x, rect.top() + 10.0),
+        &format!("{}  [{}]", a.title, a.format.label()),
+        theme::semibold(14.0),
+        theme::text(),
+        w,
+    );
+    let phase_txt = match a.phase {
+        crate::backend::DownloadPhase::Downloading => "Downloading",
+        crate::backend::DownloadPhase::Converting => "Converting",
+        crate::backend::DownloadPhase::Tagging => "Tagging",
+    };
+    let pct = (a.progress.clamp(0.0, 1.0) * 100.0).round() as u32;
+    widgets::text_at(
+        ui,
+        pos2(x, rect.top() + 30.0),
+        &format!("{phase_txt} {pct}% • {}", a.filename),
+        theme::regular(12.0),
+        theme::text_dim(),
+        w,
+    );
+    let bar = Rect::from_min_size(pos2(x, rect.bottom() - 11.0), vec2(w, 3.0));
+    let f = theme::anim(
+        ui.ctx(),
+        ("active-dl-bar", &a.id),
+        a.progress.clamp(0.0, 1.0),
+        0.2,
+    );
+    let accent = ui
+        .ctx()
+        .data(|d| d.get_temp::<Color32>(egui::Id::unique("accent")))
+        .unwrap_or(theme::RED);
+    p.rect_filled(bar, 1.5, theme::glass(0.1));
+    p.rect_filled(
+        Rect::from_min_size(bar.min, vec2(w * f, bar.height())),
+        1.5,
+        accent,
+    );
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(close));
     widgets::icon_button(
         &mut child,
@@ -2502,7 +2589,8 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
                 }
             });
             // Side by side, as many to a line as fit at 280 wide or more.
-            let mut cancel = None;
+            let mut cancel_run = None;
+            let mut cancel_song = None;
             let (gap, full) = (8.0, ui.available_width());
             let cols = (((full + gap) / (280.0 + gap)).floor() as usize).max(1);
             let w = (full - gap * (cols - 1) as f32) / cols as f32;
@@ -2512,13 +2600,83 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
                     ui.spacing_mut().item_spacing.x = gap;
                     for r in line {
                         if download_run(ui, r, run_thumbs(app, &r.key), w) {
-                            cancel = Some(r.key.clone());
+                            cancel_run = Some(r.key.clone());
                         }
                     }
                 });
             }
-            if let Some(key) = cancel {
+            let standalone_active: Vec<_> = app
+                .active_downloads
+                .iter()
+                .filter(|a| a.run_key.is_none())
+                .cloned()
+                .collect();
+            for line in standalone_active.chunks(cols) {
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = gap;
+                    for a in line {
+                        if active_download_card(ui, a, w) {
+                            cancel_song = Some(a.id.clone());
+                        }
+                    }
+                });
+            }
+            if let Some(key) = cancel_run {
                 app.actions.push(Action::CancelDownload(key));
+            }
+            if let Some(id) = cancel_song {
+                app.actions.push(Action::CancelSongDownload(id));
+            }
+            let mut retry_idx = None;
+            let mut dismiss_idx = None;
+            for (i, fail) in app.failed_downloads.iter().enumerate() {
+                ui.add_space(8.0);
+                egui::Frame::new()
+                    .fill(theme::glass(0.04))
+                    .stroke(egui::Stroke::new(1.0, theme::glass(0.10)))
+                    .corner_radius(10.0)
+                    .inner_margin(egui::Margin::symmetric(14, 10))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.vertical(|ui| {
+                                ui.label(
+                                    RichText::new(format!(
+                                        "{} [{}] — {} failed",
+                                        fail.title,
+                                        fail.spec.format.label(),
+                                        fail.tracks.len()
+                                    ))
+                                    .font(theme::semibold(13.5))
+                                    .color(theme::text()),
+                                );
+                                ui.label(
+                                    RichText::new(&fail.error)
+                                        .font(theme::regular(12.0))
+                                        .color(theme::text_dim()),
+                                );
+                            });
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if widgets::icon_button(ui, icon::X, 15.0, "Dismiss", false)
+                                        .clicked()
+                                    {
+                                        dismiss_idx = Some(i);
+                                    }
+                                    ui.add_space(6.0);
+                                    if pill(ui, "Retry", None, true).clicked() {
+                                        retry_idx = Some(i);
+                                    }
+                                },
+                            );
+                        });
+                    });
+            }
+            if let Some(i) = dismiss_idx {
+                app.failed_downloads.remove(i);
+            } else if let Some(i) = retry_idx {
+                app.actions.push(Action::RetryFailedDownload(i));
             }
             ui.add_space(6.0);
             ui.label(
@@ -4110,6 +4268,99 @@ fn settings_downloads(app: &mut App, ui: &mut Ui) {
             if let Some(m) = pick {
                 crate::downloads::set_file_lyrics(m);
             }
+            divider(ui);
+            use crate::convert::{DownloadFormat, DownloadSpec};
+            let mut spec = crate::downloads::default_spec();
+            let mut pick_fmt = None;
+            setting_row(
+                ui,
+                tr!("settings-download-format"),
+                Some(tr!("settings-download-format-desc")),
+                |ui| {
+                    let btn = dropdown_button(
+                        ui,
+                        spec.format.label(),
+                        160.0,
+                        tr!("settings-download-format"),
+                    );
+                    widgets::menu_popup(&btn).show(|ui| {
+                        widgets::menu_body(ui, 160.0);
+                        for fmt in DownloadFormat::ALL {
+                            if option_row(ui, fmt.label(), fmt == spec.format).clicked() {
+                                pick_fmt = Some(fmt);
+                                ui.close();
+                            }
+                        }
+                    });
+                },
+            );
+            if let Some(fmt) = pick_fmt {
+                spec = DownloadSpec::new(fmt, spec.quality);
+                crate::downloads::set_default_spec(spec);
+            }
+            divider(ui);
+            let mut pick_qual = None;
+            let qual_label = if spec.format.is_lossless_container() {
+                "Lossless"
+            } else {
+                spec.quality.label()
+            };
+            setting_row(
+                ui,
+                tr!("settings-download-quality"),
+                Some(tr!("settings-download-quality-desc")),
+                |ui| {
+                    let qualities = spec.format.valid_qualities();
+                    let btn =
+                        dropdown_button(ui, qual_label, 160.0, tr!("settings-download-quality"));
+                    widgets::menu_popup(&btn).show(|ui| {
+                        widgets::menu_body(ui, 160.0);
+                        for &q in qualities {
+                            let label = if spec.format.is_lossless_container() {
+                                "Lossless"
+                            } else {
+                                q.label()
+                            };
+                            if option_row(ui, label, q == spec.quality).clicked() {
+                                pick_qual = Some(q);
+                                ui.close();
+                            }
+                        }
+                    });
+                },
+            );
+            if let Some(q) = pick_qual {
+                spec = DownloadSpec::new(spec.format, q);
+                crate::downloads::set_default_spec(spec);
+            }
+            if !app.ffmpeg_probed {
+                app.ffmpeg_probed = true;
+                let slot = app.ffmpeg_probe.clone();
+                let data_dir = app.backend.data_dir().to_path_buf();
+                let ctx = ui.ctx().clone();
+                std::thread::spawn(move || {
+                    let res = crate::convert::probe_ffmpeg(None, Some(&data_dir))
+                        .map_err(|e| e.to_string());
+                    *slot.lock().unwrap() = Some(res);
+                    ctx.request_repaint();
+                });
+            }
+            let engine_desc = match app.ffmpeg_probe.lock().unwrap().as_ref() {
+                Some(Ok(info)) => format!(
+                    "{} • Optional FFmpeg {}.{} detected",
+                    tr!("settings-download-engine-builtin"),
+                    info.major,
+                    info.minor
+                ),
+                Some(Err(_)) | None => tr!("settings-download-engine-builtin").to_owned(),
+            };
+            divider(ui);
+            setting_row(
+                ui,
+                tr!("settings-download-engine"),
+                Some(&engine_desc),
+                |_| {},
+            );
         },
     );
 }

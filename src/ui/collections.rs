@@ -471,6 +471,7 @@ impl App {
             title,
             tracks: Some(todo),
             confirmed,
+            spec: crate::downloads::default_spec(),
         });
     }
 

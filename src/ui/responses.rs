@@ -457,13 +457,27 @@ impl App {
                     self.loading = false;
                 }
             }
-            Resp::Downloaded { title, path } => {
-                log::info!("downloaded to {}", path.display());
-                self.toast(crate::tr!("status-downloaded", title = title.as_str()));
+            Resp::Downloaded {
+                title,
+                path,
+                format,
+            } => {
+                log::info!("downloaded {} to {}", format.label(), path.display());
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or(title);
+                self.toast(crate::tr!(
+                    "status-downloaded",
+                    title = format!("{name} [{}]", format.label())
+                ));
                 self.all_downloaded.clear();
                 if self.page == Page::Library(LibTab::Downloads) {
                     self.reload_downloads();
                 }
+            }
+            Resp::ActiveDownloads(items) => {
+                self.active_downloads = items;
             }
             Resp::Downloads(runs) => self.on_download_runs(runs),
             Resp::ConfirmDownload {
@@ -471,6 +485,7 @@ impl App {
                 title,
                 tracks,
                 count,
+                spec,
             } => {
                 // Edit playlist's picked picture isn't shown any more.
                 if let Some(Dialog::EditPlaylist {
@@ -485,6 +500,7 @@ impl App {
                     title,
                     tracks,
                     count,
+                    spec,
                 });
             }
             Resp::Uploaded { done, failed } => {
@@ -1125,6 +1141,33 @@ impl App {
         for r in &runs {
             if r.finished() {
                 notes.push(download_summary(r, &r.title));
+                if !r.failed_tracks.is_empty() && !r.cancelled {
+                    let target = if r.key.starts_with("selection-") {
+                        None
+                    } else if let Some(f) = &r.folder {
+                        Some(if r.key.starts_with("MPRE") {
+                            Target::Album(f.id.clone())
+                        } else {
+                            Target::Playlist(f.id.clone())
+                        })
+                    } else {
+                        Some(Target::Playlist(r.key.clone()))
+                    };
+                    self.failed_downloads.push(super::FailedDownload {
+                        title: if r.title.is_empty() {
+                            format!("{} failed tracks", r.failed_tracks.len())
+                        } else {
+                            r.title.clone()
+                        },
+                        target,
+                        tracks: r.failed_tracks.clone(),
+                        spec: r.spec,
+                        error: r
+                            .last_error
+                            .clone()
+                            .unwrap_or_else(|| "Download or conversion failed".to_owned()),
+                    });
+                }
             } else if !self.download_runs.iter().any(|o| o.key == r.key) {
                 let count = r.total - r.done;
                 notes.push(if r.title.is_empty() {

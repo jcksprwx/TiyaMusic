@@ -94,6 +94,7 @@ pub enum Req {
     Download {
         track: Track,
         for_video: Option<String>,
+        spec: crate::convert::DownloadSpec,
     },
     /// Download the songs of an album or playlist (`target`; fetched whole when `tracks`
     /// is `None`) or of a selection (`target` `None`). Songs already downloaded are
@@ -104,6 +105,7 @@ pub enum Req {
         title: String,
         tracks: Option<Vec<Track>>,
         confirmed: bool,
+        spec: crate::convert::DownloadSpec,
     },
     Lyrics(Track),
     /// SponsorBlock's parts of a video to skip.
@@ -646,7 +648,10 @@ pub enum Resp {
     Downloaded {
         title: String,
         path: PathBuf,
+        format: crate::convert::DownloadFormat,
     },
+    /// Active individual downloads (single-song or inside a run) with phase/progress/format.
+    ActiveDownloads(Vec<ActiveDownload>),
     /// Every album, playlist or selection being downloaded, after one of them moved on.
     /// A finished one (`DownloadRun::finished`) is listed this once.
     Downloads(Vec<DownloadRun>),
@@ -657,6 +662,7 @@ pub enum Resp {
         title: String,
         tracks: Vec<Track>,
         count: usize,
+        spec: crate::convert::DownloadSpec,
     },
     /// Every source's lyrics for a song (empty when nobody has them).
     Lyrics {
@@ -1061,6 +1067,27 @@ const DOWNLOADS_AT_ONCE: usize = 2;
 /// More songs than this to download in one go are asked about first.
 pub const LARGE_DOWNLOAD: usize = 100;
 
+/// Stage of an individual download in flight.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum DownloadPhase {
+    #[default]
+    Downloading,
+    Converting,
+    Tagging,
+}
+
+/// Live state for one song currently downloading or converting.
+#[derive(Clone, Debug)]
+pub struct ActiveDownload {
+    pub id: String,
+    pub title: String,
+    pub filename: String,
+    pub format: crate::convert::DownloadFormat,
+    pub phase: DownloadPhase,
+    pub progress: f32,
+    pub run_key: Option<String>,
+}
+
 /// An album, playlist or selection being downloaded.
 #[derive(Clone, Debug, Default)]
 pub struct DownloadRun {
@@ -1078,9 +1105,20 @@ pub struct DownloadRun {
     pub failed: Vec<String>,
     /// Their ids, in the same order: queued again, the run tries them again.
     pub failed_ids: Vec<String>,
+    /// Failed tracks preserved for UI Retry.
+    pub failed_tracks: Vec<Track>,
+    /// Last error reason recorded in this run.
+    pub last_error: Option<String>,
     pub cancelled: bool,
     /// The album's or playlist's own folder its songs go in (the setting's on).
     pub folder: Option<crate::downloads::ListFolder>,
+    /// Output format and quality chosen for this run.
+    pub spec: crate::convert::DownloadSpec,
+    /// Active track status inside this run when in flight.
+    pub active_title: Option<String>,
+    pub active_filename: Option<String>,
+    pub active_phase: Option<DownloadPhase>,
+    pub active_progress: f32,
 }
 
 impl DownloadRun {
@@ -1093,7 +1131,7 @@ impl DownloadRun {
 /// `DOWNLOADS_AT_ONCE` tasks.
 #[derive(Default)]
 struct DownloadQueue {
-    waiting: std::collections::VecDeque<Track>,
+    waiting: std::collections::VecDeque<(Track, crate::convert::DownloadSpec)>,
     /// Each song waiting or downloading, with the keys of the runs that want it: it
     /// downloads once, for all of them.
     wanted: std::collections::HashMap<String, Vec<String>>,
@@ -1104,14 +1142,36 @@ struct DownloadQueue {
     saving: std::collections::HashSet<String>,
     /// Selections queued this session, for their keys.
     selections: usize,
+    /// Active single/run song downloads indexed by video id.
+    active: std::collections::HashMap<String, ActiveDownload>,
+    /// Cooperative cancel tokens per active song id.
+    cancels: std::collections::HashMap<String, Arc<std::sync::atomic::AtomicBool>>,
 }
 
 impl DownloadQueue {
     /// Every run as it stands; a finished one is listed this once.
     fn snapshot(&mut self) -> Resp {
-        let runs = self.runs.clone();
+        let mut runs = self.runs.clone();
+        for run in &mut runs {
+            if let Some(a) = self
+                .active
+                .values()
+                .find(|a| a.run_key.as_deref() == Some(run.key.as_str()))
+            {
+                run.active_title = Some(a.title.clone());
+                run.active_filename = Some(a.filename.clone());
+                run.active_phase = Some(a.phase);
+                run.active_progress = a.progress;
+            }
+        }
         self.runs.retain(|r| !r.finished());
         Resp::Downloads(runs)
+    }
+
+    fn active_snapshot(&self) -> Resp {
+        let mut items: Vec<ActiveDownload> = self.active.values().cloned().collect();
+        items.sort_by(|a, b| a.id.cmp(&b.id));
+        Resp::ActiveDownloads(items)
     }
 
     /// Queue the songs `todo` of a list of `listed` songs (the others are downloaded
@@ -1127,6 +1187,7 @@ impl DownloadQueue {
         listed: usize,
         todo: Vec<Track>,
         folder: Option<crate::downloads::ListFolder>,
+        spec: crate::convert::DownloadSpec,
     ) -> (String, usize) {
         let skipped = listed.saturating_sub(todo.len());
         let key = key.unwrap_or_else(|| {
@@ -1141,7 +1202,7 @@ impl DownloadQueue {
                 Some(keys) => keys.push(key.clone()),
                 None => {
                     self.wanted.insert(t.id.clone(), vec![key.clone()]);
-                    self.waiting.push_back(t.clone());
+                    self.waiting.push_back((t.clone(), spec));
                 }
             }
             queued += 1;
@@ -1150,6 +1211,9 @@ impl DownloadQueue {
                 Some((n, run)) => {
                     run.failed_ids.remove(n);
                     run.failed.remove(n);
+                    if n < run.failed_tracks.len() {
+                        run.failed_tracks.remove(n);
+                    }
                     run.done -= 1;
                 }
                 None => added += 1,
@@ -1162,6 +1226,7 @@ impl DownloadQueue {
                 run.total += added;
                 run.cancelled = false;
                 run.folder = folder;
+                run.spec = spec;
             }
             None => self.runs.push(DownloadRun {
                 key: key.clone(),
@@ -1170,6 +1235,7 @@ impl DownloadQueue {
                 done: skipped,
                 skipped,
                 folder,
+                spec,
                 ..Default::default()
             }),
         }
@@ -1185,8 +1251,12 @@ impl DownloadQueue {
             .find_map(|k| self.runs.iter().find(|r| &r.key == k)?.folder.clone())
     }
 
+    fn run_key_for(&self, id: &str) -> Option<String> {
+        self.wanted.get(id)?.first().cloned()
+    }
+
     /// The next song to download, or none: then the worker asking stops.
-    fn next(&mut self) -> Option<Track> {
+    fn next(&mut self) -> Option<(Track, crate::convert::DownloadSpec)> {
         let next = self.waiting.pop_front();
         if next.is_none() {
             self.workers -= 1;
@@ -1205,7 +1275,9 @@ impl DownloadQueue {
 
     /// A song is through, for every run that wanted it: `saved`, there already
     /// (`Ok(false)`), or failed.
-    fn finish<E>(&mut self, t: &Track, result: &Result<bool, E>) {
+    fn finish<E: std::fmt::Display>(&mut self, t: &Track, result: &Result<bool, E>) {
+        self.active.remove(&t.id);
+        self.cancels.remove(&t.id);
         for key in self.wanted.remove(&t.id).unwrap_or_default() {
             let Some(run) = self.runs.iter_mut().find(|r| r.key == key) else {
                 continue;
@@ -1214,22 +1286,27 @@ impl DownloadQueue {
             match result {
                 Ok(true) => run.saved += 1,
                 Ok(false) => run.skipped += 1,
-                Err(_) => {
+                Err(e) => {
                     run.failed.push(t.title.clone());
                     run.failed_ids.push(t.id.clone());
+                    run.failed_tracks.push(t.clone());
+                    run.last_error = Some(e.to_string());
                 }
             }
         }
     }
 
     /// Stop the run `key`: its waiting songs are dropped (unless another run wants them
-    /// too); the ones downloading now finish. False when there's no such run.
+    /// too); active songs belonging only to this run are cancelled cooperatively.
     fn cancel(&mut self, key: &str) -> bool {
         let mut dropped = 0;
         let DownloadQueue {
-            waiting, wanted, ..
+            waiting,
+            wanted,
+            cancels,
+            ..
         } = self;
-        waiting.retain(|t| {
+        waiting.retain(|(t, _)| {
             let Some(keys) = wanted.get_mut(&t.id) else {
                 return true;
             };
@@ -1242,12 +1319,30 @@ impl DownloadQueue {
             }
             keep
         });
+        // Cancel any in-flight track only owned by this run.
+        for (id, keys) in wanted.iter() {
+            if keys.len() == 1
+                && keys[0] == key
+                && let Some(flag) = cancels.get(id)
+            {
+                flag.store(true, Ordering::Relaxed);
+            }
+        }
         let Some(run) = self.runs.iter_mut().find(|r| r.key == key) else {
             return false;
         };
         run.total -= dropped;
         run.cancelled = true;
         true
+    }
+
+    fn cancel_song(&mut self, id: &str) -> bool {
+        if let Some(flag) = self.cancels.get(id) {
+            flag.store(true, Ordering::Relaxed);
+            true
+        } else {
+            false
+        }
     }
 }
 
@@ -1947,8 +2042,11 @@ impl Backend {
                 Req::Download {
                     track: t,
                     for_video,
+                    spec,
                 } => {
-                    let (path, _) = self.download(&t, for_video, false, None).await?;
+                    let (path, _) = self
+                        .download(&t, for_video, false, None, spec, None)
+                        .await?;
                     // Its lyrics too, for offline; the download is done without waiting for them.
                     let (this, song) = (self.clone(), t.clone());
                     tokio::spawn(async move {
@@ -1958,6 +2056,7 @@ impl Backend {
                     Resp::Downloaded {
                         title: t.title,
                         path,
+                        format: spec.format,
                     }
                 }
                 Req::DownloadMany {
@@ -1965,8 +2064,9 @@ impl Backend {
                     title,
                     tracks,
                     confirmed,
+                    spec,
                 } => match self
-                    .queue_downloads(target, title, tracks, confirmed, me)
+                    .queue_downloads(target, title, tracks, confirmed, me, spec)
                     .await?
                 {
                     Some(r) => r,
@@ -3463,9 +3563,9 @@ impl Backend {
         })
     }
 
-    /// Download a song into the downloads folder, at the best quality the account gets.
+    /// Download a song into the downloads folder in `spec.format`.
     /// `behind_player`: each part waits while the playing song still needs some of its own.
-    /// Returns the file, and whether this saved it (false: it was there already).
+    /// Returns the file, and whether this saved it (false: it was there already in that format).
     /// `folder`: the album's or playlist's own it goes in.
     async fn download(
         &self,
@@ -3473,6 +3573,8 @@ impl Backend {
         for_video: Option<String>,
         behind_player: bool,
         folder: Option<crate::downloads::ListFolder>,
+        spec: crate::convert::DownloadSpec,
+        run_key: Option<String>,
     ) -> anyhow::Result<(PathBuf, bool)> {
         // One save of a song at a time: one on its way already, this waits and takes its file.
         let _saving = loop {
@@ -3481,13 +3583,70 @@ impl Backend {
             }
             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
         };
-        if let Some(path) = reuse_download(&t.id, for_video.clone()).await {
+        if crate::downloads::entry_format(&t.id) == Some(spec.format)
+            && let Some(path) = reuse_download(&t.id, for_video.clone()).await
+        {
             return Ok((path, false));
         }
+
+        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let target_filename = crate::downloads::planned_path(t, spec, folder.as_ref())
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_else(|| format!("{}.{}", t.id, spec.format.extension()));
+        {
+            let mut q = self.batch.lock().unwrap();
+            q.cancels.insert(t.id.clone(), cancel.clone());
+            q.active.insert(
+                t.id.clone(),
+                ActiveDownload {
+                    id: t.id.clone(),
+                    title: t.title.clone(),
+                    filename: target_filename.clone(),
+                    format: spec.format,
+                    phase: DownloadPhase::Downloading,
+                    progress: 0.0,
+                    run_key,
+                },
+            );
+            let _ = self.tx.send(q.active_snapshot());
+        }
+        self.wake();
+
+        struct ActiveCleanup {
+            batch: Arc<std::sync::Mutex<DownloadQueue>>,
+            tx: crossbeam_channel::Sender<Resp>,
+            wake: Arc<dyn Fn() + Send + Sync>,
+            id: String,
+        }
+        impl Drop for ActiveCleanup {
+            fn drop(&mut self) {
+                let mut q = self.batch.lock().unwrap();
+                q.active.remove(&self.id);
+                q.cancels.remove(&self.id);
+                let _ = self.tx.send(q.active_snapshot());
+                drop(q);
+                (self.wake)();
+            }
+        }
+        let _active_guard = ActiveCleanup {
+            batch: self.batch.clone(),
+            tx: self.tx.clone(),
+            wake: self.wake.clone(),
+            id: t.id.clone(),
+        };
+
+        if cancel.load(Ordering::Relaxed) {
+            anyhow::bail!("cancelled");
+        }
         let (source, s) = self.resolve(&t.id, true).await?;
-        log::info!("download {}: {} bytes from {source:?}", t.id, s.size);
+        log::info!(
+            "download {} ({}): {} bytes from {source:?}",
+            t.id,
+            spec.format.label(),
+            s.size
+        );
         anyhow::ensure!(s.starts.is_none(), "downloads need the file stream");
-        // Saved as a tagged .m4a, which a feed's MP3 isn't.
         anyhow::ensure!(
             !matches!(s.media, stream::Media::Feed(_)),
             "episodes of podcasts added by RSS can't be downloaded"
@@ -3499,6 +3658,44 @@ impl Backend {
                 as stream::Ahead
         });
         let refresh = Some(self.refresher(source, &t.id, &s));
+
+        // Watch progress & cooperative cancellation while streaming HTTP ranges.
+        let watcher = {
+            let batch = self.batch.clone();
+            let tx = self.tx.clone();
+            let wake = self.wake.clone();
+            let shared_w = shared.clone();
+            let cancel_w = cancel.clone();
+            let song_id = t.id.clone();
+            tokio::spawn(async move {
+                let mut last_pct = -1i32;
+                while !shared_w.is_complete() && shared_w.error().is_none() {
+                    if cancel_w.load(Ordering::Relaxed) {
+                        shared_w.cancel();
+                        break;
+                    }
+                    let p = shared_w.progress();
+                    let pct = (p * 100.0) as i32;
+                    if (pct - last_pct).abs() >= 3 {
+                        last_pct = pct;
+                        let mut q = batch.lock().unwrap();
+                        let in_run = q.wanted.contains_key(&song_id);
+                        if let Some(a) = q.active.get_mut(&song_id) {
+                            a.phase = DownloadPhase::Downloading;
+                            a.progress = p;
+                        }
+                        let _ = tx.send(q.active_snapshot());
+                        if in_run {
+                            let _ = tx.send(q.snapshot());
+                        }
+                        drop(q);
+                        wake();
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(120)).await;
+                }
+            })
+        };
+
         stream::download_behind(
             self.http(),
             s.media,
@@ -3508,6 +3705,10 @@ impl Backend {
             ahead,
         )
         .await;
+        watcher.abort();
+        if cancel.load(Ordering::Relaxed) {
+            anyhow::bail!("cancelled");
+        }
         if let Some(e) = shared.error() {
             anyhow::bail!("{e}");
         }
@@ -3529,6 +3730,9 @@ impl Backend {
             .map(|b| b.to_vec()),
             None => None,
         };
+        if cancel.load(Ordering::Relaxed) {
+            anyhow::bail!("cancelled");
+        }
         let (mut t, duration_ms, loudness) = (t.clone(), shared.duration_ms, shared.loudness_db);
         // Not every list gives a song's plays (album pages often don't): keep them with the download.
         if t.plays.is_none() {
@@ -3537,8 +3741,15 @@ impl Backend {
                 Err(e) => log::debug!("download {}: no play count: {e:#}", t.id),
             }
         }
+        let data_dir = self.data_dir.clone();
+        let batch_c = self.batch.clone();
+        let tx_c = self.tx.clone();
+        let wake_c = self.wake.clone();
+        let song_id_c = t.id.clone();
+        let cancel_c = cancel.clone();
         let path = tokio::task::spawn_blocking(move || {
-            crate::downloads::save(
+            let mut last_pct = -1i32;
+            crate::downloads::save_with_spec(
                 &t,
                 &audio,
                 duration_ms,
@@ -3546,6 +3757,38 @@ impl Backend {
                 cover,
                 for_video,
                 folder.as_ref(),
+                spec,
+                Some(&data_dir),
+                &cancel_c,
+                &mut |stage, p| {
+                    let phase = match stage {
+                        crate::convert::ConvertStage::Decoding
+                        | crate::convert::ConvertStage::Encoding => DownloadPhase::Converting,
+                        crate::convert::ConvertStage::Tagging => DownloadPhase::Tagging,
+                    };
+                    let overall = match stage {
+                        crate::convert::ConvertStage::Decoding => p * 0.45,
+                        crate::convert::ConvertStage::Encoding => 0.45 + p * 0.45,
+                        crate::convert::ConvertStage::Tagging => 0.90 + p * 0.10,
+                    };
+                    let pct = (overall * 100.0) as i32;
+                    if (pct - last_pct).abs() >= 4 || stage == crate::convert::ConvertStage::Tagging
+                    {
+                        last_pct = pct;
+                        let mut q = batch_c.lock().unwrap();
+                        let in_run = q.wanted.contains_key(&song_id_c);
+                        if let Some(a) = q.active.get_mut(&song_id_c) {
+                            a.phase = phase;
+                            a.progress = overall;
+                        }
+                        let _ = tx_c.send(q.active_snapshot());
+                        if in_run {
+                            let _ = tx_c.send(q.snapshot());
+                        }
+                        drop(q);
+                        wake_c();
+                    }
+                },
             )
         })
         .await??;
@@ -3562,6 +3805,7 @@ impl Backend {
         tracks: Option<Vec<Track>>,
         confirmed: bool,
         me: bool,
+        spec: crate::convert::DownloadSpec,
     ) -> anyhow::Result<Option<Resp>> {
         let (title, tracks) = match (tracks, &target) {
             (Some(tracks), _) => (title, tracks),
@@ -3594,7 +3838,9 @@ impl Backend {
                 .collect();
             let todo: Vec<Track> = listed
                 .iter()
-                .filter(|t| !is_downloaded(t))
+                .filter(|t| {
+                    !is_downloaded(t) || crate::downloads::entry_format(&t.id) != Some(spec.format)
+                })
                 .cloned()
                 .collect();
             (listed, todo)
@@ -3617,6 +3863,7 @@ impl Backend {
                     title,
                     count: new,
                     tracks: listed,
+                    spec,
                 }));
             }
         }
@@ -3634,8 +3881,11 @@ impl Backend {
                 ),
             });
         let mut q = self.batch.lock().unwrap();
-        let (key, queued) = q.add(key, title, listed.len(), todo, folder);
-        log::info!("download {key}: {queued} songs queued, {skipped} downloaded already");
+        let (key, queued) = q.add(key, title, listed.len(), todo, folder, spec);
+        log::info!(
+            "download {key} ({}): {queued} songs queued, {skipped} already saved",
+            spec.format.label()
+        );
         for _ in 0..q.more_workers() {
             let this = self.clone();
             tokio::spawn(async move { this.download_worker().await });
@@ -3651,15 +3901,21 @@ impl Backend {
         loop {
             let next = {
                 let mut q = self.batch.lock().unwrap();
-                q.next().map(|t| {
+                q.next().map(|(t, spec)| {
                     let folder = q.folder_for(&t.id);
-                    (t, folder)
+                    let run_key = q.run_key_for(&t.id);
+                    (t, folder, spec, run_key)
                 })
             };
-            let Some((t, folder)) = next else { return };
+            let Some((t, folder, spec, run_key)) = next else {
+                return;
+            };
             // On a task of its own, so a panic in it fails this song, not the whole queue.
             let (this, song) = (self.clone(), t.clone());
-            let result = tokio::spawn(async move { this.download_listed(&song, folder).await })
+            let result =
+                tokio::spawn(
+                    async move { this.download_listed(&song, folder, spec, run_key).await },
+                )
                 .await
                 .unwrap_or_else(|e| Err(anyhow::anyhow!("{e}")));
             if let Err(e) = &result {
@@ -3674,13 +3930,13 @@ impl Backend {
         }
     }
 
-    /// One song of a run, behind the playing song, unless it's downloaded by now. A music
-    /// video saves its song version (with none found it isn't downloaded). True once saved.
-    /// `folder`: its album's or playlist's own, to save it in.
+    /// One song of a run, behind the playing song, unless it's downloaded in `spec.format` by now.
     async fn download_listed(
         &self,
         t: &Track,
         folder: Option<crate::downloads::ListFolder>,
+        spec: crate::convert::DownloadSpec,
+        run_key: Option<String>,
     ) -> anyhow::Result<bool> {
         let (song, for_video) = match t.music_video {
             true => (
@@ -3691,11 +3947,17 @@ impl Backend {
             ),
             false => (t.clone(), None),
         };
-        // Its song is downloaded already: the video plays that file too.
-        if reuse_download(&song.id, for_video.clone()).await.is_some() {
+        // Its song is downloaded already in the requested format: the video plays that file too.
+        if crate::downloads::entry_format(&song.id) == Some(spec.format)
+            && reuse_download(&song.id, for_video.clone()).await.is_some()
+        {
             return Ok(false);
         }
-        if !self.download(&song, for_video, true, folder).await?.1 {
+        if !self
+            .download(&song, for_video, true, folder, spec, run_key)
+            .await?
+            .1
+        {
             // Saved meanwhile by another download, lyrics and all.
             return Ok(false);
         }
@@ -3706,7 +3968,7 @@ impl Backend {
     }
 
     /// Stop downloading the run `key`: its waiting songs are dropped (unless another run
-    /// wants them too), and the ones downloading now finish.
+    /// wants them too), and active songs unique to it are cancelled cooperatively.
     pub fn cancel_downloads(&self, key: &str) {
         {
             let mut q = self.batch.lock().unwrap();
@@ -3714,9 +3976,20 @@ impl Backend {
                 return;
             }
             let _ = self.tx.send(q.snapshot());
+            let _ = self.tx.send(q.active_snapshot());
         }
         log::info!("download {key}: cancelled");
         self.wake();
+    }
+
+    /// Cancel an active individual download (HTTP range download or format conversion).
+    pub fn cancel_song_download(&self, id: &str) {
+        let mut q = self.batch.lock().unwrap();
+        if q.cancel_song(id) {
+            let _ = self.tx.send(q.active_snapshot());
+            drop(q);
+            self.wake();
+        }
     }
 
     /// Find a stream URL, trying the fastest source that can play the song. `best`
@@ -4552,18 +4825,33 @@ mod download_queue_tests {
     }
 
     fn waiting(q: &DownloadQueue) -> Vec<&str> {
-        q.waiting.iter().map(|t| t.id.as_str()).collect()
+        q.waiting.iter().map(|(t, _)| t.id.as_str()).collect()
     }
 
     #[test]
     fn a_song_two_runs_want_downloads_once_for_both() {
         let mut q = DownloadQueue::default();
+        let spec = crate::convert::DownloadSpec::default();
         assert_eq!(
-            q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2"]), None),
+            q.add(
+                Some("A".into()),
+                "A".into(),
+                3,
+                songs(&["1", "2"]),
+                None,
+                spec
+            ),
             ("A".to_owned(), 2)
         );
         assert_eq!(
-            q.add(Some("B".into()), "B".into(), 2, songs(&["2", "3"]), None),
+            q.add(
+                Some("B".into()),
+                "B".into(),
+                2,
+                songs(&["2", "3"]),
+                None,
+                spec
+            ),
             ("B".to_owned(), 2)
         );
         assert_eq!(waiting(&q), ["1", "2", "3"]);
@@ -4571,8 +4859,8 @@ mod download_queue_tests {
         assert_eq!((a.total, a.done, a.skipped), (3, 1, 1));
         assert_eq!((b.total, b.done), (2, 0));
 
-        let two = q.waiting[1].clone();
-        q.finish(&two, &Ok::<_, ()>(true));
+        let two = q.waiting[1].0.clone();
+        q.finish(&two, &Ok::<_, &str>(true));
         assert_eq!((run(&q, "A").done, run(&q, "A").saved), (2, 1));
         assert_eq!((run(&q, "B").done, run(&q, "B").saved), (1, 1));
     }
@@ -4580,14 +4868,23 @@ mod download_queue_tests {
     #[test]
     fn queued_again_a_run_takes_on_only_what_it_lacks() {
         let mut q = DownloadQueue::default();
-        q.add(Some("A".into()), "A".into(), 2, songs(&["1", "2"]), None);
+        let spec = crate::convert::DownloadSpec::default();
+        q.add(
+            Some("A".into()),
+            "A".into(),
+            2,
+            songs(&["1", "2"]),
+            None,
+            spec,
+        );
         assert_eq!(
             q.add(
                 Some("A".into()),
                 "A".into(),
                 3,
                 songs(&["1", "2", "3"]),
-                None
+                None,
+                spec,
             )
             .1,
             1
@@ -4599,15 +4896,17 @@ mod download_queue_tests {
     #[test]
     fn queued_again_a_failed_song_is_retried_not_counted_twice() {
         let mut q = DownloadQueue::default();
+        let spec = crate::convert::DownloadSpec::default();
         q.add(
             Some("A".into()),
             "A".into(),
             3,
             songs(&["1", "2", "3"]),
             None,
+            spec,
         );
-        let one = q.next().unwrap();
-        q.finish(&one, &Err::<bool, _>(()));
+        let (one, _) = q.next().unwrap();
+        q.finish(&one, &Err::<bool, _>("failed"));
         assert_eq!(
             (run(&q, "A").done, run(&q, "A").failed.clone()),
             (1, vec!["1".to_owned()])
@@ -4621,7 +4920,8 @@ mod download_queue_tests {
                 "A".into(),
                 3,
                 songs(&["1", "2", "3"]),
-                None
+                None,
+                spec,
             )
             .1,
             1
@@ -4633,9 +4933,9 @@ mod download_queue_tests {
 
         // It fails again: listed once.
         for _ in 0..3 {
-            let t = q.next().unwrap();
+            let (t, _) = q.next().unwrap();
             let failed = t.id == "1";
-            q.finish(&t, &if failed { Err(()) } else { Ok(true) });
+            q.finish(&t, &if failed { Err("failed") } else { Ok(true) });
         }
         let a = run(&q, "A");
         assert_eq!((a.total, a.done, a.saved), (3, 3, 2));
@@ -4646,23 +4946,25 @@ mod download_queue_tests {
     #[test]
     fn cancelling_drops_only_the_songs_no_other_run_wants() {
         let mut q = DownloadQueue::default();
+        let spec = crate::convert::DownloadSpec::default();
         q.add(
             Some("A".into()),
             "A".into(),
             3,
             songs(&["1", "2", "3"]),
             None,
+            spec,
         );
-        q.add(Some("B".into()), "B".into(), 1, songs(&["3"]), None);
+        q.add(Some("B".into()), "B".into(), 1, songs(&["3"]), None, spec);
         // 1 is on its way: it finishes.
-        let one = q.next().unwrap();
+        let (one, _) = q.next().unwrap();
         assert!(q.cancel("A"));
         assert!(!q.cancel("nothing"));
         assert_eq!(waiting(&q), ["3"]);
         assert_eq!(q.wanted["3"], ["B"]);
         let a = run(&q, "A");
         assert_eq!((a.total, a.done, a.cancelled), (1, 0, true));
-        q.finish(&one, &Ok::<_, ()>(true));
+        q.finish(&one, &Ok::<_, &str>(true));
         assert!(run(&q, "A").finished());
 
         // A finished run is listed once more, then let go.
@@ -4679,12 +4981,14 @@ mod download_queue_tests {
     #[test]
     fn selections_get_keys_of_their_own_and_workers_are_capped() {
         let mut q = DownloadQueue::default();
+        let spec = crate::convert::DownloadSpec::default();
         assert_eq!(
-            q.add(None, String::new(), 1, songs(&["1"]), None).0,
+            q.add(None, String::new(), 1, songs(&["1"]), None, spec).0,
             "selection-1"
         );
         assert_eq!(
-            q.add(None, String::new(), 2, songs(&["2", "3"]), None).0,
+            q.add(None, String::new(), 2, songs(&["2", "3"]), None, spec)
+                .0,
             "selection-2"
         );
         assert_eq!(q.more_workers(), DOWNLOADS_AT_ONCE.min(3));
@@ -4696,6 +5000,7 @@ mod download_queue_tests {
     #[test]
     fn a_song_goes_in_the_folder_of_the_first_run_that_wants_it() {
         let mut q = DownloadQueue::default();
+        let spec = crate::convert::DownloadSpec::default();
         let folder = |id: &str| {
             Some(crate::downloads::ListFolder {
                 id: id.into(),
@@ -4708,6 +5013,7 @@ mod download_queue_tests {
             2,
             songs(&["1", "2"]),
             folder("A"),
+            spec,
         );
         q.add(
             Some("B".into()),
@@ -4715,8 +5021,9 @@ mod download_queue_tests {
             2,
             songs(&["2", "3"]),
             folder("B"),
+            spec,
         );
-        q.add(None, String::new(), 1, songs(&["4"]), None);
+        q.add(None, String::new(), 1, songs(&["4"]), None, spec);
         assert_eq!(q.folder_for("2"), folder("A"));
         assert_eq!(q.folder_for("3"), folder("B"));
         assert_eq!(q.folder_for("4"), None);

@@ -13,6 +13,7 @@ mod backend;
 mod bidi;
 mod cache;
 mod canvas;
+mod convert;
 mod deeplink;
 mod destination;
 mod discord;

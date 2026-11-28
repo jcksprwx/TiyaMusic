@@ -1062,11 +1062,15 @@ fn parse_album(v: &Value, id: &str) -> Option<(Collection, Vec<usize>)> {
         .map(|a| a.name.as_str())
         .collect::<Vec<_>>()
         .join(", ");
-    let subtitle = [Some(kind), (!names.is_empty()).then_some(names), year]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" • ");
+    let subtitle = [
+        Some(kind),
+        (!names.is_empty()).then_some(names),
+        year.clone(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" • ");
     let thumbs = thumbs(&h["thumbnail"]["musicThumbnailRenderer"]);
     let link = Link {
         name: title.clone(),
@@ -1091,7 +1095,7 @@ fn parse_album(v: &Value, id: &str) -> Option<(Collection, Vec<usize>)> {
         .collect();
     let tracks = rows
         .into_iter()
-        .map(|(t, _)| album_song(t, &thumbs, &artists, &link))
+        .map(|(t, _)| album_song(t, &thumbs, &artists, &link, year.as_deref()))
         .collect();
     // The album's playlist ID, which saving it to the library needs.
     let save_id = arr(&h["buttons"]).iter().find_map(|b| {
@@ -1124,7 +1128,13 @@ fn parse_album(v: &Value, id: &str) -> Option<(Collection, Vec<usize>)> {
 }
 
 /// An album's row, with what it leaves out because the header already says it.
-fn album_song(mut t: Track, thumbs: &[Thumb], artists: &[Link], album: &Link) -> Track {
+fn album_song(
+    mut t: Track,
+    thumbs: &[Thumb],
+    artists: &[Link],
+    album: &Link,
+    year: Option<&str>,
+) -> Track {
     if t.thumbs.is_empty() {
         t.thumbs = thumbs.to_vec();
     }
@@ -1132,6 +1142,9 @@ fn album_song(mut t: Track, thumbs: &[Thumb], artists: &[Link], album: &Link) ->
         t.artists = artists.to_vec();
     }
     t.album.get_or_insert_with(|| album.clone());
+    if t.year.is_none() {
+        t.year = year.map(str::to_owned);
+    }
     t
 }
 
@@ -2246,7 +2259,7 @@ async fn upload_album(api: &Api, id: &str) -> anyhow::Result<Collection> {
         id: Some(id.to_owned()),
     };
     for t in more_uploads(api, token).await? {
-        let t = album_song(t, &a.thumbs, &a.artists, &link);
+        let t = album_song(t, &a.thumbs, &a.artists, &link, None);
         a.tracks.push(t);
     }
     Ok(a)
@@ -2392,7 +2405,7 @@ fn parse_upload_album(v: &Value, id: &str) -> Option<(Collection, Option<String>
         .map(upload_rows)
         .unwrap_or_default()
         .into_iter()
-        .map(|t| album_song(t, &thumbs, &artists, &link))
+        .map(|t| album_song(t, &thumbs, &artists, &link, None))
         .collect();
     let a = Collection {
         id: id.to_owned(),
@@ -3130,6 +3143,8 @@ fn two_row(r: &Value) -> Option<Card> {
             video: has_video(&[nav]),
             explicit: explicit(&r["subtitleBadges"]),
             stands_for: None,
+            year: None,
+            genre: None,
         })
     } else if let Some(playlist) = nav["watchPlaylistEndpoint"]["playlistId"].as_str() {
         Target::Playlist(playlist.to_owned())
@@ -3424,6 +3439,8 @@ fn list_item(r: &Value) -> Option<Track> {
         video,
         explicit: explicit(&r["badges"]),
         stands_for,
+        year: None,
+        genre: None,
     })
 }
 
@@ -3476,6 +3493,8 @@ fn panel_item(r: &Value) -> Option<Track> {
         video: has_video(&[&r["navigationEndpoint"]]),
         explicit: explicit(&r["badges"]),
         stands_for: None,
+        year: None,
+        genre: None,
     })
 }
 

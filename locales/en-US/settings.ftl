@@ -405,6 +405,12 @@ settings-file-lyrics-desc = Downloaded songs carry the lyrics you see for them, 
 settings-file-lyrics-synced = Timed
 settings-file-lyrics-plain = Words only
 settings-file-lyrics-off = None
+settings-download-format = Default audio format
+settings-download-format-desc = Format used by default when downloading songs, albums, and playlists. M4A preserves YouTube's native AAC stream with zero re-encoding.
+settings-download-quality = Default audio quality
+settings-download-quality-desc = Target bitrate for converted downloads when supported by the chosen format.
+settings-download-engine = Conversion engine
+settings-download-engine-builtin = Built-in encoders active (MP3, OPUS, FLAC, WAV)
 
 ## Network
 

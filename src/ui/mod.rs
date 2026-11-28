@@ -311,6 +311,10 @@ pub enum Action {
     DownloadMany(Option<Target>, String, Option<Vec<Track>>),
     /// Stop a download of many songs, by its `DownloadRun::key`.
     CancelDownload(String),
+    /// Cancel a single active song download/conversion by video id.
+    CancelSongDownload(String),
+    /// Retry a failed download batch/song in `app.failed_downloads` by index.
+    RetryFailedDownload(usize),
     /// Keep a playlist downloaded (its songs, and those that join it), or stop.
     KeepDownloaded(String, bool),
     NewPlaylist(Vec<Track>),
@@ -350,6 +354,28 @@ enum NewCover {
     Removed,
 }
 
+#[derive(Clone)]
+pub(super) enum DownloadDialogKind {
+    Single {
+        track: Track,
+        for_video: Option<String>,
+    },
+    Collection {
+        target: Option<Target>,
+        title: String,
+        tracks: Option<Vec<Track>>,
+    },
+}
+
+#[derive(Clone)]
+pub(super) struct FailedDownload {
+    pub title: String,
+    pub target: Option<Target>,
+    pub tracks: Vec<Track>,
+    pub spec: crate::convert::DownloadSpec,
+    pub error: String,
+}
+
 enum Dialog {
     /// `query` narrows the list down to the playlists whose names have its words.
     PickPlaylist {
@@ -380,12 +406,18 @@ enum Dialog {
     },
     /// Clearing the cache (Settings › Storage), asked about first.
     ConfirmClearCache,
+    /// Format and quality chooser shown when user clicks Download.
+    DownloadFormat {
+        kind: DownloadDialogKind,
+        spec: crate::convert::DownloadSpec,
+    },
     /// A large download (`count` songs to go) asked about before it starts.
     ConfirmDownload {
         target: Option<Target>,
         title: String,
         tracks: Vec<Track>,
         count: usize,
+        spec: crate::convert::DownloadSpec,
     },
     /// An add YouTube Music refused, as some of `tracks` are in the playlist already:
     /// add them anyway, skip those, or not. `duplicates` names them, by title, when known.
@@ -615,6 +647,13 @@ pub struct App {
     downloads_seen: usize,
     /// Albums, playlists and selections downloading now.
     download_runs: Vec<crate::backend::DownloadRun>,
+    /// Active per-song download & conversion progress states.
+    active_downloads: Vec<crate::backend::ActiveDownload>,
+    /// Failed downloads kept for quick retry in Library › Downloads.
+    failed_downloads: Vec<FailedDownload>,
+    /// Cached FFmpeg probe result (checked on a worker thread, never blocking UI).
+    ffmpeg_probe: Arc<std::sync::Mutex<Option<Result<crate::convert::FfmpegInfo, String>>>>,
+    ffmpeg_probed: bool,
     /// Whether a collection's songs are all downloaded, by its id, as its page last
     /// found (with how many songs it had then); cleared when a download finishes.
     all_downloaded: HashMap<String, (u64, bool)>,
@@ -1035,6 +1074,11 @@ impl App {
             get("download_folder_per_list").is_some_and(|v| v == "1"),
             crate::downloads::FileLyrics::from_key(&get("download_lyrics").unwrap_or_default()),
         );
+        let dl_fmt =
+            crate::convert::DownloadFormat::from_key(&get("download_format").unwrap_or_default());
+        let dl_qual =
+            crate::convert::DownloadQuality::from_key(&get("download_quality").unwrap_or_default());
+        crate::downloads::set_default_spec(crate::convert::DownloadSpec::new(dl_fmt, dl_qual));
         crate::lastfm::init(backend.data_dir());
         let logged_in = backend.is_logged_in();
         // Before any request: a song started at launch (dev hooks) must see this setting.
@@ -1148,6 +1192,10 @@ impl App {
             downloads: None,
             downloads_seen: 0,
             download_runs: Vec::new(),
+            active_downloads: Vec::new(),
+            failed_downloads: Vec::new(),
+            ffmpeg_probe: Default::default(),
+            ffmpeg_probed: false,
             all_downloaded: HashMap::new(),
             picked_uploads: Default::default(),
             picked_cover: Default::default(),
@@ -2796,6 +2844,9 @@ impl eframe::App for App {
             "download_lyrics",
             crate::downloads::file_lyrics().key().to_owned(),
         );
+        let dl_spec = crate::downloads::default_spec();
+        storage.set_string("download_format", dl_spec.format.key().to_owned());
+        storage.set_string("download_quality", dl_spec.quality.key().to_owned());
         storage.set_string("output_device", self.destination.key());
         storage.set_string("output_device_name", self.destination_name.clone());
         storage.set_string("language", self.language.clone().unwrap_or_default());

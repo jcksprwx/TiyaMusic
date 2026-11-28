@@ -43,6 +43,9 @@ struct Entry {
     /// The album or playlist whose folder it was saved in (`ListFolder::id`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     list: Option<String>,
+    /// Output audio format chosen when saved (defaults to `M4a` for legacy entries).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    format: Option<crate::convert::DownloadFormat>,
 }
 
 impl Entry {
@@ -69,6 +72,8 @@ struct State {
     per_list: bool,
     /// What goes in a file's lyrics tag (the setting).
     file_lyrics: FileLyrics,
+    /// User's default audio format and quality for downloads (the Settings > Downloads choice).
+    default_spec: crate::convert::DownloadSpec,
     /// Songs whose file wasn't there when last looked for. They stay in the index: a
     /// folder on a drive that's away has them back when it's back.
     gone: HashSet<String>,
@@ -99,6 +104,7 @@ static STATE: LazyLock<RwLock<State>> = LazyLock::new(|| {
         folder: default_folder(),
         per_list: false,
         file_lyrics: FileLyrics::Synced,
+        default_spec: crate::convert::DownloadSpec::default(),
         gone: HashSet::new(),
         saved: Vec::new(),
         by_video: HashMap::new(),
@@ -250,6 +256,26 @@ pub fn set_per_list(on: bool) {
 
 pub fn file_lyrics() -> FileLyrics {
     STATE.read().unwrap().file_lyrics
+}
+
+pub fn default_spec() -> crate::convert::DownloadSpec {
+    STATE.read().unwrap().default_spec
+}
+
+pub fn set_default_spec(spec: crate::convert::DownloadSpec) {
+    STATE.write().unwrap().default_spec =
+        crate::convert::DownloadSpec::new(spec.format, spec.quality);
+}
+
+pub fn entry_format(video_id: &str) -> Option<crate::convert::DownloadFormat> {
+    let st = STATE.read().unwrap();
+    let e = st.index.get(video_id)?;
+    e.format.or_else(|| {
+        e.path
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(crate::convert::DownloadFormat::from_key)
+    })
 }
 
 /// Change what files' lyrics tags hold, and retag every downloaded song to match (in the
@@ -621,10 +647,7 @@ fn file_of(id: &str) -> Option<PathBuf> {
 /// colours when the art can't be fetched, as offline. Reads the file: disk work.
 pub fn cover(id: &str) -> Option<Vec<u8>> {
     let path = file_of(id)?;
-    let tag = mp4ameta::Tag::read_from_path(&path)
-        .inspect_err(|e| log::debug!("no cover from {}: {e}", path.display()))
-        .ok()?;
-    tag.artwork().map(|img| img.data.to_vec())
+    crate::convert::read_cover(&path)
 }
 
 /// The downloaded song `song_id` is the song version of the music video `video_id` too.
@@ -741,33 +764,7 @@ fn listed(id: String, e: Entry) -> Track {
 /// A song downloaded before the index kept its details: title, artists and album from
 /// the file's tags, else the file's name.
 fn from_tags(id: &str, path: &Path) -> Track {
-    let tag = mp4ameta::Tag::read_from_path(path).ok();
-    let name = path
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_else(|| id.to_owned());
-    let link = |name: &str| crate::model::Link {
-        name: name.to_owned(),
-        id: None,
-    };
-    Track {
-        id: id.to_owned(),
-        title: tag
-            .as_ref()
-            .and_then(|t| t.title())
-            .map(str::to_owned)
-            .unwrap_or(name),
-        artists: tag
-            .as_ref()
-            .map(|t| t.artists().map(link).collect())
-            .unwrap_or_default(),
-        album: tag.as_ref().and_then(|t| t.album()).map(link),
-        track_nr: tag.as_ref().and_then(|t| t.track_number()),
-        explicit: tag
-            .as_ref()
-            .is_some_and(|t| t.advisory_rating() == Some(mp4ameta::AdvisoryRating::Explicit)),
-        ..Default::default()
-    }
+    crate::convert::read_track_tags(id, path)
 }
 
 /// A downloaded song that was saved without its plays (the list it came from had none).
@@ -851,10 +848,16 @@ fn retag(video_id: &str) {
     }
 }
 
-/// Write the lyrics tag `video_id`'s file should have, when it has something else.
+/// Write the lyrics tag `video_id`'s file should have, plus an `.lrc` / `.txt` sidecar
+/// file alongside the audio file when enabled.
 fn tag_lyrics(audio: &Path, video_id: &str, set: &LyricsSet) {
-    // Only .m4a files are tagged (title, cover and all).
-    if audio.extension().is_none_or(|e| e != "m4a") {
+    let supported = audio.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        matches!(
+            e.to_ascii_lowercase().as_str(),
+            "m4a" | "mp3" | "opus" | "flac" | "wav"
+        )
+    });
+    if !supported {
         return;
     }
     // One write to a file at a time: a new pick and a play can both retag it. What it
@@ -862,34 +865,49 @@ fn tag_lyrics(audio: &Path, video_id: &str, set: &LyricsSet) {
     // put back a pick or setting that a write before it already replaced.
     static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let mode = file_lyrics();
     let want = {
         let c = CHOICE.read().unwrap();
         let source = crate::lyrics::choose(&c.order, &c.pins, video_id, set);
         let shift = source
             .and_then(|p| c.offsets.get(&format!("{video_id}|{}", p.key())))
             .map_or(0, |s| (s * 1000.0).round() as i32);
-        tag_text(set, source, file_lyrics(), shift)
+        tag_text(set, source, mode, shift)
     };
-    // Written to a copy that then takes the file's place, as a download is: a write cut
-    // short (the app quit, the disk full) leaves the song as it was, not half moved along.
-    let part = audio.with_extension("m4a.lyrics.part");
-    let written = (|| -> anyhow::Result<()> {
-        let mut tag = mp4ameta::Tag::read_from_path(audio)?;
-        if tag.lyrics() == want.as_deref() {
-            return Ok(());
-        }
-        match &want {
-            Some(w) => tag.set_lyrics(w),
-            None => tag.remove_lyrics(),
-        }
-        std::fs::copy(audio, &part)?;
-        tag.write_to_path(&part)?;
-        std::fs::rename(&part, audio)?;
-        Ok(())
-    })();
-    if let Err(e) = written {
-        let _ = std::fs::remove_file(&part);
+    write_sidecar_lyrics(audio, mode, want.as_deref());
+    if let Err(e) = crate::convert::update_lyrics_tag(audio, want.as_deref()) {
         log::warn!("couldn't tag the lyrics of {}: {e:#}", audio.display());
+    }
+}
+
+fn write_sidecar_lyrics(audio: &Path, mode: FileLyrics, want: Option<&str>) {
+    let lrc = audio.with_extension("lrc");
+    let txt = audio.with_extension("txt");
+    match (mode, want) {
+        (FileLyrics::Synced, Some(text)) => {
+            let tmp = audio.with_extension("lrc.part");
+            if std::fs::write(&tmp, text.as_bytes())
+                .and_then(|_| std::fs::rename(&tmp, &lrc))
+                .is_err()
+            {
+                let _ = std::fs::remove_file(&tmp);
+            }
+            let _ = std::fs::remove_file(&txt);
+        }
+        (FileLyrics::Plain, Some(text)) => {
+            let tmp = audio.with_extension("txt.part");
+            if std::fs::write(&tmp, text.as_bytes())
+                .and_then(|_| std::fs::rename(&tmp, &txt))
+                .is_err()
+            {
+                let _ = std::fs::remove_file(&tmp);
+            }
+            let _ = std::fs::remove_file(&lrc);
+        }
+        _ => {
+            let _ = std::fs::remove_file(&lrc);
+            let _ = std::fs::remove_file(&txt);
+        }
     }
 }
 
@@ -922,22 +940,12 @@ pub fn open(video_id: &str) -> Option<Arc<Shared>> {
     ))
 }
 
-/// Write a downloaded song into the folder (`list`'s own, given one) and remember it.
-/// Returns the file. `stands_for`: the music video `t` is the song version of.
-pub fn save(
+/// Compute the target destination file path for `(t, spec, list)` without writing yet.
+pub fn planned_path(
     t: &Track,
-    audio: &[u8],
-    duration_ms: u64,
-    loudness_db: Option<f32>,
-    cover: Option<Vec<u8>>,
-    stands_for: Option<String>,
+    spec: crate::convert::DownloadSpec,
     list: Option<&ListFolder>,
-) -> anyhow::Result<PathBuf> {
-    // One save at a time: two songs of the same name would otherwise both find it free,
-    // and two lists of the same name the same folder.
-    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
-    // A copy: the disk work below doesn't hold up the rest of the app.
+) -> PathBuf {
     let (mine, dirs, root) = {
         let st = STATE.read().unwrap();
         (
@@ -948,23 +956,16 @@ pub fn save(
             st.folder.clone(),
         )
     };
-    // Saved again, a song of a list's folder goes back in it (it stays that list's).
     let kept = mine
         .as_ref()
         .and_then(|(p, list)| Some((p.parent()?, list.as_ref()?)))
         .filter(|(d, _)| d.parent().is_some_and(|r| same_dir(r, &root)));
-    let (folder, list) = match (kept, list) {
+    let (folder, _) = match (kept, list) {
         (Some((dir, id)), _) => (dir.to_path_buf(), Some(id.clone())),
         (None, Some(l)) => (list_dir(&dirs, &root, l), Some(l.id.clone())),
         (None, None) => (root, None),
     };
-    std::fs::create_dir_all(&folder)?;
-    let ext = if audio.get(4..8) == Some(b"ftyp") {
-        "m4a"
-    } else {
-        "webm"
-    };
-    // A file already there for this song is replaced; another song's isn't.
+    let ext = spec.format.extension();
     let mine = mine.map(|(p, _)| p);
     let stem = file_stem(t);
     let mut path = folder.join(format!("{stem}.{ext}"));
@@ -973,24 +974,56 @@ pub fn save(
         path = folder.join(format!("{stem} ({n}).{ext}"));
         n += 1;
     }
-    let part = path.with_extension(format!("{ext}.part"));
-    // YouTube's files say they're DASH segments ("dash" brand); as a file of its own,
-    // call it audio, which some players and Explorer go by.
-    let mut audio = audio.to_vec();
-    if audio.get(8..12) == Some(b"dash") {
-        audio[8..12].copy_from_slice(b"M4A ");
+    path
+}
+
+fn allocate_target_path(
+    t: &Track,
+    ext: &str,
+    list: Option<&ListFolder>,
+) -> (PathBuf, Option<String>) {
+    let (mine, dirs, root) = {
+        let st = STATE.read().unwrap();
+        (
+            st.index
+                .get(&t.id)
+                .map(|e| (e.path.clone(), e.list.clone())),
+            folders(&st.index),
+            st.folder.clone(),
+        )
+    };
+    let kept = mine
+        .as_ref()
+        .and_then(|(p, list)| Some((p.parent()?, list.as_ref()?)))
+        .filter(|(d, _)| d.parent().is_some_and(|r| same_dir(r, &root)));
+    let (folder, list_id) = match (kept, list) {
+        (Some((dir, id)), _) => (dir.to_path_buf(), Some(id.clone())),
+        (None, Some(l)) => (list_dir(&dirs, &root, l), Some(l.id.clone())),
+        (None, None) => (root, None),
+    };
+    let mine = mine.map(|(p, _)| p);
+    let stem = file_stem(t);
+    let mut path = folder.join(format!("{stem}.{ext}"));
+    let mut n = 2;
+    while path.exists() && Some(&path) != mine.as_ref() {
+        path = folder.join(format!("{stem} ({n}).{ext}"));
+        n += 1;
     }
-    std::fs::write(&part, &audio)?;
-    if ext == "m4a"
-        && let Err(e) = tag(&part, t, cover)
-    {
-        // Untagged audio still plays; keep it.
-        log::warn!("couldn't tag {}: {e:#}", path.display());
-    }
-    std::fs::rename(&part, &path)?;
+    (path, list_id)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn record_entry(
+    t: &Track,
+    path: &PathBuf,
+    duration_ms: u64,
+    loudness_db: Option<f32>,
+    stands_for: Option<String>,
+    list: Option<String>,
+    format: crate::convert::DownloadFormat,
+) {
     {
         let mut st = STATE.write().unwrap();
-        // Saved again, it stays the song version of the videos it was already.
         let (mut first, mut videos) = st
             .index
             .get(&t.id)
@@ -1013,12 +1046,123 @@ pub fn save(
                 song,
                 track,
                 list,
+                format: Some(format),
             },
         );
         st.saved.push(t.id.clone());
         st.relink();
     }
     write_index();
+}
+
+/// Write a downloaded song into the folder (`list`'s own, given one) in M4A format and remember it.
+#[allow(dead_code)]
+pub fn save(
+    t: &Track,
+    audio: &[u8],
+    duration_ms: u64,
+    loudness_db: Option<f32>,
+    cover: Option<Vec<u8>>,
+    stands_for: Option<String>,
+    list: Option<&ListFolder>,
+) -> anyhow::Result<PathBuf> {
+    if audio.get(4..8) == Some(b"ftyp") {
+        let cancel = std::sync::atomic::AtomicBool::new(false);
+        return save_with_spec(
+            t,
+            audio,
+            duration_ms,
+            loudness_db,
+            cover,
+            stands_for,
+            list,
+            crate::convert::DownloadSpec::default(),
+            None,
+            &cancel,
+            &mut |_, _| {},
+        );
+    }
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let (path, list_id) = allocate_target_path(t, "m4a", list);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let part = path.with_extension("m4a.part");
+    let guard = crate::convert::TempFileGuard::new(part);
+    std::fs::write(guard.path(), audio)?;
+    if let Err(e) = crate::convert::tag_file(
+        guard.path(),
+        crate::convert::DownloadFormat::M4a,
+        t,
+        cover.as_deref(),
+        None,
+    ) {
+        log::warn!("couldn't tag {}: {e:#}", path.display());
+    }
+    guard.commit(&path)?;
+    record_entry(
+        t,
+        &path,
+        duration_ms,
+        loudness_db,
+        stands_for,
+        list_id,
+        crate::convert::DownloadFormat::M4a,
+    );
+    Ok(path)
+}
+
+/// Convert (when needed), tag, and atomically save a downloaded song in `spec.format`.
+#[allow(clippy::too_many_arguments)]
+pub fn save_with_spec(
+    t: &Track,
+    audio: &[u8],
+    duration_ms: u64,
+    loudness_db: Option<f32>,
+    cover: Option<Vec<u8>>,
+    stands_for: Option<String>,
+    list: Option<&ListFolder>,
+    spec: crate::convert::DownloadSpec,
+    data_dir: Option<&Path>,
+    cancel: &std::sync::atomic::AtomicBool,
+    on_progress: &mut dyn FnMut(crate::convert::ConvertStage, f32),
+) -> anyhow::Result<PathBuf> {
+    // One save at a time: two songs of the same name would otherwise both find it free,
+    // and two lists of the same name the same folder.
+    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let ext = spec.format.extension();
+    let (path, list) = allocate_target_path(t, ext, list);
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let part = path.with_extension(format!("{ext}.part"));
+    let guard = crate::convert::TempFileGuard::new(part);
+    crate::convert::convert_and_tag(
+        audio,
+        duration_ms,
+        spec,
+        crate::convert::ConversionBackend::Builtin,
+        None,
+        data_dir,
+        guard.path(),
+        t,
+        cover.as_deref(),
+        None,
+        cancel,
+        on_progress,
+    )?;
+    guard.commit(&path)?;
+    record_entry(
+        t,
+        &path,
+        duration_ms,
+        loudness_db,
+        stands_for,
+        list,
+        spec.format,
+    );
     Ok(path)
 }
 
@@ -1158,41 +1302,6 @@ fn safe_name(name: &str, max: usize) -> String {
     }
 }
 
-fn tag(path: &Path, t: &Track, cover: Option<Vec<u8>>) -> anyhow::Result<()> {
-    let mut tag = mp4ameta::Tag::read_from_path(path)?;
-    tag.set_title(&t.title);
-    for (i, a) in t.artists.iter().enumerate() {
-        if i == 0 {
-            tag.set_artist(&a.name);
-        } else {
-            tag.add_artist(&a.name);
-        }
-    }
-    if let Some(a) = t.artists.first() {
-        tag.set_album_artist(&a.name);
-    }
-    if let Some(album) = &t.album {
-        tag.set_album(&album.name);
-    }
-    if let Some(n) = t.track_nr {
-        tag.set_track_number(n);
-    }
-    // The "E" other players show too.
-    if t.explicit {
-        tag.set_advisory_rating(mp4ameta::AdvisoryRating::Explicit);
-    }
-    let img = cover.and_then(|c| match c.get(..4) {
-        Some([0xff, 0xd8, ..]) => Some(mp4ameta::Img::jpeg(c)),
-        Some([0x89, b'P', b'N', b'G']) => Some(mp4ameta::Img::png(c)),
-        _ => None,
-    });
-    if let Some(img) = img {
-        tag.set_artwork(img);
-    }
-    tag.write_to_path(path)?;
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1282,6 +1391,7 @@ mod tests {
             song: None,
             track: None,
             list: list.map(str::to_owned),
+            format: None,
         }
     }
 
@@ -1686,5 +1796,50 @@ mod tests {
                 .iter()
                 .all(|m| FileLyrics::from_key(m.key()) == *m)
         );
+    }
+
+    #[test]
+    fn sidecar_lyrics_follow_mode_and_clean_stale_files() {
+        let dir = std::env::temp_dir().join(format!("tiyamusic-sidecar-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let audio = dir.join("Artist - Song.mp3");
+        std::fs::write(&audio, b"stub").unwrap();
+
+        write_sidecar_lyrics(&audio, FileLyrics::Synced, Some("[00:01.00]Line"));
+        assert!(audio.with_extension("lrc").is_file());
+        assert!(!audio.with_extension("txt").exists());
+
+        write_sidecar_lyrics(&audio, FileLyrics::Plain, Some("Line"));
+        assert!(!audio.with_extension("lrc").exists());
+        assert_eq!(
+            std::fs::read_to_string(audio.with_extension("txt")).unwrap(),
+            "Line"
+        );
+
+        write_sidecar_lyrics(&audio, FileLyrics::Off, None);
+        assert!(!audio.with_extension("lrc").exists());
+        assert!(!audio.with_extension("txt").exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn multi_format_path_naming_keeps_artist_song_stem() {
+        let t = Track {
+            id: "id-1".into(),
+            title: "Midnight".into(),
+            artists: vec![crate::model::Link {
+                name: "Artist".into(),
+                id: None,
+            }],
+            ..Default::default()
+        };
+        let stem = file_stem(&t);
+        assert_eq!(stem, "Artist - Midnight");
+        for fmt in crate::convert::DownloadFormat::ALL {
+            let file_name = format!("{stem}.{}", fmt.extension());
+            assert!(file_name.starts_with("Artist - Midnight."));
+        }
     }
 }

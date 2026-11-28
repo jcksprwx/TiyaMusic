@@ -375,10 +375,6 @@ impl App {
                 }
             }
             Action::Download(track) => {
-                self.toast(crate::tr!(
-                    "status-downloading",
-                    title = track.title.as_str()
-                ));
                 // The song version playing for a music video: that video plays the file too.
                 let for_video = if self
                     .playing_as()
@@ -388,17 +384,35 @@ impl App {
                 } else {
                     None
                 };
-                self.backend.request(Req::Download { track, for_video });
+                self.dialog = Some(Dialog::DownloadFormat {
+                    kind: super::DownloadDialogKind::Single { track, for_video },
+                    spec: crate::downloads::default_spec(),
+                });
             }
             Action::DownloadMany(target, title, tracks) => {
-                self.backend.request(Req::DownloadMany {
-                    target,
-                    title,
-                    tracks,
-                    confirmed: false,
+                self.dialog = Some(Dialog::DownloadFormat {
+                    kind: super::DownloadDialogKind::Collection {
+                        target,
+                        title,
+                        tracks,
+                    },
+                    spec: crate::downloads::default_spec(),
                 });
             }
             Action::CancelDownload(key) => self.backend.cancel_downloads(&key),
+            Action::CancelSongDownload(id) => self.backend.cancel_song_download(&id),
+            Action::RetryFailedDownload(idx) => {
+                if idx < self.failed_downloads.len() {
+                    let f = self.failed_downloads.remove(idx);
+                    self.backend.request(Req::DownloadMany {
+                        target: f.target,
+                        title: f.title,
+                        tracks: Some(f.tracks),
+                        confirmed: true,
+                        spec: f.spec,
+                    });
+                }
+            }
             Action::KeepDownloaded(id, on) => self.keep_downloaded(&id, on),
             Action::AddToPlaylist(tracks) => {
                 if self.logged_in {

@@ -1,7 +1,7 @@
-# TiyaMusic v0.4.0 Release Notes (Windows 10 & Windows 11 x64)
+# TiyaMusic v1.1.0 Release Notes (Windows 10 & Windows 11 x64)
 
 > **Tagline:** *Your Music. Your World.*  
-> **Baseline:** Rebranded and UI-redesigned downstream evolution of `grapedjuice/ytm-rs` v0.4.0 (`GNU GPL-3.0`)
+> **Release:** Feature upgrade over TiyaMusic `v1.0` (`v0.4.0` baseline derived from `grapedjuice/ytm-rs`, `GNU GPL-3.0`)
 
 ---
 
@@ -15,6 +15,10 @@
   - **Home & Search Views:** Structured Quick Picks & song-grid cards with hairline borders, elevated Search **Top result** card, tabular digits for play counts and durations, and responsive column sizing.
   - **Floating Bottom Player Bar & Now Playing:** Floating rounded pill bar with accent Play/Pause control, progress/seek scrubber + A-B looping, **Audio settings** popover (`Equalizer` toggle, `Volume normalization`, quick jumps to Sound & EQ settings), and windowed Now Playing header access to **Lyrics**, **Up Next** queue panel, **Comments**, and **Fullscreen**.
   - **Settings Refinements:** Categorized Settings modal with coral active indicator bars and dark graphite section cards across Listening, Look, Accounts, and App categories.
+- **Multi-Format Audio Downloads (`M4A`, `MP3`, `OPUS`, `FLAC`, `WAV`):**
+  - **Format & Quality Selector:** Interactive **Download Audio** dialog lets you pick **M4A** (default pass-through), **MP3** (`128`–`320 kbps`), **OPUS** (`128`–`256 kbps`), **FLAC**, or **WAV** with only format-appropriate quality options, estimated output size, and transparent distinction between lossless container encoding and compressed source audio.
+  - **Built-in Offline Conversion & Metadata Engine:** Encodes all 5 formats natively offline (`mp3lame-encoder`, RFC 7845 Ogg Opus via `rusty-opus`, `flacenc`, PCM WAV) with automatic FFmpeg detection (`PATH`, `data\bin`, or `YTM_FFMPEG_PATH`/`TIYAMUSIC_FFMPEG_PATH`), full metadata & cover art preservation (`mp4ameta` + `lofty`), and synchronized LRC / plain-text lyrics tags + sidecars.
+  - **Download Manager, Queue & Settings Integration:** Persisted defaults in **Settings › Downloads**, concurrent queue progress across downloading/converting/tagging stages, target filenames and format badges in **Library › Downloads**, cooperative cancellation with `.part` temp cleanup, retry support for failed downloads, and full in-app offline playback for all 5 formats.
 - **Windows 10 & 11 Distribution & Safe Migration:**
   - Packaged Windows x64 release executable (`TiyaMusic.exe`), Inno Setup 6 installer (`TiyaMusic-Setup.exe`), and Portable ZIP (`TiyaMusic-Portable.zip`).
   - Non-destructive automatic migration from `%APPDATA%\ytm-rs\data` -> `%APPDATA%\TiyaMusic\data` and one-time promotion of legacy `ytm-rs` Windows Credential Manager secrets into the `tiyamusic` namespace.

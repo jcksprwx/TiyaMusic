@@ -52,7 +52,7 @@ Most YouTube Music desktop apps embed the website inside a hidden Chromium shell
 - **Songs, not music videos:** Automatically substitutes album audio for music videos, with one-click toggle in Now playing + SponsorBlock non-music skip segments.
 - **Recognize song** *(experimental)*: WASAPI loopback audio fingerprinting to identify tracks playing on your PC.
 - **Explicit content controls:** Hide explicit tracks cleanly across lists, queues, and autoplay, plus optional YouTube Restricted Mode.
-- **Offline downloads:** Saves tagged `.m4a` files with embedded cover art and LRC/plain lyrics into `Music\TiyaMusic`, with per-album/playlist folders and synced playlists.
+- **Offline downloads:** Download songs, albums, and playlists in **M4A** (default pass-through), **MP3** (`128`–`320 kbps`), **OPUS** (`128`–`256 kbps`), **FLAC**, or **WAV** via a format & quality dialog (plus **Settings › Downloads** defaults), preserving embedded cover art, full tags, LRC/plain lyrics sidecars, and `Music\TiyaMusic` artist/album/playlist folders.
 
 **Lyrics and Visual Identity**
 - **Flagship TiyaMusic theme & 29 more:** Default deep charcoal canvas (`#121317`), dark graphite surfaces, refined coral-pink accent (`#FF5C7C`), clean modern typography (`Inter` & bundled sans-serifs), plus Classic, Fluent, and 27 Better Lyrics community themes.

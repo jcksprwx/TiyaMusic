@@ -90,6 +90,7 @@ impl App {
             Dialog::ConfirmDelete { .. } => crate::tr!("dialog-delete-playlist"),
             Dialog::ConfirmDeleteUpload { .. } => crate::tr!("dialog-delete-upload"),
             Dialog::ConfirmClearCache => crate::tr!("settings-clear-cache"),
+            Dialog::DownloadFormat { .. } => crate::tr!("dialog-download-format-title"),
             Dialog::ConfirmDownload { .. } => crate::tr!("settings-download"),
             Dialog::ConfirmAddDuplicates { .. } => crate::tr!("dialog-add-duplicates-title"),
             Dialog::Collaborate { .. } => crate::tr!("ui-collaborate"),
@@ -110,6 +111,7 @@ impl App {
                 Dialog::ConfirmDelete { .. }
                 | Dialog::ConfirmDeleteUpload { .. }
                 | Dialog::ConfirmClearCache => 6,
+                Dialog::DownloadFormat { .. } => 7,
             },
         ));
         // The same modal card as "Delete playlist?" and the update dialog.
@@ -341,11 +343,249 @@ impl App {
                                 }
                                 done |= cancel;
                             }
+                            Dialog::DownloadFormat { kind, spec } => {
+                                use crate::convert::{DownloadFormat, estimate_bytes, format_size};
+                                let (subject, total_secs, track_count) = match &*kind {
+                                    super::DownloadDialogKind::Single { track, .. } => {
+                                        let by = track.artist_line();
+                                        let sub = if by.is_empty() {
+                                            track.title.clone()
+                                        } else {
+                                            format!("{} — {by}", track.title)
+                                        };
+                                        (sub, track.duration, 1usize)
+                                    }
+                                    super::DownloadDialogKind::Collection {
+                                        title, tracks, ..
+                                    } => {
+                                        let count = tracks.as_ref().map_or(0, Vec::len);
+                                        let secs = tracks.as_ref().and_then(|list| {
+                                            let sum: u32 =
+                                                list.iter().filter_map(|t| t.duration).sum();
+                                            (sum > 0).then_some(sum)
+                                        });
+                                        let sub = if title.is_empty() {
+                                            crate::tr!("dialog-download-count", count = count)
+                                        } else if count > 0 {
+                                            format!("{title} • {count} tracks")
+                                        } else {
+                                            title.clone()
+                                        };
+                                        (sub, secs, count.max(1))
+                                    }
+                                };
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(subject)
+                                            .font(theme::regular(13.5))
+                                            .color(theme::text_dim()),
+                                    )
+                                    .wrap(),
+                                );
+                                ui.add_space(16.0);
+                                ui.label(
+                                    egui::RichText::new(crate::tr!("dialog-download-format-label"))
+                                        .font(theme::semibold(12.5))
+                                        .color(theme::text_faint()),
+                                );
+                                ui.add_space(8.0);
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+                                    for fmt in DownloadFormat::ALL {
+                                        let selected = spec.format == fmt;
+                                        let fill = if selected {
+                                            Color32::from_rgba_unmultiplied(
+                                                accent.r(),
+                                                accent.g(),
+                                                accent.b(),
+                                                38,
+                                            )
+                                        } else {
+                                            theme::glass(0.05)
+                                        };
+                                        let stroke_col =
+                                            if selected { accent } else { theme::glass(0.14) };
+                                        let btn = egui::Button::new(
+                                            egui::RichText::new(fmt.label())
+                                                .font(theme::semibold(13.0))
+                                                .color(if selected {
+                                                    theme::text()
+                                                } else {
+                                                    theme::text_dim()
+                                                }),
+                                        )
+                                        .fill(fill)
+                                        .stroke(egui::Stroke::new(1.0, stroke_col))
+                                        .corner_radius(8.0)
+                                        .min_size(egui::vec2(68.0, 34.0));
+                                        if ui.add(btn).clicked() {
+                                            *spec = crate::convert::DownloadSpec::new(
+                                                fmt,
+                                                spec.quality,
+                                            );
+                                        }
+                                    }
+                                });
+                                ui.add_space(6.0);
+                                ui.label(
+                                    egui::RichText::new(spec.format.codec_summary())
+                                        .font(theme::regular(12.0))
+                                        .color(theme::text_faint()),
+                                );
+                                ui.add_space(14.0);
+                                ui.label(
+                                    egui::RichText::new(crate::tr!(
+                                        "dialog-download-quality-label"
+                                    ))
+                                    .font(theme::semibold(12.5))
+                                    .color(theme::text_faint()),
+                                );
+                                ui.add_space(8.0);
+                                let qualities = spec.format.valid_qualities();
+                                if spec.format.is_lossless_container() {
+                                    ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(crate::tr!(
+                                                "dialog-download-lossless-note"
+                                            ))
+                                            .font(theme::regular(12.0))
+                                            .color(theme::text_dim()),
+                                        )
+                                        .wrap(),
+                                    );
+                                } else {
+                                    ui.horizontal_wrapped(|ui| {
+                                        ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+                                        for &q in qualities {
+                                            let selected = spec.quality == q;
+                                            let fill = if selected {
+                                                Color32::from_rgba_unmultiplied(
+                                                    accent.r(),
+                                                    accent.g(),
+                                                    accent.b(),
+                                                    38,
+                                                )
+                                            } else {
+                                                theme::glass(0.05)
+                                            };
+                                            let stroke_col =
+                                                if selected { accent } else { theme::glass(0.14) };
+                                            let btn = egui::Button::new(
+                                                egui::RichText::new(q.label())
+                                                    .font(theme::regular(12.5))
+                                                    .color(if selected {
+                                                        theme::text()
+                                                    } else {
+                                                        theme::text_dim()
+                                                    }),
+                                            )
+                                            .fill(fill)
+                                            .stroke(egui::Stroke::new(1.0, stroke_col))
+                                            .corner_radius(8.0)
+                                            .min_size(egui::vec2(0.0, 30.0));
+                                            if ui.add(btn).clicked() {
+                                                spec.quality = q;
+                                            }
+                                        }
+                                    });
+                                }
+                                ui.add_space(14.0);
+                                egui::Frame::new()
+                                    .fill(theme::glass(0.04))
+                                    .stroke(egui::Stroke::new(1.0, theme::glass(0.09)))
+                                    .corner_radius(8.0)
+                                    .inner_margin(egui::Margin::symmetric(12, 10))
+                                    .show(ui, |ui| {
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                egui::RichText::new(format!(
+                                                    "{}: {}",
+                                                    crate::tr!("dialog-download-selected-label"),
+                                                    spec.summary()
+                                                ))
+                                                .font(theme::semibold(12.5))
+                                                .color(theme::text()),
+                                            );
+                                            if let Some(bytes) =
+                                                estimate_bytes(total_secs, *spec, None)
+                                            {
+                                                let note = if track_count > 1 {
+                                                    format!(
+                                                        "{}: ~{} ({track_count} tracks)",
+                                                        crate::tr!(
+                                                            "dialog-download-estimated-size"
+                                                        ),
+                                                        format_size(bytes)
+                                                    )
+                                                } else {
+                                                    format!(
+                                                        "{}: ~{}",
+                                                        crate::tr!(
+                                                            "dialog-download-estimated-size"
+                                                        ),
+                                                        format_size(bytes)
+                                                    )
+                                                };
+                                                ui.with_layout(
+                                                    egui::Layout::right_to_left(
+                                                        egui::Align::Center,
+                                                    ),
+                                                    |ui| {
+                                                        ui.label(
+                                                            egui::RichText::new(note)
+                                                                .font(theme::regular(12.0))
+                                                                .color(theme::text_dim()),
+                                                        );
+                                                    },
+                                                );
+                                            }
+                                        });
+                                    });
+                                ui.add_space(20.0);
+                                let (ok, _, cancel) = dialog_buttons(
+                                    ui,
+                                    crate::tr!("settings-download"),
+                                    None,
+                                    true,
+                                    accent,
+                                );
+                                if ok {
+                                    let chosen = *spec;
+                                    match kind.clone() {
+                                        super::DownloadDialogKind::Single { track, for_video } => {
+                                            self.toast(crate::tr!(
+                                                "status-downloading",
+                                                title = track.title.as_str()
+                                            ));
+                                            self.backend.request(Req::Download {
+                                                track,
+                                                for_video,
+                                                spec: chosen,
+                                            });
+                                        }
+                                        super::DownloadDialogKind::Collection {
+                                            target,
+                                            title,
+                                            tracks,
+                                        } => {
+                                            self.backend.request(Req::DownloadMany {
+                                                target,
+                                                title,
+                                                tracks,
+                                                confirmed: false,
+                                                spec: chosen,
+                                            });
+                                        }
+                                    }
+                                }
+                                done = ok || cancel;
+                            }
                             Dialog::ConfirmDownload {
                                 target,
                                 title,
                                 tracks,
                                 count,
+                                spec,
                             } => {
                                 let body = if target.is_some() {
                                     crate::tr!(
@@ -373,16 +613,18 @@ impl App {
                                     accent,
                                 );
                                 if ok {
-                                    let (target, title, tracks) = (
+                                    let (target, title, tracks, spec) = (
                                         target.clone(),
                                         title.clone(),
                                         Some(std::mem::take(tracks)),
+                                        *spec,
                                     );
                                     self.backend.request(Req::DownloadMany {
                                         target,
                                         title,
                                         tracks,
                                         confirmed: true,
+                                        spec,
                                     });
                                 }
                                 done = ok || cancel;
