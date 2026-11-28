@@ -919,7 +919,7 @@ fn encode_ogg_opus(
     const FRAME_SAMPLES: usize = 960; // 20 ms at 48 kHz
     const PRE_SKIP: u16 = 312;
 
-    let ch = pcm.channels.min(2).max(1);
+    let ch = pcm.channels.clamp(1, 2);
     let orig_rate = pcm.sample_rate;
     let resampled = resample_pcm(pcm, ch, OPUS_RATE, cancel)?;
     let ch_usize = ch as usize;
@@ -1051,7 +1051,7 @@ fn encode_flac(
     use flacenc::component::BitRepr;
     use flacenc::error::Verify;
 
-    let ch = pcm.channels.min(8).max(1) as usize;
+    let ch = pcm.channels.clamp(1, 8) as usize;
     let samples: Vec<i32> = pcm.samples.iter().map(|&s| f32_to_i16(s) as i32).collect();
     let config = flacenc::config::Encoder::default()
         .into_verified()

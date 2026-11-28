@@ -339,6 +339,7 @@ pub enum Action {
     TransferPick(Track),
 }
 
+#[allow(clippy::large_enum_variant)]
 enum Unlike {
     Track(Track),
     Versions(Track, Track),

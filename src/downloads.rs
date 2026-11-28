@@ -1138,7 +1138,7 @@ fn compute_target_path(
 #[allow(clippy::too_many_arguments)]
 fn record_entry(
     t: &Track,
-    path: &PathBuf,
+    path: &Path,
     duration_ms: u64,
     loudness_db: Option<f32>,
     stands_for: Option<String>,
@@ -1161,7 +1161,7 @@ fn record_entry(
         st.index.insert(
             t.id.clone(),
             Entry {
-                path: path.clone(),
+                path: path.to_path_buf(),
                 duration_ms,
                 loudness_db,
                 stands_for: first,

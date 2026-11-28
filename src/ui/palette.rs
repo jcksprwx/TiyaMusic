@@ -29,6 +29,7 @@ fn id() -> egui::Id {
     egui::Id::unique("command-palette")
 }
 
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, PartialEq)]
 enum Command {
     Go(Page),

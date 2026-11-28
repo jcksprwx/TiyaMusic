@@ -96,7 +96,7 @@ impl MediaSource for Media {
 
 enum OpusContainer {
     WebM {
-        format: MkvReader,
+        format: Box<MkvReader>,
         track: u32,
         time_base: Option<TimeBase>,
         tail: Arc<Mutex<Tail>>,
@@ -347,7 +347,7 @@ impl OpusSource {
         let (track, time_base) = (track.id, track.codec_params.time_base);
         Ok(Self {
             container: OpusContainer::WebM {
-                format,
+                format: Box::new(format),
                 track,
                 time_base,
                 tail,

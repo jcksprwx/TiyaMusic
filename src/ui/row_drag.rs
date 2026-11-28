@@ -248,6 +248,7 @@ pub fn carry(ui: &Ui, drag: &mut Option<RowDrag>, list: Id) {
 }
 
 /// What a place that takes dragged songs sees of the drag.
+#[allow(clippy::large_enum_variant)]
 pub enum Over {
     /// A song is held over it.
     Held,

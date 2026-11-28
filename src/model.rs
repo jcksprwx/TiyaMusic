@@ -217,6 +217,7 @@ mod sized_tests {
 }
 
 /// What a card or shelf item opens.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Target {
     Song(Track),
