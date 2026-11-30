@@ -1,200 +1,191 @@
 name: Release
 
-# Builds Windows installers and portable downloads (x64 and ARM64) from the tagged source,
-# then attaches them to the GitHub release for that tag.
-# Releases are created as drafts and published once every file is attached so the app's
-# updater never sees a release before its assets finish uploading.
-#
-# Nightly: at 11:47 PM Central, if main has changes to the app that no release or nightly was
-# built from, Windows builds are published as a prerelease tagged v<version>-nightly.<date>.
+# Complete Windows x64 CI/CD pipeline:
+# - Runs compilation, tests, and clippy on every push to main and on v* tags.
+# - On v* version tags (only if tests pass), builds optimized Windows x64 release binaries,
+#   portable ZIP, Inno Setup installer EXE, and SHA256SUMS.txt, then publishes to GitHub Releases
+#   with auto-generated release notes.
+
 on:
   push:
+    branches: [main]
     tags: ["v*"]
-  schedule:
-    # Off the hour: GitHub delays or drops scheduled runs near it.
-    - cron: "47 23 * * *"
-      timezone: "America/Chicago"
   workflow_dispatch:
-    inputs:
-      nightly:
-        description: "Publish a nightly from this branch"
-        type: boolean
-        default: false
 
 permissions:
-  contents: write
+  contents: read
 
-env:
-  APP_PATHS: "src assets build.rs Cargo.toml Cargo.lock vendor installer :(exclude)*.md"
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  prepare:
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.v.outputs.version }}
-      nightly: ${{ steps.v.outputs.nightly }}
-      skip: ${{ steps.v.outputs.skip }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - id: v
-        env:
-          NIGHTLY: ${{ github.event_name == 'schedule' || inputs.nightly == true }}
-        run: bash .github/scripts/nightly-version.sh
-
-  windows:
-    needs: prepare
-    if: needs.prepare.outputs.skip != 'true'
+  test:
+    name: Compile & Test (Windows x64)
     runs-on: windows-latest
-    strategy:
-      matrix:
-        include:
-          - name: x64
-            target: ""
-            bin: target\release
-            iscc: ""
-            suffix: ""
-          - name: arm64
-            target: aarch64-pc-windows-msvc
-            bin: target\aarch64-pc-windows-msvc\release
-            iscc: /DArm64
-            suffix: -arm64
-    name: windows (${{ matrix.name }})
-    env:
-      VERSION: ${{ needs.prepare.outputs.version }}
-      YTM_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
       - uses: actions/checkout@v5
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          components: clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: ${{ matrix.name }}
+          key: test-x64
 
-      - name: Check versions match
-        shell: bash
+      - name: Check compilation
+        run: cargo check --locked
+
+      - name: Run tests
+        run: cargo test --locked
+
+      - name: Run Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+  build:
+    name: Build Release Artifacts (Windows x64)
+    needs: [test]
+    if: ${{ !cancelled() && github.ref_type == 'tag' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-x64
+
+      - name: Verify version matches tag and installer
+        id: ver
+        shell: pwsh
         run: |
-          cargo_ver=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          iss_ver=$(grep -m1 '#define AppVersion' installer/tiyamusic.iss | cut -d'"' -f2)
-          echo "Cargo.toml $cargo_ver, tiyamusic.iss $iss_ver"
-          [ "$cargo_ver" = "$iss_ver" ] || { echo "version mismatch"; exit 1; }
-          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$cargo_ver" ]; then
-            echo "tag $GITHUB_REF_NAME does not match v$cargo_ver"; exit 1;
-          fi
+          $cargoToml = Get-Content -Raw Cargo.toml
+          if ($cargoToml -notmatch '(?m)^version\s*=\s*"([^"]+)"') {
+            Write-Error "Could not read version from Cargo.toml"
+            exit 1
+          }
+          $cargoVer = $Matches[1]
 
-      - name: Build
-        run: cargo build --release --locked ${{ matrix.target && format('--target {0}', matrix.target) }}
+          $iss = Get-Content -Raw installer/tiyamusic.iss
+          if ($iss -notmatch '(?m)^#define\s+AppVersion\s+"([^"]+)"') {
+            Write-Error "Could not read AppVersion from installer/tiyamusic.iss"
+            exit 1
+          }
+          $issVer = $Matches[1]
+
+          Write-Host "Cargo.toml: $cargoVer | tiyamusic.iss: $issVer | Tag: $env:GITHUB_REF_NAME"
+          if ($cargoVer -ne $issVer) {
+            Write-Error "Version mismatch: Cargo.toml ($cargoVer) != installer/tiyamusic.iss ($issVer)"
+            exit 1
+          }
+          if ($env:GITHUB_REF_NAME -ne "v$cargoVer") {
+            Write-Error "Tag $env:GITHUB_REF_NAME does not match v$cargoVer"
+            exit 1
+          }
+          "version=$cargoVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Build optimized Windows x64 release executable
+        env:
+          YTM_VERSION: ${{ steps.ver.outputs.version }}
+        run: cargo build --release --locked
 
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
-      - name: Build installer
+      - name: Build Windows installer EXE
+        shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q ${{ matrix.iscc }} "/DAppVersion=$env:VERSION" installer\tiyamusic.iss
-          if ($LASTEXITCODE) { exit 1 }
+          $ver = "${{ steps.ver.outputs.version }}"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$ver" installer\tiyamusic.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Build portable zip
+      - name: Build portable ZIP package
+        shell: pwsh
         run: |
-          $out = "installer\Output\portable${{ matrix.suffix }}"
+          $ver = "${{ steps.ver.outputs.version }}"
+          $stage = "installer\Output\portable"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          Copy-Item "target\release\TiyaMusic.exe" $stage -Force
+          if (Test-Path "target\release\WebView2Loader.dll") {
+            Copy-Item "target\release\WebView2Loader.dll" $stage -Force
+          }
+          Copy-Item "installer\portable.txt", "README.md", "LICENSE" $stage -Force
+          & "$env:SystemRoot\System32\tar.exe" -a -c -f "installer\Output\TiyaMusic-portable-$ver.zip" -C $stage *
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Stage release artifacts and generate SHA256 checksums
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.ver.outputs.version }}"
+          $out = "release-assets"
           New-Item -ItemType Directory -Force $out | Out-Null
-          Copy-Item "${{ matrix.bin }}\TiyaMusic.exe", installer\portable.txt, README.md, LICENSE $out
-          & "$env:SystemRoot\System32\tar.exe" -a -c -f "installer\Output\TiyaMusic-portable-$env:VERSION${{ matrix.suffix }}.zip" -C $out TiyaMusic.exe portable.txt README.md LICENSE
-          if ($LASTEXITCODE) { exit 1 }
 
-      - name: Upload x64 standalone exe
-        if: matrix.name == 'x64'
+          $artifacts = @(
+            "target\release\TiyaMusic.exe",
+            "installer\Output\TiyaMusic-setup-$ver.exe",
+            "installer\Output\TiyaMusic-portable-$ver.zip"
+          )
+          foreach ($item in $artifacts) {
+            if (-not (Test-Path $item)) {
+              Write-Error "Expected artifact missing: $item"
+              exit 1
+            }
+            Copy-Item $item $out -Force
+          }
+
+          $checksumLines = Get-ChildItem -Path $out -File | Sort-Object Name | ForEach-Object {
+            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $($_.Name)"
+          }
+          $checksumFile = Join-Path $out "SHA256SUMS.txt"
+          $checksumLines | Set-Content -Path $checksumFile -Encoding ascii
+          Get-Content $checksumFile
+
+      - name: Upload release artifacts
         uses: actions/upload-artifact@v5
         with:
-          name: windows-x64-exe
-          path: target/release/TiyaMusic.exe
+          name: release-assets
+          path: release-assets/*
           if-no-files-found: error
 
-      - uses: actions/upload-artifact@v5
-        with:
-          name: windows-${{ matrix.name }}
-          path: |
-            installer/Output/TiyaMusic-setup-${{ env.VERSION }}${{ matrix.suffix }}.exe
-            installer/Output/TiyaMusic-portable-${{ env.VERSION }}${{ matrix.suffix }}.zip
-          if-no-files-found: error
-
-  attach:
-    if: >-
-      !cancelled() && github.ref_type == 'tag' && needs.prepare.outputs.nightly == '' &&
-      needs.windows.result == 'success'
-    needs: [prepare, windows]
-    runs-on: ubuntu-latest
+  release:
+    name: Publish GitHub Release
+    needs: [test, build]
+    if: ${{ !cancelled() && github.ref_type == 'tag' }}
+    runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v5
         with:
+          name: release-assets
           path: files
-          merge-multiple: true
 
-      - name: Attach to release
+      - name: Publish release with auto-generated notes
+        shell: pwsh
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          HOLD_LATEST: ${{ vars.HOLD_LATEST }}
-        run: |
-          ls -l files
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" files/* --clobber
-            gh release edit "$GITHUB_REF_NAME" --draft=false --latest="$([ -n "$HOLD_LATEST" ] && echo false || echo true)"
-          else
-            gh release create "$GITHUB_REF_NAME" files/* --draft --title "TiyaMusic ${GITHUB_REF_NAME#v}" --notes ""
-          fi
-
-  nightly:
-    if: >-
-      !cancelled() && needs.prepare.outputs.nightly != '' &&
-      needs.windows.result == 'success'
-    needs: [prepare, windows]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - uses: actions/download-artifact@v5
-        with:
-          path: files
-          merge-multiple: true
-
-      - name: Publish the nightly
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-        run: |
-          ls -l files
-          tag="v$VERSION"
-          prev=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
-          read -ra app <<< "$APP_PATHS"
-          {
-            echo "A nightly build of the newest changes. It may have rough edges."
-            if [ -n "$prev" ]; then
-              echo
-              echo "Since ${prev#v}:"
-              echo
-              git log --no-merges --format='- %s' "$prev..HEAD" -- "${app[@]}" | grep -vE '^- ([0-9]+\.[0-9]+\.[0-9]+|(Dev|CI|Tests?): .*)$' || true
-            fi
-          } > notes.md
-          cat notes.md
-          gh release create "$tag" files/* --draft --prerelease --target "$GITHUB_SHA" --title "TiyaMusic $VERSION" --notes-file notes.md
-          gh release edit "$tag" --draft=false --prerelease
-
-      - name: Remove old nightlies
-        env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release list --limit 200 --json tagName,isPrerelease,createdAt \
-            --jq '[.[] | select(.isPrerelease and (.tagName | test("-nightly\\.")))] | sort_by(.createdAt) | reverse | .[7:] | .[].tagName' |
-          while read -r tag; do
-            echo "removing $tag"
-            gh release delete "$tag" --yes --cleanup-tag
-          done
+          Get-ChildItem files | Select-Object Name, Length | Format-Table -AutoSize
+          $tag = $env:GITHUB_REF_NAME
+          $ver = $tag.TrimStart('v')
+          $exists = $false
+          try {
+            gh release view $tag *> $null
+            if ($LASTEXITCODE -eq 0) { $exists = $true }
+          } catch {}
+
+          if ($exists) {
+            gh release upload $tag files/* --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release edit $tag --draft=false --latest
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } else {
+            gh release create $tag files/* --draft --title "TiyaMusic $ver" --generate-notes
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            gh release edit $tag --draft=false --latest
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
