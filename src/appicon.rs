@@ -25,7 +25,7 @@ macro_rules! variant {
             id: $id,
             label: $label,
             ico: include_bytes!(concat!("../assets/icon/variants/", $id, ".ico")),
-            badge: include_bytes!(concat!("../site/badge/", $id, ".png")),
+            badge: include_bytes!(concat!("../website/badge/", $id, ".png")),
         }
     };
 }
@@ -37,7 +37,7 @@ pub static ALL: &[Variant] = &[
         id: CLASSIC,
         label: || crate::tr!("settings-app-icon-classic"),
         ico: include_bytes!("../assets/icon/icon.ico"),
-        badge: include_bytes!("../site/badge/classic.png"),
+        badge: include_bytes!("../website/badge/classic.png"),
     },
     variant!("official", || "YT Music"),
     variant!("smilering", || crate::tr!("settings-app-icon-smile-ring")),
