@@ -503,36 +503,44 @@ void main(){
   loadStars();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) loadStars(); });
   addEventListener("focus", loadStars);
-  // The visitor's own platform leads: the hero button names it and its download card is highlighted.
+  // Highlight the Windows installer download for Windows visitors.
   const ua = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent;
-  const os = /iPhone|iPad|Android/i.test(navigator.userAgent) ? null : /mac/i.test(ua) ? "macos" : /win/i.test(ua) ? "windows" : /linux|x11/i.test(ua) ? "linux" : null;
-  if (os) {
-    const name = { windows: "Windows", macos: "macOS", linux: "Linux" }[os];
-    $$("[data-os-label]").forEach((el) => (el.textContent = `Download for ${name}`));
-    $$(`[data-os="${os}"]`).forEach((el) => el.classList.add("is-yours"));
+  const isWindows = !/iPhone|iPad|Android/i.test(navigator.userAgent) && /win/i.test(ua);
+  if (isWindows) {
+    $$("[data-os-label]").forEach((el) => (el.textContent = "Download for Windows"));
+    $$('[data-os="windows"]').forEach((el) => el.classList.add("is-yours"));
   }
-  cached("ytmrs-release", `https://api.github.com/repos/${REPO}/releases/latest`).then((rel) => {
+  cached("tiyamusic-release", `https://api.github.com/repos/${REPO}/releases/latest`).then((rel) => {
     if (!rel || !rel.tag_name) return;
     $$("[data-version]").forEach((el) => (el.textContent = rel.tag_name));
     const assets = rel.assets || [];
     const find = (re) => assets.find((a) => re.test(a.name));
     const builds = {
-      windows: { x86: find(/setup-[\d.]+\.exe$/i), arm: find(/setup-[\d.]+-arm64\.exe$/i) },
-      macos: { arm: find(/setup-[\d.]+-macos-aarch64\.dmg$/i), x86: find(/setup-[\d.]+-macos-x86_64\.dmg$/i) },
-      linux: { x86: find(/^ytm-rs-[\d.]+-linux-x86_64\.tar\.gz$/i) },
+      windows: {
+        x86: find(/^TiyaMusic-setup-[\d.]+\.exe$/i) || find(/setup-[\d.]+\.exe$/i),
+        arm: find(/^TiyaMusic-setup-[\d.]+-arm64\.exe$/i) || find(/setup-[\d.]+-arm64\.exe$/i),
+      },
+      portable: {
+        x86: find(/^TiyaMusic-portable-[\d.]+\.zip$/i) || find(/portable-[\d.]+\.zip$/i),
+        arm: find(/^TiyaMusic-portable-[\d.]+-arm64\.zip$/i) || find(/portable-[\d.]+-arm64\.zip$/i),
+      },
+      standalone: {
+        x86: find(/^TiyaMusic\.exe$/i),
+      },
     };
-    const show = (os, file) => {
+    const show = (kind, file) => {
       if (!file) return;
-      $$(`[data-os="${os}"]`).forEach((a) => (a.href = file.browser_download_url));
-      $$(`[data-size="${os}"]`).forEach((el) => (el.textContent = `${(file.size / 1048576).toFixed(1)} MB`));
+      $$(`[data-os="${kind}"]`).forEach((a) => (a.href = file.browser_download_url));
+      $$(`[data-size="${kind}"]`).forEach((el) => (el.textContent = `${(file.size / 1048576).toFixed(1)} MB`));
     };
-    // Macs default to Apple silicon, everything else to x64; Chromium reports the CPU and corrects it.
     show("windows", builds.windows.x86);
-    show("macos", builds.macos.arm);
-    show("linux", builds.linux.x86);
+    show("portable", builds.portable.x86);
+    show("standalone", builds.standalone.x86);
     navigator.userAgentData?.getHighEntropyValues?.(["architecture"]).then((h) => {
-      if (os === "windows" && h.architecture === "arm") show("windows", builds.windows.arm);
-      if (os === "macos" && h.architecture === "x86") show("macos", builds.macos.x86);
+      if (h.architecture === "arm") {
+        show("windows", builds.windows.arm);
+        show("portable", builds.portable.arm);
+      }
     }).catch(() => {});
     if (rel.published_at) {
       const d = new Date(rel.published_at);

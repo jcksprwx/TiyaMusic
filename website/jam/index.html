@@ -101,7 +101,7 @@
   var open = document.getElementById('open');
   open.href = app;
   open.addEventListener('click', function (e) { e.preventDefault(); location.href = app; });
-  // ytm-rs is a Windows app; elsewhere an unknown scheme only shows an error.
+  // TiyaMusic is a Windows app; elsewhere an unknown scheme only shows an error.
   if (/Windows/i.test(navigator.userAgent)) location.href = app;
 })();
 </script>

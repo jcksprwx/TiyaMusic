@@ -16,7 +16,7 @@ function skipped(path) {
   return (
     /(^|\/)(Cargo|flake)\.lock$/.test(path) ||
     (path.startsWith('locales/') && !path.startsWith('locales/en-US/')) ||
-    path.startsWith('site/vendor/')
+    path.startsWith('website/vendor/')
   );
 }
 

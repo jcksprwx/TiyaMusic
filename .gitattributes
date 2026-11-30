@@ -2,7 +2,7 @@
 *.sh linguist-detectable=false
 *.nix linguist-detectable=false
 *.ftl linguist-detectable=false
-site/** linguist-documentation
+website/** linguist-documentation
 assets/ejs/** linguist-vendored
 linux/** text eol=lf
 macos/** text eol=lf

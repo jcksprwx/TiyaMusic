@@ -1,7 +1,7 @@
 {
-  "name": "ytm-rs",
-  "short_name": "ytm-rs",
-  "description": "A fast, native YouTube Music desktop app written in Rust.",
+  "name": "TiyaMusic",
+  "short_name": "TiyaMusic",
+  "description": "Your Music. Your World. A fast, native YouTube Music desktop app for Windows written in Rust.",
   "start_url": "./",
   "display": "browser",
   "background_color": "#0b0707",
