@@ -685,7 +685,7 @@ mod tests {
         for v in crate::appicon::ALL {
             let url = v.badge_url();
             assert!(
-                std::path::Path::new(&format!("site/badge/{}.png", v.id)).exists(),
+                std::path::Path::new(&format!("website/badge/{}.png", v.id)).exists(),
                 "{url}"
             );
             assert_eq!(
