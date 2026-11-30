@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://jcksprwx.github.io/TiyaMusic/sitemap.xml
+Sitemap: https://tiyamusic.itsmadhav.in/sitemap.xml
