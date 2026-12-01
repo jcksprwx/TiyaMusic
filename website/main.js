@@ -8,6 +8,25 @@
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduced) document.documentElement.classList.add("no-motion");
 
+  /* ---------------- loading screen ---------------- */
+  const loader = $("#loader");
+  if (loader) {
+    const started = performance.now();
+    let hidden = false;
+    const hideLoader = () => {
+      if (hidden) return;
+      hidden = true;
+      const wait = reduced ? 0 : Math.max(0, 450 - (performance.now() - started));
+      setTimeout(() => {
+        loader.classList.add("is-done");
+        setTimeout(() => loader.remove(), 600);
+      }, wait);
+    };
+    if (document.readyState === "complete") hideLoader();
+    else addEventListener("load", hideLoader, { once: true });
+    setTimeout(hideLoader, 1800);
+  }
+
   /* ---------------- smooth scroll ---------------- */
   let lenis = null;
   if (!reduced && window.Lenis) {
