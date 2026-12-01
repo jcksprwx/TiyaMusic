@@ -603,7 +603,7 @@ h2 {
   position: fixed; inset: 0; z-index: 9999;
   display: grid; place-items: center; padding: 24px;
   background: radial-gradient(75% 55% at 50% 42%, rgba(255, 36, 51, 0.16), rgba(11, 7, 7, 0.98) 68%), var(--bg);
-  transition: opacity 0.55s var(--ease), visibility 0.55s, transform 0.55s var(--ease);
+  transition: opacity 0.8s var(--ease), visibility 0.8s, transform 0.8s var(--ease);
 }
 .loader.is-done { opacity: 0; visibility: hidden; transform: scale(1.02); pointer-events: none; }
 .loader__inner { display: grid; justify-items: center; gap: 18px; text-align: center; }
