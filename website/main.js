@@ -569,7 +569,7 @@ void main(){
   }).catch(() => {});
 })();
 
-// Ambient interactive particle & constellation animation across the page background.
+// Ambient interactive constellation particle network across the page background.
 (() => {
   const canvas = $("[data-particles]");
   if (!canvas || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
@@ -577,30 +577,26 @@ void main(){
   if (!ctx) return;
 
   const palette = [
-    [255, 58, 72],
-    [255, 110, 152],
-    [255, 188, 92],
-    [255, 242, 236],
+    [255, 77, 77],
+    [255, 92, 138],
+    [255, 179, 71],
+    [246, 239, 233],
   ];
   let w = 0, h = 0, dpr = 1, raf = 0;
   let mx = -9999, my = -9999, activePointer = false;
   let particles = [];
 
   const makeParticles = () => {
-    const count = Math.min(80, Math.max(38, Math.round((w || 1200) / 20)));
-    particles = Array.from({ length: count }, (_, i) => {
-      const c = palette[i % palette.length];
-      return {
-        x: Math.random() * (w || 1200),
-        y: Math.random() * (h || 800),
-        r: 1.4 + Math.random() * 2.2,
-        vy: -(0.18 + Math.random() * 0.38),
-        vx: (Math.random() - 0.5) * 0.24,
-        phase: Math.random() * Math.PI * 2,
-        alpha: 0.35 + Math.random() * 0.45,
-        rgb: c,
-      };
-    });
+    const count = Math.min(95, Math.max(45, Math.round((w || 1200) / 16)));
+    particles = Array.from({ length: count }, (_, i) => ({
+      x: Math.random() * (w || 1200),
+      y: Math.random() * (h || 800),
+      r: 1.4 + Math.random() * 1.6,
+      vx: (Math.random() - 0.5) * 0.55,
+      vy: (Math.random() - 0.5) * 0.55,
+      alpha: 0.55 + Math.random() * 0.35,
+      rgb: palette[i % palette.length],
+    }));
   };
 
   const resize = () => {
@@ -621,41 +617,32 @@ void main(){
   }, { passive: true });
   window.addEventListener("pointerleave", () => { activePointer = false; }, { passive: true });
 
-  const LINK_DIST = 120;
-  const draw = (now) => {
+  const LINK_DIST = 145;
+  const GRAB_DIST = 175;
+  const draw = () => {
     if (document.hidden) { raf = 0; return; }
     ctx.clearRect(0, 0, w, h);
 
     for (let i = 0; i < particles.length; i++) {
       const p = particles[i];
+      p.x += p.vx;
       p.y += p.vy;
-      p.x += p.vx + Math.sin(now * 0.0007 + p.phase) * 0.14;
 
-      if (activePointer) {
-        const dx = p.x - mx;
-        const dy = p.y - my;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 0 && dist < 140) {
-          const push = ((140 - dist) / 140) * 0.65;
-          p.x += (dx / dist) * push;
-          p.y += (dy / dist) * push;
-        }
-      }
+      if (p.x < 0 || p.x > w) p.vx *= -1;
+      if (p.y < 0 || p.y > h) p.vy *= -1;
+      p.x = Math.max(0, Math.min(w, p.x));
+      p.y = Math.max(0, Math.min(h, p.y));
 
-      if (p.y < -20) { p.y = h + 20; p.x = Math.random() * w; }
-      if (p.x < -20) p.x = w + 20;
-      if (p.x > w + 20) p.x = -20;
-
-      // Subtle constellation links to nearby particles
+      // Constellation links between nearby particles
       for (let j = i + 1; j < particles.length; j++) {
         const q = particles[j];
         const dx = p.x - q.x;
         const dy = p.y - q.y;
         const d2 = dx * dx + dy * dy;
         if (d2 < LINK_DIST * LINK_DIST) {
-          const strength = (1 - Math.sqrt(d2) / LINK_DIST) * 0.14;
-          ctx.strokeStyle = `rgba(255, 160, 150, ${strength})`;
-          ctx.lineWidth = 0.8;
+          const strength = (1 - Math.sqrt(d2) / LINK_DIST) * 0.34;
+          ctx.strokeStyle = `rgba(255, 145, 135, ${strength})`;
+          ctx.lineWidth = 0.9;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(q.x, q.y);
@@ -663,23 +650,24 @@ void main(){
         }
       }
 
-      const pulse = 0.72 + 0.28 * Math.sin(now * 0.002 + p.phase);
-      const a = p.alpha * pulse;
+      // Cursor grab lines
+      if (activePointer) {
+        const dx = p.x - mx;
+        const dy = p.y - my;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < GRAB_DIST * GRAB_DIST) {
+          const strength = (1 - Math.sqrt(d2) / GRAB_DIST) * 0.48;
+          ctx.strokeStyle = `rgba(255, 179, 71, ${strength})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(mx, my);
+          ctx.stroke();
+        }
+      }
+
       const [r, g, b] = p.rgb;
-
-      // Soft outer glow
-      const halo = p.r * 4.8;
-      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, halo);
-      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${a * 0.65})`);
-      grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${a * 0.18})`);
-      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, halo, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Crisp luminous core
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(1, a * 1.25)})`;
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${p.alpha})`;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();

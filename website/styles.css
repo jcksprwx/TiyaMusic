@@ -106,20 +106,20 @@ button { font: inherit; color: inherit; }
 @media (max-width: 359px) { .nav__discord { display: none; } }
 
 /* ---------- hero ---------- */
-.hero { position: relative; padding: 140px var(--gutter) 0; isolation: isolate; }
+.hero { position: relative; padding: 140px var(--gutter) 0; }
 .hero__bg {
-  position: absolute; inset: 0 0 auto 0; height: min(1100px, 130vh); width: 100%; z-index: -2;
+  position: absolute; inset: 0 0 auto 0; height: min(1100px, 130vh); width: 100%; z-index: 0;
   -webkit-mask-image: linear-gradient(#000 55%, transparent);
   mask-image: linear-gradient(#000 55%, transparent);
   opacity: 0; transition: opacity 1.6s var(--ease);
 }
 .hero__bg.is-ready { opacity: 1; }
 .hero__grain {
-  position: absolute; inset: 0 0 auto 0; height: min(1100px, 130vh); z-index: -1; pointer-events: none; opacity: 0.22; mix-blend-mode: overlay;
+  position: absolute; inset: 0 0 auto 0; height: min(1100px, 130vh); z-index: 0; pointer-events: none; opacity: 0.22; mix-blend-mode: overlay;
   -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
-.hero__inner { max-width: 1240px; margin: 0 auto; text-align: center; }
+.hero__inner { position: relative; z-index: 2; max-width: 1240px; margin: 0 auto; text-align: center; }
 .chip {
   display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px 6px 10px; margin-bottom: 28px;
   border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(10, 4, 4, 0.35);
@@ -656,11 +656,11 @@ h2 {
 .ambient-bg {
   position: fixed;
   inset: 0;
-  z-index: -3;
+  z-index: 0;
   pointer-events: none;
   overflow: hidden;
-  background: radial-gradient(120% 80% at 50% 0%, rgba(40, 12, 16, 0.55) 0%, transparent 65%);
 }
+.scrollframe, .section, .footer { position: relative; z-index: 2; }
 .ambient-bg__orb {
   position: absolute;
   border-radius: 50%;
@@ -693,10 +693,12 @@ h2 {
   animation: orb-drift-3 34s ease-in-out infinite alternate;
 }
 .ambient-bg__particles {
-  position: absolute;
+  position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
+  z-index: 1;
+  pointer-events: none;
   opacity: 1;
 }
 @keyframes orb-drift-1 {
