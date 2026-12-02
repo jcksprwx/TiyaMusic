@@ -569,7 +569,7 @@ void main(){
   }).catch(() => {});
 })();
 
-// Ambient floating bokeh particles across the page background.
+// Ambient interactive particle & constellation animation across the page background.
 (() => {
   const canvas = $("[data-particles]");
   if (!canvas || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
@@ -577,28 +577,31 @@ void main(){
   if (!ctx) return;
 
   const palette = [
-    [255, 36, 51],
-    [255, 92, 138],
-    [255, 179, 71],
-    [246, 239, 233],
+    [255, 58, 72],
+    [255, 110, 152],
+    [255, 188, 92],
+    [255, 242, 236],
   ];
-  const COUNT = 42;
   let w = 0, h = 0, dpr = 1, raf = 0;
-  let mx = 0, my = 0, tx = 0, ty = 0;
+  let mx = -9999, my = -9999, activePointer = false;
+  let particles = [];
 
-  const particles = Array.from({ length: COUNT }, (_, i) => {
-    const c = palette[i % palette.length];
-    return {
-      x: Math.random(),
-      y: Math.random(),
-      r: 1.1 + Math.random() * 2.4,
-      vy: 0.000045 + Math.random() * 0.000095,
-      vx: (Math.random() - 0.5) * 0.00004,
-      phase: Math.random() * Math.PI * 2,
-      alpha: 0.14 + Math.random() * 0.34,
-      rgb: c,
-    };
-  });
+  const makeParticles = () => {
+    const count = Math.min(80, Math.max(38, Math.round((w || 1200) / 20)));
+    particles = Array.from({ length: count }, (_, i) => {
+      const c = palette[i % palette.length];
+      return {
+        x: Math.random() * (w || 1200),
+        y: Math.random() * (h || 800),
+        r: 1.4 + Math.random() * 2.2,
+        vy: -(0.18 + Math.random() * 0.38),
+        vx: (Math.random() - 0.5) * 0.24,
+        phase: Math.random() * Math.PI * 2,
+        alpha: 0.35 + Math.random() * 0.45,
+        rgb: c,
+      };
+    });
+  };
 
   const resize = () => {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -607,40 +610,78 @@ void main(){
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!particles.length) makeParticles();
   };
   resize();
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("pointermove", (e) => {
-    tx = (e.clientX / (w || 1) - 0.5) * 22;
-    ty = (e.clientY / (h || 1) - 0.5) * 22;
+    mx = e.clientX;
+    my = e.clientY;
+    activePointer = true;
   }, { passive: true });
+  window.addEventListener("pointerleave", () => { activePointer = false; }, { passive: true });
 
+  const LINK_DIST = 120;
   const draw = (now) => {
     if (document.hidden) { raf = 0; return; }
-    mx += (tx - mx) * 0.04;
-    my += (ty - my) * 0.04;
     ctx.clearRect(0, 0, w, h);
 
-    for (const p of particles) {
-      p.y -= p.vy;
-      p.x += p.vx + Math.sin(now * 0.0004 + p.phase) * 0.00003;
-      if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); }
-      if (p.x < -0.05) p.x = 1.05;
-      if (p.x > 1.05) p.x = -0.05;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.y += p.vy;
+      p.x += p.vx + Math.sin(now * 0.0007 + p.phase) * 0.14;
 
-      const px = p.x * w + mx * (p.r * 0.45);
-      const py = p.y * h + my * (p.r * 0.45);
-      const pulse = 0.65 + 0.35 * Math.sin(now * 0.0014 + p.phase);
+      if (activePointer) {
+        const dx = p.x - mx;
+        const dy = p.y - my;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0 && dist < 140) {
+          const push = ((140 - dist) / 140) * 0.65;
+          p.x += (dx / dist) * push;
+          p.y += (dy / dist) * push;
+        }
+      }
+
+      if (p.y < -20) { p.y = h + 20; p.x = Math.random() * w; }
+      if (p.x < -20) p.x = w + 20;
+      if (p.x > w + 20) p.x = -20;
+
+      // Subtle constellation links to nearby particles
+      for (let j = i + 1; j < particles.length; j++) {
+        const q = particles[j];
+        const dx = p.x - q.x;
+        const dy = p.y - q.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < LINK_DIST * LINK_DIST) {
+          const strength = (1 - Math.sqrt(d2) / LINK_DIST) * 0.14;
+          ctx.strokeStyle = `rgba(255, 160, 150, ${strength})`;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+          ctx.stroke();
+        }
+      }
+
+      const pulse = 0.72 + 0.28 * Math.sin(now * 0.002 + p.phase);
       const a = p.alpha * pulse;
       const [r, g, b] = p.rgb;
 
-      const grad = ctx.createRadialGradient(px, py, 0, px, py, p.r * 4.5);
-      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${a})`);
-      grad.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, ${a * 0.35})`);
+      // Soft outer glow
+      const halo = p.r * 4.8;
+      const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, halo);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${a * 0.65})`);
+      grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, ${a * 0.18})`);
       grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(px, py, p.r * 4.5, 0, Math.PI * 2);
+      ctx.arc(p.x, p.y, halo, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crisp luminous core
+      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${Math.min(1, a * 1.25)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.fill();
     }
     raf = requestAnimationFrame(draw);
