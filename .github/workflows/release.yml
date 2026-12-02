@@ -1,10 +1,10 @@
 name: Release
 
-# Complete Windows x64 CI/CD pipeline:
+# Complete multi-platform CI/CD pipeline (Windows, macOS, Linux — x64 & arm64):
 # - Runs compilation, tests, and clippy on every push to main and on v* tags.
-# - On v* version tags (only if tests pass), builds optimized Windows x64 release binaries,
-#   portable ZIP, Inno Setup installer EXE, and SHA256SUMS.txt, then publishes to GitHub Releases
-#   with auto-generated release notes.
+# - On v* version tags (only if tests pass), builds Windows (x64 & arm64), macOS (aarch64 & x86_64),
+#   and Linux (x86_64 & aarch64) installers/packages/portables, generates SHA256SUMS.txt, and
+#   publishes to GitHub Releases with auto-generated release notes.
 
 on:
   push:
@@ -43,19 +43,34 @@ jobs:
       - name: Run Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
 
-  build:
-    name: Build Release Artifacts (Windows x64)
+  windows:
+    name: Windows (${{ matrix.name }})
     needs: [test]
     if: ${{ !cancelled() && github.ref_type == 'tag' }}
     runs-on: windows-latest
+    strategy:
+      matrix:
+        include:
+          - name: x64
+            target: ""
+            bin: target\release
+            iscc: ""
+            suffix: ""
+          - name: arm64
+            target: aarch64-pc-windows-msvc
+            bin: target\aarch64-pc-windows-msvc\release
+            iscc: /DArm64
+            suffix: -arm64
     steps:
       - uses: actions/checkout@v5
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
 
       - uses: Swatinem/rust-cache@v2
         with:
-          key: release-x64
+          key: windows-${{ matrix.name }}
 
       - name: Verify version matches tag and installer
         id: ver
@@ -86,10 +101,10 @@ jobs:
           }
           "version=$cargoVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      - name: Build optimized Windows x64 release executable
+      - name: Build release binary
         env:
           YTM_VERSION: ${{ steps.ver.outputs.version }}
-        run: cargo build --release --locked
+        run: cargo build --release --locked ${{ matrix.target && format('--target {0}', matrix.target) }}
 
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
@@ -98,94 +113,229 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ steps.ver.outputs.version }}"
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$ver" installer\tiyamusic.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q ${{ matrix.iscc }} "/DAppVersion=$ver" installer\tiyamusic.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build portable ZIP package
         shell: pwsh
         run: |
           $ver = "${{ steps.ver.outputs.version }}"
-          $stage = "installer\Output\portable"
+          $stage = "installer\Output\portable${{ matrix.suffix }}"
           New-Item -ItemType Directory -Force $stage | Out-Null
-          Copy-Item "target\release\TiyaMusic.exe" $stage -Force
-          if (Test-Path "target\release\WebView2Loader.dll") {
-            Copy-Item "target\release\WebView2Loader.dll" $stage -Force
+          Copy-Item "${{ matrix.bin }}\TiyaMusic.exe" $stage -Force
+          if (Test-Path "${{ matrix.bin }}\WebView2Loader.dll") {
+            Copy-Item "${{ matrix.bin }}\WebView2Loader.dll" $stage -Force
           }
           Copy-Item "installer\portable.txt", "README.md", "LICENSE" $stage -Force
-          & "$env:SystemRoot\System32\tar.exe" -a -c -f "installer\Output\TiyaMusic-portable-$ver.zip" -C $stage *
+          & "$env:SystemRoot\System32\tar.exe" -a -c -f "installer\Output\TiyaMusic-portable-$ver${{ matrix.suffix }}.zip" -C $stage *
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Stage release artifacts and generate SHA256 checksums
+      - name: Stage Windows artifacts
         shell: pwsh
         run: |
           $ver = "${{ steps.ver.outputs.version }}"
           $out = "release-assets"
           New-Item -ItemType Directory -Force $out | Out-Null
-
-          $artifacts = @(
-            "target\release\TiyaMusic.exe",
-            "installer\Output\TiyaMusic-setup-$ver.exe",
-            "installer\Output\TiyaMusic-portable-$ver.zip"
-          )
-          foreach ($item in $artifacts) {
-            if (-not (Test-Path $item)) {
-              Write-Error "Expected artifact missing: $item"
-              exit 1
-            }
-            Copy-Item $item $out -Force
+          if ("${{ matrix.name }}" -eq "x64") {
+            Copy-Item "${{ matrix.bin }}\TiyaMusic.exe" $out -Force
           }
+          Copy-Item "installer\Output\TiyaMusic-setup-$ver${{ matrix.suffix }}.exe" $out -Force
+          Copy-Item "installer\Output\TiyaMusic-portable-$ver${{ matrix.suffix }}.zip" $out -Force
 
-          $checksumLines = Get-ChildItem -Path $out -File | Sort-Object Name | ForEach-Object {
-            $hash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $($_.Name)"
-          }
-          $checksumFile = Join-Path $out "SHA256SUMS.txt"
-          $checksumLines | Set-Content -Path $checksumFile -Encoding ascii
-          Get-Content $checksumFile
-
-      - name: Upload release artifacts
-        uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v5
         with:
-          name: release-assets
+          name: windows-${{ matrix.name }}
           path: release-assets/*
           if-no-files-found: error
 
+  macos:
+    name: macOS (${{ matrix.arch }})
+    needs: [test]
+    if: ${{ !cancelled() && github.ref_type == 'tag' }}
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [aarch64, x86_64]
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.arch }}-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: macos-${{ matrix.arch }}
+
+      - name: Read version
+        id: ver
+        run: |
+          ver=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+      - name: Build release binary
+        env:
+          YTM_VERSION: ${{ steps.ver.outputs.version }}
+        run: cargo build --release --locked --target ${{ matrix.arch }}-apple-darwin
+
+      - name: Build DMG and portable ZIP
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          bin="target/$ARCH-apple-darwin/release/TiyaMusic"
+          stage="out/dmg-$ARCH"
+          dmg="out/TiyaMusic-setup-$VERSION-macos-$ARCH.dmg"
+          mkdir -p "$stage"
+          sh macos/bundle.sh "$bin" "$VERSION" "$stage"
+          ln -s /Applications "$stage/Applications"
+          for try in 1 2 3; do
+            hdiutil create -volname "TiyaMusic" -srcfolder "$stage" -ov -format UDZO "$dmg" && break
+            sleep 10
+          done
+          [ -f "$dmg" ]
+          dir="TiyaMusic-portable-$VERSION-macos-$ARCH"
+          mkdir -p "out/$dir"
+          sh macos/bundle.sh "$bin" "$VERSION" "out/$dir" portable
+          cp README.md LICENSE "out/$dir/"
+          ditto -c -k --norsrc --keepParent "out/$dir" "out/$dir.zip"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: macos-${{ matrix.arch }}
+          path: |
+            out/TiyaMusic-setup-${{ steps.ver.outputs.version }}-macos-${{ matrix.arch }}.dmg
+            out/TiyaMusic-portable-${{ steps.ver.outputs.version }}-macos-${{ matrix.arch }}.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux (${{ matrix.arch }})
+    needs: [test]
+    if: ${{ !cancelled() && github.ref_type == 'tag' }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: linux-${{ matrix.arch }}
+
+      - name: Read version
+        id: ver
+        run: |
+          ver=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+
+      - name: Install libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgtk-3-dev libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev libdbus-1-dev dpkg-dev
+
+      - name: Build release binary
+        env:
+          YTM_VERSION: ${{ steps.ver.outputs.version }}
+        run: cargo build --release --locked
+
+      - name: Check it doesn't link the system's OpenSSL
+        run: |
+          needed=$(readelf -d target/release/TiyaMusic)
+          ! grep -E 'NEEDED.*lib(ssl|crypto)' <<< "$needed"
+
+      - name: Build tarballs
+        env:
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          dir="TiyaMusic-$VERSION-linux-$ARCH"
+          mkdir -p "out/$dir"
+          cp target/release/TiyaMusic linux/install.sh linux/ytm-rs.desktop README.md LICENSE linux/LICENSE-openssl.txt "out/$dir/"
+          cp assets/icon/icon.png "out/$dir/ytm-rs.png"
+          chmod 755 "out/$dir/TiyaMusic" "out/$dir/install.sh"
+          tar -czf "out/$dir.tar.gz" -C out "$dir"
+
+          dir="TiyaMusic-portable-$VERSION-linux-$ARCH"
+          mkdir -p "out/$dir"
+          cp target/release/TiyaMusic linux/portable.txt README.md LICENSE linux/LICENSE-openssl.txt "out/$dir/"
+          chmod 755 "out/$dir/TiyaMusic"
+          tar -czf "out/$dir.tar.gz" -C out "$dir"
+
+      - name: Build .deb package
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: sh linux/deb.sh target/release/TiyaMusic "$VERSION" out
+
+      - name: Build AppImage (x86_64)
+        if: matrix.arch == 'x86_64'
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          RUNTIME_TAG: "20251108"
+        run: |
+          mkdir -p tools
+          get() { curl -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o "$1" "$2"; }
+          get tools/appimagetool https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          get tools/runtime https://github.com/AppImage/type2-runtime/releases/download/$RUNTIME_TAG/runtime-x86_64
+          get tools/runtime.LICENSE https://raw.githubusercontent.com/AppImage/type2-runtime/$RUNTIME_TAG/LICENSE
+          printf '%s  %s\n' \
+            ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 tools/appimagetool \
+            2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d tools/runtime \
+            aa154fc9070614bbe7921f89db11efd1dba7a1f3a41685958110e2230f9c0ca1 tools/runtime.LICENSE | sha256sum -c
+          chmod 755 tools/appimagetool
+          APPIMAGETOOL=$PWD/tools/appimagetool APPIMAGE_RUNTIME=$PWD/tools/runtime APPIMAGE_RUNTIME_LICENSE=$PWD/tools/runtime.LICENSE APPIMAGE_RUNTIME_TAG=$RUNTIME_TAG \
+            sh linux/appimage.sh target/release/TiyaMusic "$VERSION" out
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            out/TiyaMusic-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
+            out/TiyaMusic-portable-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
+            out/ytm-rs_*.deb
+            out/ytm-rs-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}.AppImage
+          if-no-files-found: warn
+
   release:
     name: Publish GitHub Release
-    needs: [test, build]
+    needs: [test, windows, macos, linux]
     if: ${{ !cancelled() && github.ref_type == 'tag' }}
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v5
         with:
-          name: release-assets
           path: files
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd files
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Publish release with auto-generated notes
-        shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
-          Get-ChildItem files | Select-Object Name, Length | Format-Table -AutoSize
-          $tag = $env:GITHUB_REF_NAME
-          $ver = $tag.TrimStart('v')
-          $exists = $false
-          try {
-            gh release view $tag *> $null
-            if ($LASTEXITCODE -eq 0) { $exists = $true }
-          } catch {}
-
-          if ($exists) {
-            gh release upload $tag files/* --clobber
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            gh release edit $tag --draft=false --latest
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          } else {
-            gh release create $tag files/* --draft --title "TiyaMusic $ver" --generate-notes
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            gh release edit $tag --draft=false --latest
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          ls -lh files
+          tag="$GITHUB_REF_NAME"
+          ver="${tag#v}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" files/* --clobber
+            gh release edit "$tag" --draft=false --latest
+          else
+            gh release create "$tag" files/* --draft --title "TiyaMusic $ver" --generate-notes
+            gh release edit "$tag" --draft=false --latest
+          fi
