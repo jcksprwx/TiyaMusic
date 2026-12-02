@@ -333,6 +333,9 @@ settings-collapse-sidebar = 折疊側邊欄
 settings-collapse-sidebar-desc = 對於狹窄的窗口，僅在側邊欄中顯示圖示。頂部的選單按鈕具有相同的作用。
 settings-draw-with = 用{ $api }抽獎
 settings-renderer-restart-desc = 應用程式從下次開始時使用新的渲染器進行繪製。
+settings-disable-rtss = 停用 RTSS 懸浮窗
+settings-disable-rtss-desc = 阻止 RivaTuner Statistics Server 在此視窗上顯示 FPS 與硬體監控懸浮窗。
+settings-rtss-restart-desc = RTSS 懸浮窗設定將在下次啟動時生效。
 
 ## Downloads
 
@@ -458,7 +461,7 @@ settings-whats-new-in = { $version } 的新功能
 ## About
 
 settings-about-tagline = 快速、本機 YouTube Music 用戶端。
-settings-about-lyrics-sources = Better Lyrics API：Musixmatch、LRCLIB、QQ、酷狗和 Better Lyrics TTML
+settings-about-lyrics-sources = Better Lyrics API：LRCLIB、QQ、酷狗和 Better Lyrics TTML
 settings-about-themes-credit = 改編自Better Lyrics主題商店；每張卡片都歸功於其創作者
 settings-background = 背景
 settings-about-background-credit = Kawarp 的端口，麻省理工學院 © Better Lyrics

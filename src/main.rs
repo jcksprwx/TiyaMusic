@@ -5,6 +5,9 @@
 mod i18n;
 mod airplay;
 mod appicon;
+mod autostart;
+mod chromecast;
+mod rtss;
 mod art;
 mod audio;
 mod awake;
@@ -31,6 +34,7 @@ mod listenbrainz;
 mod locale;
 mod login;
 mod lyrics;
+mod m4a;
 mod media;
 mod migrate;
 mod model;
@@ -138,6 +142,7 @@ fn main() -> eframe::Result {
     update::clean_portable();
     stream::init_dev_hooks();
     proxy::init(&data_dir());
+    rtss::init(&data_dir());
 
     // Dev hook: YTM_BACKGROUND opens the window off-screen, unfocused and off the
     // taskbar, so automated test runs don't pop up over whatever the user is doing.
@@ -167,6 +172,11 @@ fn main() -> eframe::Result {
             .with_inner_size([1920.0, 1057.0])
             .with_active(false)
             .with_taskbar(false);
+    }
+    // Started at sign-in: open without taking focus from whatever the user opened first,
+    // also for the moment a start minimized or in the tray shows before it goes there.
+    if autostart::launched() {
+        viewport = viewport.with_active(false);
     }
     let renderer = renderer::init(&data_dir());
     // Both, so each settles this run's choice.
@@ -628,7 +638,7 @@ fn settle_window_system() {
     let _ = WAYLAND.set((wayland, wayland && !x11));
 }
 
-fn data_dir() -> std::path::PathBuf {
+pub fn data_dir() -> std::path::PathBuf {
     if let Some(d) =
         std::env::var_os("TIYAMUSIC_DATA_DIR").or_else(|| std::env::var_os("YTM_DATA_DIR"))
     {

@@ -229,12 +229,7 @@ pub(super) fn capture_dialog(app: &mut App, ctx: &egui::Context) {
 
 /// The section above the in-window shortcuts.
 pub(super) fn settings_section(app: &mut App, ui: &mut Ui) {
-    pages::settings_section(
-        ui,
-        crate::tr!("extra-system-shortcuts"),
-        None,
-        Some(crate::tr!("extra-system-shortcuts-desc")),
-        |ui| {
+    pages::settings_section(ui, crate::tr!("extra-system-shortcuts"), None, Some(crate::tr!("extra-system-shortcuts-desc")), |ui| {
             if app.hotkeys.wayland || app.hotkeys.active.is_none() {
                 let why = if app.hotkeys.wayland {
                     crate::tr!("extra-shortcuts-wayland")

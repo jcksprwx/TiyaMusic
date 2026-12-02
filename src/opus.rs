@@ -1,6 +1,7 @@
-//! Opus in WebM (YouTube's itag 251, about 130-160 kbps against AAC's 128): Symphonia
-//! reads the container and `rusty-opus` (pure Rust) decodes the packets. rodio's own
-//! decoder only knows Symphonia's codecs, and Symphonia has no Opus.
+//! Opus in WebM (YouTube's itag 251, about 130-160 kbps against AAC's 128), or in Ogg
+//! (a song downloaded as .opus): Symphonia reads the container and `rusty-opus` (pure
+//! Rust) decodes the packets. rodio's own decoder only knows Symphonia's codecs, and
+//! Symphonia has no Opus.
 
 use std::io::{Read, Seek, SeekFrom};
 use std::num::NonZero;
@@ -9,10 +10,10 @@ use std::time::Duration;
 
 use rusty_opus::OpusDecoder;
 use symphonia::core::codecs::CODEC_TYPE_OPUS;
-use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo};
+use symphonia::core::formats::{FormatOptions, FormatReader, Packet, SeekMode, SeekTo};
 use symphonia::core::io::{MediaSource, MediaSourceStream};
 use symphonia::core::units::{Time, TimeBase};
-use symphonia::default::formats::MkvReader;
+use symphonia::default::formats::{MkvReader, OggReader};
 
 use crate::stream::StreamReader;
 
@@ -37,10 +38,7 @@ struct Tail {
 impl Tail {
     fn new(len: u64) -> Self {
         let base = len.saturating_sub(TAIL_BYTES as u64);
-        Self {
-            base,
-            bytes: vec![0; (len - base) as usize],
-        }
+        Self { base, bytes: vec![0; (len - base) as usize] }
     }
 
     fn record(&mut self, pos: u64, data: &[u8]) {
@@ -94,194 +92,12 @@ impl MediaSource for Media {
     }
 }
 
-enum OpusContainer {
-    WebM {
-        format: Box<MkvReader>,
-        track: u32,
-        time_base: Option<TimeBase>,
-        tail: Arc<Mutex<Tail>>,
-    },
-    Ogg(OggOpusDemux),
-}
-
-struct OggPacket {
-    data: Vec<u8>,
-    granule: Option<u64>,
-}
-
-/// Minimal Ogg Opus demuxer (RFC 7845) supporting arbitrary-size `OpusTags` metadata
-/// pages (such as embedded album artwork) and granule-based seeking.
-struct OggOpusDemux {
-    reader: StreamReader,
-    len: u64,
-    audio_start: u64,
-    pre_skip: usize,
-    /// Pending audio packets extracted from pages read so far.
-    packets: std::collections::VecDeque<OggPacket>,
-    /// Incomplete packet split across Ogg page lacing boundaries.
-    partial: Vec<u8>,
-    /// Cumulative granule position emitted across packets so far.
-    last_granule: u64,
-    eof: bool,
-}
-
-impl OggOpusDemux {
-    fn open(reader: StreamReader, len: u64) -> anyhow::Result<(Self, u16, usize)> {
-        let mut demux = Self {
-            reader,
-            len,
-            audio_start: 0,
-            pre_skip: 0,
-            packets: std::collections::VecDeque::new(),
-            partial: Vec::new(),
-            last_granule: 0,
-            eof: false,
-        };
-        let head = demux
-            .read_next_raw_packet()?
-            .ok_or_else(|| anyhow::anyhow!("missing OpusHead"))?;
-        anyhow::ensure!(
-            head.data.len() >= 19 && &head.data[..8] == b"OpusHead",
-            "invalid OpusHead"
-        );
-        let channels = head.data[9] as u16;
-        anyhow::ensure!(
-            matches!(channels, 1 | 2),
-            "{channels}-channel Opus isn't supported"
-        );
-        let pre_skip = u16::from_le_bytes([head.data[10], head.data[11]]) as usize;
-        // OpusTags (required second header packet; may span multiple pages with artwork).
-        let tags = demux
-            .read_next_raw_packet()?
-            .ok_or_else(|| anyhow::anyhow!("missing OpusTags"))?;
-        anyhow::ensure!(
-            tags.data.len() >= 8 && &tags.data[..8] == b"OpusTags",
-            "invalid OpusTags"
-        );
-        demux.pre_skip = pre_skip;
-        demux.audio_start = demux.reader.stream_position().unwrap_or(0);
-        // Any remaining packets from the same page (rare after OpusTags, RFC 7845 §3) stay queued.
-        Ok((demux, channels, pre_skip))
-    }
-
-    fn read_page_packets(&mut self) -> anyhow::Result<bool> {
-        let mut hdr = [0u8; 27];
-        match self.reader.read_exact(&mut hdr) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
-                self.eof = true;
-                return Ok(false);
-            }
-            Err(e) => return Err(e.into()),
-        }
-        anyhow::ensure!(&hdr[0..4] == b"OggS", "invalid Ogg page capture pattern");
-        let granule = u64::from_le_bytes(hdr[6..14].try_into().unwrap());
-        let nsegs = hdr[26] as usize;
-        let mut seg_table = vec![0u8; nsegs];
-        self.reader.read_exact(&mut seg_table)?;
-        let body_len: usize = seg_table.iter().map(|&b| b as usize).sum();
-        let mut body = vec![0u8; body_len];
-        self.reader.read_exact(&mut body)?;
-
-        let mut completed_in_page = Vec::new();
-        let mut off = 0usize;
-        for &lace in &seg_table {
-            let len = lace as usize;
-            self.partial.extend_from_slice(&body[off..off + len]);
-            off += len;
-            if lace < 255 {
-                completed_in_page.push(std::mem::take(&mut self.partial));
-            }
-        }
-        let n = completed_in_page.len();
-        for (idx, pkt) in completed_in_page.into_iter().enumerate() {
-            let g = if idx + 1 == n && granule != u64::MAX {
-                Some(granule)
-            } else {
-                None
-            };
-            self.packets.push_back(OggPacket {
-                data: pkt,
-                granule: g,
-            });
-        }
-        Ok(true)
-    }
-
-    fn read_next_raw_packet(&mut self) -> anyhow::Result<Option<OggPacket>> {
-        loop {
-            if let Some(p) = self.packets.pop_front() {
-                return Ok(Some(p));
-            }
-            if self.eof || !self.read_page_packets()? {
-                return Ok(None);
-            }
-        }
-    }
-
-    fn seek(&mut self, target_secs: f64) -> anyhow::Result<f64> {
-        let target_granule =
-            ((target_secs * RATE as f64).max(0.0) as u64).saturating_add(self.pre_skip as u64);
-        // Estimate byte offset linearly or fall back to scanning from audio_start for exactness.
-        // Given typical in-memory / local downloaded file sizes, binary search over OggS sync
-        // followed by forward page scan is fast and sample-accurate.
-        let mut lo = self.audio_start;
-        let mut hi = self.len;
-        let mut best_pos = self.audio_start;
-        let mut best_granule = 0u64;
-        for _ in 0..16 {
-            if hi.saturating_sub(lo) < 16 * 1024 {
-                break;
-            }
-            let mid = lo + (hi - lo) / 2;
-            if let Some((page_off, g)) = self.find_page_at_or_after(mid, hi)? {
-                if g <= target_granule {
-                    best_pos = page_off;
-                    best_granule = g;
-                    lo = page_off.saturating_add(27);
-                } else {
-                    hi = page_off;
-                }
-            } else {
-                hi = mid;
-            }
-        }
-        self.reader.seek(SeekFrom::Start(best_pos))?;
-        self.packets.clear();
-        self.partial.clear();
-        self.eof = false;
-        self.last_granule = best_granule;
-        let actual_secs = best_granule.saturating_sub(self.pre_skip as u64) as f64 / RATE as f64;
-        Ok(actual_secs)
-    }
-
-    fn find_page_at_or_after(
-        &mut self,
-        start: u64,
-        limit: u64,
-    ) -> anyhow::Result<Option<(u64, u64)>> {
-        self.reader.seek(SeekFrom::Start(start))?;
-        let scan_len = (limit.saturating_sub(start)).min(65536) as usize;
-        if scan_len < 27 {
-            return Ok(None);
-        }
-        let mut buf = vec![0u8; scan_len];
-        let n = self.reader.read(&mut buf)?;
-        let buf = &buf[..n];
-        for i in 0..buf.len().saturating_sub(26) {
-            if &buf[i..i + 4] == b"OggS" && buf[i + 4] == 0 {
-                let g = u64::from_le_bytes(buf[i + 6..i + 14].try_into().unwrap());
-                if g != u64::MAX {
-                    return Ok(Some((start + i as u64, g)));
-                }
-            }
-        }
-        Ok(None)
-    }
-}
-
 pub struct OpusSource {
-    container: OpusContainer,
+    format: Box<dyn FormatReader>,
+    /// WebM, whose end trim is read from `tail`; Ogg's reader trims the end itself.
+    webm: bool,
+    track: u32,
+    time_base: Option<TimeBase>,
     decoder: OpusDecoder,
     channels: u16,
     /// Decoded samples (interleaved) not handed out yet, from `pos`.
@@ -290,70 +106,38 @@ pub struct OpusSource {
     /// Samples (interleaved) still to drop: the encoder's pre-skip, or the preroll before a seek target.
     skip: usize,
     duration: Option<Duration>,
-    /// One-packet lookahead so we recognize the final packet and trim padding.
-    pending: Option<OggPacket>,
+    /// One-packet lookahead so we recognize the final packet and trim its `DiscardPadding`.
+    pending: Option<Packet>,
     eof: bool,
+    tail: Arc<Mutex<Tail>>,
 }
 
 impl OpusSource {
-    /// Reads either WebM Opus (`MkvReader`) or Ogg Opus (`OggS`).
+    /// Reads the WebM header and its seek index (YouTube puts both at the start), so
+    /// it opens after the first block whether or not it'll be seeked. An Ogg file is
+    /// whole already (a download).
     pub fn new(mut reader: StreamReader, len: u64, duration_ms: u64) -> anyhow::Result<Self> {
-        let mut magic = [0u8; 4];
-        let is_ogg = reader.read_exact(&mut magic).is_ok() && &magic == b"OggS";
-        let _ = reader.seek(SeekFrom::Start(0));
-
-        if is_ogg {
-            let (demux, channels, pre_skip) = OggOpusDemux::open(reader, len)?;
-            return Ok(Self {
-                container: OpusContainer::Ogg(demux),
-                decoder: OpusDecoder::new(RATE as i32, channels as usize)
-                    .map_err(|e| anyhow::anyhow!("opus: {e:?}"))?,
-                channels,
-                buf: Vec::new(),
-                pos: 0,
-                skip: pre_skip * channels as usize,
-                duration: (duration_ms > 0).then(|| Duration::from_millis(duration_ms)),
-                pending: None,
-                eof: false,
-            });
-        }
-
+        let webm = !reader.block_at(0)?.starts_with(b"OggS");
         let tail = Arc::new(Mutex::new(Tail::new(len)));
-        let mss = MediaSourceStream::new(
-            Box::new(Media {
-                reader,
-                len,
-                pos: 0,
-                tail: tail.clone(),
-            }),
-            Default::default(),
-        );
-        let format = MkvReader::try_new(mss, &FormatOptions::default())?;
-        let track = format
-            .tracks()
-            .iter()
-            .find(|t| t.codec_params.codec == CODEC_TYPE_OPUS)
-            .ok_or_else(|| anyhow::anyhow!("no Opus track"))?;
+        let mss = MediaSourceStream::new(Box::new(Media { reader, len, pos: 0, tail: tail.clone() }), Default::default());
+        let format: Box<dyn FormatReader> = match webm {
+            true => Box::new(MkvReader::try_new(mss, &FormatOptions::default())?),
+            // Gapless: the last packet's `trim_end` is what the last page's granule cuts.
+            false => Box::new(OggReader::try_new(mss, &FormatOptions { enable_gapless: true, ..Default::default() })?),
+        };
+        let track = format.tracks().iter().find(|t| t.codec_params.codec == CODEC_TYPE_OPUS).ok_or_else(|| anyhow::anyhow!("no Opus track"))?;
         // OpusHead (RFC 7845 §5.1): channel count at byte 9, pre-skip at 10-11.
         let head = track.codec_params.extra_data.as_deref().unwrap_or_default();
         let channels = head.get(9).map_or(2, |&c| c as u16);
-        anyhow::ensure!(
-            matches!(channels, 1 | 2),
-            "{channels}-channel Opus isn't supported"
-        );
-        let pre_skip = head
-            .get(10..12)
-            .map_or(0, |b| u16::from_le_bytes([b[0], b[1]]) as usize);
+        anyhow::ensure!(matches!(channels, 1 | 2), "{channels}-channel Opus isn't supported");
+        let pre_skip = head.get(10..12).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]) as usize);
         let (track, time_base) = (track.id, track.codec_params.time_base);
         Ok(Self {
-            container: OpusContainer::WebM {
-                format: Box::new(format),
-                track,
-                time_base,
-                tail,
-            },
-            decoder: OpusDecoder::new(RATE as i32, channels as usize)
-                .map_err(|e| anyhow::anyhow!("opus: {e:?}"))?,
+            format,
+            webm,
+            track,
+            time_base,
+            decoder: OpusDecoder::new(RATE as i32, channels as usize).map_err(|e| anyhow::anyhow!("opus: {e:?}"))?,
             channels,
             buf: Vec::new(),
             pos: 0,
@@ -361,36 +145,23 @@ impl OpusSource {
             duration: (duration_ms > 0).then(|| Duration::from_millis(duration_ms)),
             pending: None,
             eof: false,
+            tail,
         })
     }
 
-    fn next_track_packet(&mut self) -> Option<OggPacket> {
+    fn next_track_packet(&mut self) -> Option<Packet> {
         if self.eof {
             return None;
         }
-        match &mut self.container {
-            OpusContainer::WebM { format, track, .. } => loop {
-                match format.next_packet() {
-                    Ok(p) if p.track_id() == *track => {
-                        return Some(OggPacket {
-                            data: p.data.to_vec(),
-                            granule: None,
-                        });
-                    }
-                    Ok(_) => continue,
-                    Err(_) => {
-                        self.eof = true;
-                        return None;
-                    }
-                }
-            },
-            OpusContainer::Ogg(demux) => match demux.read_next_raw_packet() {
-                Ok(Some(p)) => Some(p),
-                Ok(None) | Err(_) => {
+        loop {
+            match self.format.next_packet() {
+                Ok(p) if p.track_id() == self.track => return Some(p),
+                Ok(_) => continue,
+                Err(_) => {
                     self.eof = true;
-                    None
+                    return None;
                 }
-            },
+            }
         }
     }
 
@@ -410,30 +181,11 @@ impl OpusSource {
             self.buf.resize(MAX_FRAME * ch, 0.0);
             match self.decoder.decode(&packet.data, MAX_FRAME, &mut self.buf) {
                 Ok(n) => {
-                    let mut frames = n;
-                    match &mut self.container {
-                        OpusContainer::WebM { tail, .. } => {
-                            if is_last {
-                                let tail = tail.lock().unwrap();
-                                let trim = discard_padding_frames(&tail.bytes, &packet.data);
-                                frames = frames.saturating_sub(trim);
-                            }
-                        }
-                        OpusContainer::Ogg(demux) => {
-                            if is_last
-                                && let Some(g) = packet.granule
-                                && g >= demux.last_granule
-                            {
-                                let expected = (g - demux.last_granule) as usize;
-                                frames = frames.min(expected);
-                            }
-                            if let Some(g) = packet.granule {
-                                demux.last_granule = g;
-                            } else {
-                                demux.last_granule =
-                                    demux.last_granule.saturating_add(frames as u64);
-                            }
-                        }
+                    let mut frames = n.saturating_sub(packet.trim_end as usize);
+                    if is_last && self.webm {
+                        let tail = self.tail.lock().unwrap();
+                        let trim = discard_padding_frames(&tail.bytes, &packet.data);
+                        frames = frames.saturating_sub(trim);
                     }
                     self.buf.truncate(frames * ch);
                     let drop = self.skip.min(self.buf.len());
@@ -480,39 +232,13 @@ impl rodio::Source for OpusSource {
     }
     fn try_seek(&mut self, pos: Duration) -> Result<(), rodio::source::SeekError> {
         let from = pos.saturating_sub(PREROLL);
-        let (at, extra_preskip) = match &mut self.container {
-            OpusContainer::WebM {
-                format,
-                track,
-                time_base,
-                ..
-            } => {
-                let to = SeekTo::Time {
-                    time: Time::from(from.as_secs_f64()),
-                    track_id: Some(*track),
-                };
-                let seeked = format
-                    .seek(SeekMode::Accurate, to)
-                    .map_err(|e| rodio::source::SeekError::Other(Arc::new(e)))?;
-                let at = time_base.map_or(from.as_secs_f64(), |tb| {
-                    let t = tb.calc_time(seeked.actual_ts);
-                    t.seconds as f64 + t.frac
-                });
-                (at, 0)
-            }
-            OpusContainer::Ogg(demux) => {
-                let at = demux.seek(from.as_secs_f64()).map_err(|e| {
-                    rodio::source::SeekError::Other(Arc::new(std::io::Error::other(e.to_string())))
-                })?;
-                let ps = if demux.last_granule == 0 {
-                    demux.pre_skip
-                } else {
-                    0
-                };
-                (at, ps)
-            }
-        };
+        let to = SeekTo::Time { time: Time::from(from.as_secs_f64()), track_id: Some(self.track) };
+        let seeked = self.format.seek(SeekMode::Accurate, to).map_err(|e| rodio::source::SeekError::Other(Arc::new(e)))?;
         // The packet it landed on starts at or before `from`: drop up to `pos`.
+        let at = self.time_base.map_or(from.as_secs_f64(), |tb| {
+            let t = tb.calc_time(seeked.actual_ts);
+            t.seconds as f64 + t.frac
+        });
         let ahead = (pos.as_secs_f64() - at).max(0.0);
         // A fresh decoder: nothing from before the jump carries over.
         if let Ok(d) = OpusDecoder::new(RATE as i32, self.channels as usize) {
@@ -522,7 +248,7 @@ impl rodio::Source for OpusSource {
         self.pos = 0;
         self.pending = None;
         self.eof = false;
-        self.skip = ((ahead * RATE as f64) as usize + extra_preskip) * self.channels as usize;
+        self.skip = (ahead * RATE as f64) as usize * self.channels as usize;
         Ok(())
     }
 }
@@ -536,16 +262,8 @@ fn ebml_vint(bytes: &[u8], keep_marker: bool) -> Option<(u64, usize)> {
     if len > max_len || bytes.len() < len {
         return None;
     }
-    let mask = if keep_marker {
-        0xFF
-    } else if len == 8 {
-        0
-    } else {
-        (1u8 << (8 - len)) - 1
-    };
-    let val = bytes[1..len]
-        .iter()
-        .fold((first & mask) as u64, |v, &b| (v << 8) | b as u64);
+    let mask = if keep_marker { 0xFF } else if len == 8 { 0 } else { (1u8 << (8 - len)) - 1 };
+    let val = bytes[1..len].iter().fold((first & mask) as u64, |v, &b| (v << 8) | b as u64);
     if !keep_marker && val == (1u64 << (7 * len)) - 1 {
         return None;
     }
@@ -595,15 +313,8 @@ fn discard_padding_frames(tail: &[u8], last_packet: &[u8]) -> usize {
         if tail[i] != 0xA0 {
             continue;
         }
-        let Some((len, sz_len)) = ebml_vint(&tail[i + 1..], false) else {
-            continue;
-        };
-        let Some(body) = usize::try_from(len)
-            .ok()
-            .and_then(|l| tail.get(i + 1 + sz_len..i + 1 + sz_len + l))
-        else {
-            continue;
-        };
+        let Some((len, sz_len)) = ebml_vint(&tail[i + 1..], false) else { continue };
+        let Some(body) = usize::try_from(len).ok().and_then(|l| tail.get(i + 1 + sz_len..i + 1 + sz_len + l)) else { continue };
         if let Some(frames) = parse_block_group(body, last_packet) {
             return frames;
         }
@@ -611,10 +322,81 @@ fn discard_padding_frames(tail: &[u8], last_packet: &[u8]) -> usize {
     0
 }
 
+/// YouTube's WebM Opus as an Ogg Opus file (RFC 7845) holding the same packets, which
+/// other players and tag editors take as .opus. Granule positions count the samples
+/// through each page, pre-skip included, and the last page's leaves out the end's
+/// `DiscardPadding`, so the song still ends where it does. The tags packet is empty:
+/// the tags are written after.
+#[allow(dead_code)]
+pub fn webm_to_ogg(webm: &[u8]) -> anyhow::Result<Vec<u8>> {
+    use ogg::writing::{PacketWriteEndInfo, PacketWriter};
+    let mss = MediaSourceStream::new(Box::new(std::io::Cursor::new(webm.to_vec())), Default::default());
+    let mut format = MkvReader::try_new(mss, &FormatOptions::default())?;
+    let track = format.tracks().iter().find(|t| t.codec_params.codec == CODEC_TYPE_OPUS).ok_or_else(|| anyhow::anyhow!("no Opus track"))?;
+    let (track, head) = (track.id, track.codec_params.extra_data.clone().unwrap_or_default());
+    anyhow::ensure!(head.len() >= 19 && head.starts_with(b"OpusHead"), "no Opus header");
+    let mut packets = Vec::new();
+    loop {
+        match format.next_packet() {
+            Ok(p) if p.track_id() == track => packets.push(p.data),
+            Ok(_) => {}
+            Err(symphonia::core::errors::Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    let last = packets.last().ok_or_else(|| anyhow::anyhow!("no audio"))?;
+    // Within the last packet, so the last granule doesn't go back past the page before.
+    let trim = (discard_padding_frames(&webm[webm.len().saturating_sub(TAIL_BYTES)..], last) as u64).min(packet_frames(last));
+    // One stream in the file: any serial number will do.
+    const SERIAL: u32 = 0x7974_6d72;
+    let mut w = PacketWriter::new(Vec::with_capacity(webm.len()));
+    w.write_packet(head.into_vec(), SERIAL, PacketWriteEndInfo::EndPage, 0)?;
+    let vendor = b"ytm-rs";
+    let tags = [&b"OpusTags"[..], &(vendor.len() as u32).to_le_bytes(), vendor, &0u32.to_le_bytes()].concat();
+    w.write_packet(tags, SERIAL, PacketWriteEndInfo::EndPage, 0)?;
+    let (n, mut granule) = (packets.len(), 0u64);
+    for (i, p) in packets.into_iter().enumerate() {
+        granule += packet_frames(&p);
+        // A page each half second (25 packets of 20 ms), about 16 KB at 256 kbps: for
+        // seeking, and so the end trim's read. Symphonia takes it from the last two pages,
+        // which it looks for in the last 64 KB.
+        let (end, at) = match i + 1 {
+            k if k == n => (PacketWriteEndInfo::EndStream, granule.saturating_sub(trim)),
+            k if k % 25 == 0 => (PacketWriteEndInfo::EndPage, granule),
+            _ => (PacketWriteEndInfo::NormalPacket, granule),
+        };
+        w.write_packet(p.into_vec(), SERIAL, end, at)?;
+    }
+    Ok(w.into_inner())
+}
+
+/// How many 48 kHz samples (per channel) an Opus packet holds, from its TOC byte
+/// (RFC 6716 §3.1).
+#[allow(dead_code)]
+fn packet_frames(packet: &[u8]) -> u64 {
+    let Some(&toc) = packet.first() else { return 0 };
+    let config = (toc >> 3) as usize;
+    let frame = match config {
+        0..=11 => [480, 960, 1920, 2880][config % 4],
+        12..=15 => [480, 960][config % 2],
+        _ => [120, 240, 480, 960][config % 4],
+    };
+    let frames = match toc & 3 {
+        0 => 1,
+        1 | 2 => 2,
+        _ => packet.get(1).map_or(0, |b| b & 0x3f) as u64,
+    };
+    frame * frames
+}
+
 #[cfg(test)]
 mod tests {
     use super::discard_padding_frames;
     use std::time::{Duration, Instant};
+
+    use symphonia::core::formats::{FormatOptions, FormatReader};
+    use symphonia::core::io::MediaSourceStream;
+    use symphonia::default::formats::MkvReader;
 
     use rodio::Source;
 
@@ -626,14 +408,7 @@ mod tests {
         bg.extend_from_slice(&[0xA1, 0x41, 0xFD, 0x81, 0x00, 0x00, 0x00]); // Block: 4-byte hdr + 505 bytes
         bg.extend_from_slice(&pkt);
         let len = bg.len();
-        let mut stream = vec![
-            0x00,
-            0x11,
-            0x22,
-            0xA0,
-            (0x40 | (len >> 8)) as u8,
-            (len & 0xFF) as u8,
-        ];
+        let mut stream = vec![0x00, 0x11, 0x22, 0xA0, (0x40 | (len >> 8)) as u8, (len & 0xFF) as u8];
         stream.extend_from_slice(&bg);
         assert_eq!(discard_padding_frames(&stream, &pkt), 915);
 
@@ -647,18 +422,7 @@ mod tests {
         assert_eq!(discard_padding_frames(&stream2, &pkt2), 316);
 
         // Negative DiscardPadding trims nothing.
-        let mut bg3 = vec![
-            0x75,
-            0xA2,
-            0x81,
-            0xF0,
-            0xA1,
-            0x80 | 24,
-            0x81,
-            0x00,
-            0x00,
-            0x00,
-        ];
+        let mut bg3 = vec![0x75, 0xA2, 0x81, 0xF0, 0xA1, 0x80 | 24, 0x81, 0x00, 0x00, 0x00];
         bg3.extend_from_slice(&pkt2);
         let mut stream3 = vec![0xA0, 0x80 | bg3.len() as u8];
         stream3.extend_from_slice(&bg3);
@@ -667,6 +431,65 @@ mod tests {
         // Unrelated packet bytes containing 0x75 0xA2 must not false-match.
         let fake = [0xA0, 0x88, 0x75, 0xA2, 0x83, 0x64, 0x74, 0x25, 0x00, 0x00];
         assert_eq!(discard_padding_frames(&fake, &pkt2), 0);
+    }
+
+    /// 1.01 s of a stereo sine as ffmpeg's libopus writes it to WebM: 312 samples of
+    /// pre-skip, 51 packets of 20 ms and a `DiscardPadding` of 168 samples on the last,
+    /// as YouTube's streams have.
+    const WEBM: &[u8] = include_bytes!("testdata/opus.webm");
+    /// What ffmpeg decodes from it (per channel).
+    const FRAMES: usize = 48_480;
+
+    fn decode(file: Vec<u8>) -> Vec<f32> {
+        crate::stream::decoder(crate::stream::Shared::from_bytes(file, 1_010, None), true).unwrap().collect()
+    }
+
+    #[test]
+    fn packet_frames_reads_the_toc() {
+        assert_eq!(super::packet_frames(&[0xFC]), 960, "CELT 20 ms, one frame");
+        assert_eq!(super::packet_frames(&[0xFD]), 1920, "two frames");
+        assert_eq!(super::packet_frames(&[0x1B, 0x83]), 3 * 2880, "SILK 60 ms, code 3 with 3 frames");
+        assert_eq!(super::packet_frames(&[0x60]), 480, "hybrid 10 ms");
+        assert_eq!(super::packet_frames(&[]), 0);
+    }
+
+    #[test]
+    fn webm_becomes_ogg_opus_with_the_same_packets_and_length() {
+        let ogg = super::webm_to_ogg(WEBM).unwrap();
+        let mut r = ogg::reading::PacketReader::new(std::io::Cursor::new(&ogg));
+        let head = r.read_packet_expected().unwrap();
+        assert!(head.data.starts_with(b"OpusHead") && head.last_in_page() && head.absgp_page() == 0);
+        let tags = r.read_packet_expected().unwrap();
+        assert!(tags.data.starts_with(b"OpusTags") && tags.last_in_page() && tags.absgp_page() == 0);
+        let mut audio = Vec::new();
+        let mut last = None;
+        while let Some(p) = r.read_packet().unwrap() {
+            if p.last_in_page() && !p.last_in_stream() {
+                assert_eq!(p.absgp_page(), 960 * audio.len() as u64 + 960, "a page's granule counts the samples through it");
+            }
+            last = Some((p.absgp_page(), p.last_in_stream()));
+            audio.push(p.data);
+        }
+        assert_eq!(audio.len(), 51);
+        assert_eq!(last, Some((312 + FRAMES as u64, true)), "the last granule leaves out the end's padding");
+
+        let mss = MediaSourceStream::new(Box::new(std::io::Cursor::new(WEBM.to_vec())), Default::default());
+        let mut webm = MkvReader::try_new(mss, &FormatOptions::default()).unwrap();
+        let from: Vec<Box<[u8]>> = std::iter::from_fn(|| webm.next_packet().ok().map(|p| p.data)).collect();
+        assert!(from.iter().map(|p| &p[..]).eq(audio.iter().map(|p| &p[..])), "the packets are copied as they are");
+    }
+
+    #[test]
+    fn ogg_opus_plays_as_the_webm_did() {
+        let webm = decode(WEBM.to_vec());
+        assert_eq!(webm.len(), FRAMES * 2);
+        let ogg = decode(super::webm_to_ogg(WEBM).unwrap());
+        assert_eq!(ogg, webm, "same samples, pre-skip and end trimmed the same");
+
+        let mut d = crate::stream::decoder(crate::stream::Shared::from_bytes(super::webm_to_ogg(WEBM).unwrap(), 1_010, None), true).unwrap();
+        d.try_seek(Duration::from_millis(500)).unwrap();
+        let left = d.count() / 2;
+        assert!((left as i64 - 24_480).abs() < 960, "a seek lands at 0.5 s: {left} frames left");
     }
 
     /// The first `left` samples of a source, keeping its spans as they are.
@@ -707,50 +530,20 @@ mod tests {
         let api = crate::ytmapi::Api::new(&std::env::temp_dir().join("ytm-rs-opus-test"));
         let vd = api.visitor_data(false).await.unwrap();
         let http = reqwest::Client::new();
-        let s = crate::innertube::audio_stream(&http, "zuO2fClon98", &vd, true)
-            .await
-            .unwrap();
-        let shared =
-            crate::stream::Shared::new(s.size, s.duration_ms, s.loudness_db, s.opus, false);
-        crate::stream::download(
-            http.clone(),
-            crate::stream::Media::File(s.url),
-            crate::innertube::UA.to_owned(),
-            shared.clone(),
-            None,
-        )
-        .await;
+        let s = crate::innertube::audio_stream(&http, "zuO2fClon98", &vd, crate::innertube::Want::Play).await.unwrap();
+        let shared = crate::stream::Shared::new(s.size, s.duration_ms, s.loudness_db, s.opus, false);
+        crate::stream::download(http.clone(), crate::stream::Media::File(s.url), crate::innertube::UA.to_owned(), shared.clone(), None).await;
         let opus = crate::stream::decoder(shared, true).unwrap();
         assert_eq!(opus.sample_rate().get(), 48_000);
         let (tx, rx) = rodio::queue::queue(false);
-        tx.append(Head {
-            inner: opus,
-            left: 48_000 * 2,
-        });
+        tx.append(Head { inner: opus, left: 48_000 * 2 });
         // One second of 44.1 kHz stereo, all ones so it can be told apart from the song.
-        let one_sec = rodio::buffer::SamplesBuffer::new(
-            std::num::NonZero::new(2).unwrap(),
-            std::num::NonZero::new(44_100).unwrap(),
-            vec![1.0f32; 44_100 * 2],
-        );
+        let one_sec = rodio::buffer::SamplesBuffer::new(std::num::NonZero::new(2).unwrap(), std::num::NonZero::new(44_100).unwrap(), vec![1.0f32; 44_100 * 2]);
         tx.append(one_sec);
-        let out: Vec<f32> = rodio::source::UniformSourceIterator::new(
-            rx,
-            std::num::NonZero::new(2).unwrap(),
-            std::num::NonZero::new(48_000).unwrap(),
-        )
-        .collect();
-        let second = out
-            .iter()
-            .skip(48_000 * 2)
-            .filter(|&&x| (x - 1.0).abs() < 1e-3)
-            .count()
-            / 2;
+        let out: Vec<f32> = rodio::source::UniformSourceIterator::new(rx, std::num::NonZero::new(2).unwrap(), std::num::NonZero::new(48_000).unwrap()).collect();
+        let second = out.iter().skip(48_000 * 2).filter(|&&x| (x - 1.0).abs() < 1e-3).count() / 2;
         println!("44.1 kHz second came out as {second} frames at 48 kHz");
-        assert!(
-            (second as i64 - 48_000).abs() < 200,
-            "played at the wrong rate: {second} frames, not 48000"
-        );
+        assert!((second as i64 - 48_000).abs() < 200, "played at the wrong rate: {second} frames, not 48000");
     }
 
     /// Signed out: plays a song's Opus stream end to end and seeks in it, against its AAC stream.
@@ -763,20 +556,11 @@ mod tests {
         let http = reqwest::Client::new();
         for id in ["zuO2fClon98", "N48TFWsBA-k"] {
             for opus in [true, false] {
-                let s = crate::innertube::audio_stream(&http, id, &vd, opus)
-                    .await
-                    .unwrap();
+                let want = if opus { crate::innertube::Want::Play } else { crate::innertube::Want::Aac };
+                let s = crate::innertube::audio_stream(&http, id, &vd, want).await.unwrap();
                 assert_eq!(s.opus, opus);
-                let shared =
-                    crate::stream::Shared::new(s.size, s.duration_ms, s.loudness_db, s.opus, false);
-                crate::stream::download(
-                    http.clone(),
-                    crate::stream::Media::File(s.url),
-                    crate::innertube::UA.to_owned(),
-                    shared.clone(),
-                    None,
-                )
-                .await;
+                let shared = crate::stream::Shared::new(s.size, s.duration_ms, s.loudness_db, s.opus, false);
+                crate::stream::download(http.clone(), crate::stream::Media::File(s.url), crate::innertube::UA.to_owned(), shared.clone(), None).await;
                 assert!(shared.error().is_none(), "{:?}", shared.error());
                 let mut d = crate::stream::decoder(shared.clone(), true).unwrap();
                 let (ch, rate) = (d.channels().get() as usize, d.sample_rate().get() as usize);
@@ -795,23 +579,14 @@ mod tests {
                     (sq / n as f64).sqrt(),
                     t.elapsed()
                 );
-                assert!(
-                    (secs - s.duration_ms as f64 / 1000.0).abs() < 0.5,
-                    "length off"
-                );
+                assert!((secs - s.duration_ms as f64 / 1000.0).abs() < 0.5, "length off");
                 // Seek to the middle: what's left should be the second half.
                 let mut d = crate::stream::decoder(shared, true).unwrap();
                 let half = Duration::from_millis(s.duration_ms / 2);
                 d.try_seek(half).unwrap();
                 let left = d.count() as f64 / (ch * rate) as f64;
-                println!(
-                    "    after seeking to {:.2} s: {left:.2} s left",
-                    half.as_secs_f64()
-                );
-                assert!(
-                    (left - (s.duration_ms as f64 / 1000.0 - half.as_secs_f64())).abs() < 0.5,
-                    "seek off"
-                );
+                println!("    after seeking to {:.2} s: {left:.2} s left", half.as_secs_f64());
+                assert!((left - (s.duration_ms as f64 / 1000.0 - half.as_secs_f64())).abs() < 0.5, "seek off");
             }
         }
     }

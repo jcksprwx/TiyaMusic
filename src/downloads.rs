@@ -1,6 +1,7 @@
-//! Songs saved to disk: the audio as YouTube serves it (AAC in an .m4a, at the best
-//! quality the account gets), tagged with title, artists, album and cover, in the
-//! downloads folder. A downloaded song plays from its file, so it works offline.
+//! Songs saved to disk: the audio as YouTube serves it, at the best quality the account
+//! gets, tagged with title, artists, album and cover, in the downloads folder. AAC in an
+//! .m4a, or Opus in an .opus (Ogg) as the setting says. A downloaded song plays from its
+//! file, so it works offline.
 //!
 //! `downloads.json` in the data dir maps video ids to their files; a file that was
 //! moved or deleted just stops counting as downloaded. A downloaded song's lyrics are
@@ -238,6 +239,32 @@ impl FileLyrics {
     }
 }
 
+/// The format songs are downloaded in.
+#[allow(dead_code)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FileFormat {
+    /// AAC in an .m4a, which nearly every player plays.
+    Aac,
+    /// Opus in an .opus (Ogg): YouTube's best stream for most songs.
+    Opus,
+}
+
+#[allow(dead_code)]
+impl FileFormat {
+    pub const ALL: [Self; 2] = [Self::Aac, Self::Opus];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Aac => "aac",
+            Self::Opus => "opus",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Self {
+        Self::ALL.into_iter().find(|f| f.key() == key).unwrap_or(Self::Aac)
+    }
+}
+
 /// Load the index; `folder` is the saved setting (empty for the default), `per_list` the
 /// folder-per-list one, `file_lyrics` the lyrics-in-the-file one.
 pub fn init(data_dir: &Path, folder: &str, per_list: bool, file_lyrics: FileLyrics) {
@@ -275,11 +302,59 @@ pub fn init(data_dir: &Path, folder: &str, per_list: bool, file_lyrics: FileLyri
                 st.saved.len(),
             )
         };
+        let mut paths: Vec<PathBuf> = entries.iter().map(|(_, p)| p.clone()).collect();
         set_gone(
             entries.into_iter().filter(|(_, p)| !p.is_file()).collect(),
             since,
         );
+        paths.sort();
+        paths.dedup();
+        unfragment_all(paths);
     });
+}
+
+/// One write to a downloaded file at a time: a lyrics retag, a save replacing it, or its
+/// layout fixed.
+static WRITING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Lay out plain the .m4a files that are fragmented as YouTube sends them (saved before
+/// they were laid out on download), which Windows' own player can't play. The audio and
+/// tags stay, and so does when the file was last changed, which the library sorts by.
+fn unfragment_all(paths: Vec<PathBuf>) {
+    let mut fixed = 0;
+    for path in paths.iter().filter(|p| p.extension().is_some_and(|e| e == "m4a")) {
+        let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+        if !crate::m4a::is_fragmented(path).unwrap_or(false) {
+            continue;
+        }
+        let part = path.with_extension("m4a.plain.part");
+        let done = (|| -> anyhow::Result<Option<&str>> {
+            let was = |m: std::fs::Metadata| anyhow::Ok((m.len(), m.modified()?));
+            let before = was(std::fs::metadata(path)?)?;
+            let data = std::fs::read(path)?;
+            let Some(plain) = crate::m4a::unfragment(&data) else { return Ok(Some("laid out unlike YouTube's")) };
+            std::fs::write(&part, plain)?;
+            std::fs::File::options().write(true).open(&part)?.set_modified(before.1)?;
+            // Another program (a tag editor) changed it meanwhile: its change stays.
+            if was(std::fs::metadata(path)?)? != before {
+                std::fs::remove_file(&part)?;
+                return Ok(Some("changed meanwhile"));
+            }
+            std::fs::rename(&part, path)?;
+            Ok(None)
+        })();
+        match done {
+            Ok(None) => fixed += 1,
+            Ok(Some(why)) => log::warn!("{}: fragmented, but {why}; left as it is", path.display()),
+            Err(e) => {
+                let _ = std::fs::remove_file(&part);
+                log::warn!("couldn't lay out {} plain: {e:#}", path.display());
+            }
+        }
+    }
+    if fixed > 0 {
+        log::info!("laid out {fixed} downloaded songs plain, for players that need it");
+    }
 }
 
 /// Remember these songs' files as gone, from a look begun when `since` songs had been
@@ -490,7 +565,8 @@ pub fn open_folder() {
     open_dir(&dir);
 }
 
-fn open_dir(dir: &Path) {
+/// Open a folder in the file manager.
+pub fn open_dir(dir: &Path) {
     // Quoted: unquoted, explorer reads a comma in it as the end of the folder.
     #[cfg(windows)]
     {
@@ -643,6 +719,7 @@ pub fn all_listed(tracks: &[Track]) -> bool {
 }
 
 /// The songs not downloaded, as last looked (see `all_listed`).
+#[allow(dead_code)]
 pub fn not_listed(tracks: &[Track]) -> Vec<Track> {
     let st = STATE.read().unwrap();
     let videos = song_versions(&st, tracks);
@@ -652,11 +729,99 @@ pub fn not_listed(tracks: &[Track]) -> Vec<Track> {
         .cloned()
         .collect()
 }
-
 /// Whether this song is downloaded (or, a music video, its song version), as last looked
 /// (see `all_listed`): for the mark on its row.
 pub fn is_listed(t: &Track) -> bool {
     entry_for(&STATE.read().unwrap(), t).is_some()
+}
+
+pub struct PlaybackFile {
+    pub song: Option<Track>,
+    path: PathBuf,
+    duration_ms: u64,
+    loudness_db: Option<f32>,
+}
+
+/// Playback prefers the listed upload, then a downloaded song version if allowed.
+/// The check uses either the last known availability or the file itself. Copy only
+/// the candidates so a disk check never holds the index lock.
+fn resolve_playback(id: &str, allow_song: bool, clean: bool, mut here: impl FnMut(&str, &Path, bool) -> bool) -> Option<PlaybackFile> {
+    let candidates = {
+        let st = STATE.read().unwrap();
+        let file = |id: &str, e: &Entry, song| (id.to_owned(), !st.gone.contains(id), PlaybackFile {
+            song, path: e.path.clone(), duration_ms: e.duration_ms, loudness_db: e.loudness_db,
+        });
+        let own = st.index.get(id).map(|e| file(id, e, None));
+        let songs = st.by_video.get(id).filter(|_| allow_song).into_iter().flatten().filter_map(|id| {
+            let e = st.index.get(id)?;
+            let song = e.song.as_ref().or(e.track.as_ref()).filter(|t| !(clean && t.explicit))?;
+            Some(file(id, e, Some(song.clone())))
+        });
+        own.into_iter().chain(songs).collect::<Vec<_>>()
+    };
+    candidates.into_iter().find_map(|(id, listed, file)| here(&id, &file.path, listed).then_some(file))
+}
+
+/// A kept playlist row's playability as last checked, without touching the disk.
+pub fn can_play(t: &Track, allow_song: bool, clean: bool) -> bool {
+    resolve_playback(&t.id, allow_song && t.music_video, clean, |_, _, listed| listed).is_some()
+}
+
+/// The downloaded file playback can use. Disk work.
+pub fn playback_file(id: &str, allow_song: bool, clean: bool) -> Option<PlaybackFile> {
+    resolve_playback(id, allow_song, clean, |_, path, _| path.is_file())
+}
+
+#[derive(Default)]
+pub struct CheckedPlaylist {
+    pub queue: Option<(Vec<Track>, usize)>,
+    pub missing: HashSet<String>,
+}
+
+/// Check only the files these rows could play, and keep each occurrence in order.
+pub fn check_playback_queue(tracks: Vec<Track>, picked: Option<usize>, allow_song: bool, clean: bool) -> CheckedPlaylist {
+    let since = saves();
+    let mut checked = HashMap::new();
+    let mut queue = Vec::new();
+    let mut start = picked.is_none().then_some(0);
+    for (i, t) in tracks.into_iter().enumerate() {
+        let file = resolve_playback(&t.id, allow_song && t.music_video, clean, |id, path, _| {
+            if let Some((checked_path, here)) = checked.get(id)
+                && checked_path == path
+            {
+                return *here;
+            }
+            let here = path.is_file();
+            checked.insert(id.to_owned(), (path.to_path_buf(), here));
+            here
+        });
+        if file.is_some() {
+            if picked == Some(i) {
+                start = Some(queue.len());
+            }
+            queue.push(t);
+        }
+    }
+    // Apply only these observations, leaving alone files saved again during the check.
+    let mut st = STATE.write().unwrap();
+    let saved: HashSet<_> = st.saved.get(since..).unwrap_or_default().iter().cloned().collect();
+    let mut missing = HashSet::new();
+    let mut changed = false;
+    for (id, (path, here)) in checked {
+        if !saved.contains(&id) && st.index.get(&id).is_some_and(|e| e.path == path) {
+            if here {
+                changed |= st.gone.remove(&id);
+            } else {
+                changed |= st.gone.insert(id.clone());
+                missing.insert(id);
+            }
+        }
+    }
+    if changed {
+        LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    let queue = start.filter(|_| !queue.is_empty()).map(|i| (queue, i));
+    CheckedPlaylist { queue, missing }
 }
 
 /// Whether any of these songs are downloaded, as last looked (see `all_listed`).
@@ -860,6 +1025,80 @@ fn listed(id: String, e: Entry) -> Track {
 /// the file's tags, else the file's name.
 fn from_tags(id: &str, path: &Path) -> Track {
     crate::convert::read_track_tags(id, path)
+}
+
+/// What a downloaded file's tags say, .m4a or .opus.
+#[allow(dead_code)]
+#[derive(Default, Debug, PartialEq)]
+struct FileTags {
+    title: Option<String>,
+    artists: Vec<String>,
+    album: Option<String>,
+    track_nr: Option<u16>,
+    explicit: bool,
+    cover: Option<Vec<u8>>,
+    lyrics: Option<String>,
+}
+
+/// Vorbis comment names: the usual ones, and Explicit as foobar2000 and MusicBrainz
+/// Picard write it.
+#[allow(dead_code)]
+const TITLE: &str = "TITLE";
+#[allow(dead_code)]
+const ARTIST: &str = "ARTIST";
+#[allow(dead_code)]
+const ALBUM_ARTIST: &str = "ALBUMARTIST";
+#[allow(dead_code)]
+const ALBUM: &str = "ALBUM";
+#[allow(dead_code)]
+const TRACK_NUMBER: &str = "TRACKNUMBER";
+#[allow(dead_code)]
+const ADVISORY: &str = "ITUNESADVISORY";
+#[allow(dead_code)]
+const LYRICS: &str = "LYRICS";
+
+#[allow(dead_code)]
+fn is_opus(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == "opus")
+}
+
+#[allow(dead_code)]
+fn read_tags(path: &Path) -> anyhow::Result<FileTags> {
+    if is_opus(path) {
+        use lofty::ogg::OggPictureStorage;
+        let tag = opus_tags(path)?;
+        let text = |key| tag.get(key).map(str::to_owned);
+        let front = tag.pictures().iter().find(|(p, _)| p.pic_type() == lofty::picture::PictureType::CoverFront);
+        return Ok(FileTags {
+            title: text(TITLE),
+            artists: tag.get_all(ARTIST).map(str::to_owned).collect(),
+            album: text(ALBUM),
+            // "3" or "3/12".
+            track_nr: tag.get(TRACK_NUMBER).and_then(|n| n.split('/').next()?.trim().parse().ok()),
+            explicit: tag.get(ADVISORY) == Some("1"),
+            cover: front.or(tag.pictures().first()).map(|(p, _)| p.data().to_vec()),
+            lyrics: text(LYRICS),
+        });
+    }
+    let tag = mp4ameta::Tag::read_from_path(path)?;
+    Ok(FileTags {
+        title: tag.title().map(str::to_owned),
+        artists: tag.artists().map(str::to_owned).collect(),
+        album: tag.album().map(str::to_owned),
+        track_nr: tag.track_number(),
+        explicit: tag.advisory_rating() == Some(mp4ameta::AdvisoryRating::Explicit),
+        cover: tag.artwork().map(|img| img.data.to_vec()),
+        lyrics: tag.lyrics().map(str::to_owned),
+    })
+}
+
+/// An .opus file's Vorbis comments (with its pictures).
+#[allow(dead_code)]
+fn opus_tags(path: &Path) -> anyhow::Result<lofty::ogg::tag::VorbisComments> {
+    use lofty::prelude::*;
+    let mut file = std::fs::File::open(path)?;
+    let opus = lofty::ogg::OpusFile::read_from(&mut file, lofty::config::ParseOptions::new().read_properties(false))?;
+    Ok(opus.vorbis_comments().clone())
 }
 
 /// A downloaded song that was saved without its plays (the list it came from had none).
@@ -1067,14 +1306,10 @@ fn tag_text(
 
 /// A downloaded song's audio, as a complete stream buffer for playback.
 pub fn open(video_id: &str) -> Option<Arc<Shared>> {
-    let entry = STATE.read().unwrap().index.get(video_id).cloned()?;
-    let data = std::fs::read(&entry.path).ok()?;
+    let file = resolve_playback(video_id, false, false, |_, _, _| true)?;
+    let data = std::fs::read(&file.path).ok()?;
     log::info!("{video_id}: playing the downloaded file");
-    Some(Shared::from_bytes(
-        data,
-        entry.duration_ms,
-        entry.loudness_db,
-    ))
+    Some(Shared::from_bytes(data, file.duration_ms, file.loudness_db))
 }
 
 /// Compute the target destination file path for `(t, spec, list)` without writing yet.
@@ -1529,6 +1764,7 @@ fn safe_name(name: &str, max: usize) -> String {
     }
 }
 
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1953,6 +2189,71 @@ mod tests {
             .unwrap();
         assert_eq!(cover("vf").as_deref(), Some(&png[..]));
 
+        // Kept playlists and playback agree about a video whose song alone was saved.
+        let vc = video("vc");
+        assert!(can_play(&vc, true, false));
+        assert!(!can_play(&vc, false, false));
+        assert_eq!(playback_file(&vc.id, true, false).and_then(|f| f.song).map(|t| t.id), Some("a".into()));
+        assert!(playback_file(&vc.id, false, false).is_none());
+        assert!(open(&vc.id).is_none());
+
+        // The check keeps the picked occurrence, even when it skips a deleted file or
+        // a version the playback setting doesn't allow.
+        assert!(can_play(&song("c", "C"), true, false));
+        std::fs::remove_file(&c).unwrap();
+        let c = song("c", "C");
+        let a = song("a", "Same");
+        let tracks = vec![a.clone(), c.clone(), vc.clone(), a];
+        for (allow_song, ids) in [(true, &["a", "vc", "a"][..]), (false, &["a", "a"][..])] {
+            let result = check_playback_queue(tracks.clone(), Some(3), allow_song, false);
+            let (queue, start) = result.queue.unwrap();
+            assert_eq!(queue.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ids);
+            assert_eq!(start, ids.len() - 1);
+            assert_eq!(result.missing, HashSet::from(["c".to_owned()]));
+        }
+        assert!(!can_play(&c, true, false));
+        assert!(check_playback_queue(tracks.clone(), Some(1), true, false).queue.is_none());
+        assert!(check_playback_queue(tracks, Some(2), false, false).queue.is_none());
+
+        save(&vc, b"not mp4", 0, None, None, None, None).unwrap();
+        for allow_song in [true, false] {
+            assert!(can_play(&vc, allow_song, false));
+            assert!(playback_file(&vc.id, allow_song, false).is_some_and(|f| f.song.is_none()));
+        }
+        assert!(open(&vc.id).is_some());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 1.01 s of stereo Opus in WebM, as YouTube sends it (see `opus::tests`).
+    #[allow(dead_code)]
+    const OPUS_WEBM: &[u8] = include_bytes!("testdata/opus.webm");
+
+    /// An Ogg file's packets after its two header packets: the audio.
+    #[allow(dead_code)]
+    fn ogg_audio(file: &Path) -> Vec<Vec<u8>> {
+        let mut r = ogg::reading::PacketReader::new(std::fs::File::open(file).unwrap());
+        std::iter::from_fn(|| r.read_packet().unwrap()).skip(2).map(|p| p.data).collect()
+    }
+
+    #[test]
+    fn fragmented_downloads_are_laid_out_plain_keeping_their_date() {
+        use crate::m4a::tests::{fragmented, samples};
+        let dir = std::env::temp_dir().join(format!("ytm-rs-unfragment-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (old, other) = (dir.join("old.m4a"), dir.join("other.webm"));
+        let data = fragmented(&[samples(10, 1), samples(10, 2)]);
+        std::fs::write(&old, &data).unwrap();
+        std::fs::write(&other, &data).unwrap();
+        let then = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_600_000_000);
+        std::fs::File::options().write(true).open(&old).unwrap().set_modified(then).unwrap();
+
+        unfragment_all(vec![old.clone(), other.clone(), dir.join("gone.m4a")]);
+        assert_eq!(std::fs::read(&old).unwrap(), crate::m4a::unfragment(&data).unwrap());
+        assert_eq!(std::fs::metadata(&old).unwrap().modified().unwrap(), then);
+        assert_eq!(std::fs::read(&other).unwrap(), data, "only .m4a files");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "no part left");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

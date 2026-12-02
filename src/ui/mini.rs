@@ -107,11 +107,7 @@ static ON_TOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 /// Keep the window above others or not, and say so to the window's own handling.
 fn set_level(ctx: &egui::Context, on_top: bool) {
     ON_TOP.store(on_top, std::sync::atomic::Ordering::Relaxed);
-    ctx.send_viewport_cmd(ViewportCommand::WindowLevel(if on_top {
-        WindowLevel::AlwaysOnTop
-    } else {
-        WindowLevel::Normal
-    }));
+    ctx.send_viewport_cmd(ViewportCommand::WindowLevel(if on_top { WindowLevel::AlwaysOnTop } else { WindowLevel::Normal }));
 }
 
 /// Keeps picture in picture in the video's shape while it's resized (Windows; elsewhere it
@@ -130,11 +126,9 @@ mod shape {
     use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, HWND_TOPMOST, IsIconic,
-        PostMessageW, RegisterWindowMessageW, SC_MINIMIZE, SIZE_MINIMIZED, SW_SHOWNOACTIVATE,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow, WM_ENTERSIZEMOVE,
-        WM_EXITSIZEMOVE, WM_SIZE, WM_SIZING, WM_SYSCOMMAND, WM_WINDOWPOSCHANGED, WMSZ_BOTTOM,
-        WMSZ_BOTTOMLEFT, WMSZ_LEFT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT, WS_EX_TOPMOST,
+        GWL_EXSTYLE, GetClientRect, GetWindowLongW, GetWindowRect, HWND_TOPMOST, IsIconic, PostMessageW, RegisterWindowMessageW, SC_MINIMIZE, SIZE_MINIMIZED, SW_SHOWNOACTIVATE,
+        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow, WM_ENTERSIZEMOVE, WM_EXITSIZEMOVE, WM_SIZE, WM_SIZING, WM_SYSCOMMAND, WM_WINDOWPOSCHANGED, WMSZ_BOTTOMLEFT,
+        WMSZ_BOTTOM, WMSZ_LEFT, WMSZ_TOP, WMSZ_TOPLEFT, WMSZ_TOPRIGHT, WS_EX_TOPMOST,
     };
     use windows::core::w;
 
@@ -147,7 +141,7 @@ mod shape {
     fn restore_msg() -> u32 {
         static MSG: OnceLock<u32> = OnceLock::new();
         // SAFETY: a constant, NUL-terminated name.
-        *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(w!("tiyamusic mini player restore")) })
+        *MSG.get_or_init(|| unsafe { RegisterWindowMessageW(w!("ytm-rs mini player restore")) })
     }
 
     pub fn init(hwnd: *mut std::ffi::c_void) {
@@ -159,31 +153,19 @@ mod shape {
         }
     }
 
-    unsafe extern "system" fn proc(
-        hwnd: HWND,
-        msg: u32,
-        wparam: WPARAM,
-        lparam: LPARAM,
-        _: usize,
-        _: usize,
-    ) -> LRESULT {
+    unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _: usize, _: usize) -> LRESULT {
         let on_top = super::ON_TOP.load(Ordering::Relaxed);
         match msg {
             WM_ENTERSIZEMOVE => super::MOVING.store(true, Ordering::Relaxed),
             WM_EXITSIZEMOVE => super::MOVING.store(false, Ordering::Relaxed),
-            WM_SYSCOMMAND if wparam.0 as u32 & 0xFFF0 == SC_MINIMIZE => {
-                ASKED.store(true, Ordering::Relaxed)
-            }
+            WM_SYSCOMMAND if wparam.0 as u32 & 0xFFF0 == SC_MINIMIZE => ASKED.store(true, Ordering::Relaxed),
             // Minimized without being asked: Show desktop (or minimize all). Back, without
             // taking the keyboard from what the user went to.
             WM_SIZE if wparam.0 as u32 == SIZE_MINIMIZED => {
                 if !ASKED.swap(false, Ordering::Relaxed) && on_top {
-                    log::info!(
-                        "mini player: minimized by the system while kept on top, showing it again"
-                    );
+                    log::info!("mini player: minimized by the system while kept on top, showing it again");
                     // SAFETY: the app's own window.
-                    let _ =
-                        unsafe { PostMessageW(Some(hwnd), restore_msg(), WPARAM(0), LPARAM(0)) };
+                    let _ = unsafe { PostMessageW(Some(hwnd), restore_msg(), WPARAM(0), LPARAM(0)) };
                 }
             }
             WM_SIZE => ASKED.store(false, Ordering::Relaxed),
@@ -202,15 +184,7 @@ mod shape {
                             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
                         }
                         if !topmost(hwnd) {
-                            let _ = SetWindowPos(
-                                hwnd,
-                                Some(HWND_TOPMOST),
-                                0,
-                                0,
-                                0,
-                                0,
-                                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
-                            );
+                            let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                         }
                     }
                 }
@@ -221,14 +195,10 @@ mod shape {
         // SAFETY: the window's own message, passed on as it came.
         let result = unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) };
         let shape = *super::SHAPE.lock().unwrap();
-        let Some((ratio, min, max)) = shape.filter(|_| msg == WM_SIZING) else {
-            return result;
-        };
+        let Some((ratio, min, max)) = shape.filter(|_| msg == WM_SIZING) else { return result };
         let (mut outer, mut inner) = (RECT::default(), RECT::default());
         // SAFETY: the app's own window; the rectangles are ours.
-        if unsafe {
-            GetWindowRect(hwnd, &mut outer).is_err() || GetClientRect(hwnd, &mut inner).is_err()
-        } {
+        if unsafe { GetWindowRect(hwnd, &mut outer).is_err() || GetClientRect(hwnd, &mut inner).is_err() } {
             return result;
         }
         // The frame around the inside, which the dragged rectangle includes.
@@ -237,18 +207,9 @@ mod shape {
         // SAFETY: for WM_SIZING, lparam points at the window's proposed rectangle.
         let r = unsafe { &mut *(lparam.0 as *mut RECT) };
         let edge = wparam.0 as u32;
-        let size = egui::vec2(
-            (r.right - r.left - fx) as f32,
-            (r.bottom - r.top - fy) as f32,
-        );
+        let size = egui::vec2((r.right - r.left - fx) as f32, (r.bottom - r.top - fy) as f32);
         // Like mpv: the top or bottom edge sets the height, any other the width.
-        let fit = super::in_shape(
-            ratio,
-            size,
-            edge == WMSZ_TOP || edge == WMSZ_BOTTOM,
-            min,
-            max,
-        );
+        let fit = super::in_shape(ratio, size, edge == WMSZ_TOP || edge == WMSZ_BOTTOM, min, max);
         let (w, h) = (fit.x.round() as i32 + fx, fit.y.round() as i32 + fy);
         // The edges across from the one dragged stay put.
         if matches!(edge, WMSZ_LEFT | WMSZ_TOPLEFT | WMSZ_BOTTOMLEFT) {
@@ -294,10 +255,7 @@ pub fn pill_saved(data_dir: &std::path::Path) -> bool {
 }
 
 pub fn save_pill(data_dir: &std::path::Path, on: bool) -> std::io::Result<()> {
-    std::fs::write(
-        data_dir.join("mini_style"),
-        if on { "pill" } else { "strip" },
-    )
+    std::fs::write(data_dir.join("mini_style"), if on { "pill" } else { "strip" })
 }
 
 /// Settle this run's style, before the window opens. Returns whether the window has to be
@@ -317,20 +275,13 @@ pub fn pill_active() -> bool {
 /// left and stays in the corner it's placed in. `low`: at the window's bottom, which a card
 /// opening upwards has lifted.
 fn pill_rect(r: Rect, width: f32, low: bool) -> Rect {
-    let top = if low {
-        r.bottom() - 1.0 - PILL_HEIGHT
-    } else {
-        r.top() + 1.0
-    };
+    let top = if low { r.bottom() - 1.0 - PILL_HEIGHT } else { r.top() + 1.0 };
     Rect::from_min_size(pos2(r.right() - 1.0 - width, top), vec2(width, PILL_HEIGHT))
 }
 
 /// The card in the window `r` (the card's window).
 fn card_rect(r: Rect) -> Rect {
-    Rect::from_min_size(
-        pos2(r.right() - 1.0 - CARD_SIZE.x, r.top() + 1.0),
-        CARD_SIZE,
-    )
+    Rect::from_min_size(pos2(r.right() - 1.0 - CARD_SIZE.x, r.top() + 1.0), CARD_SIZE)
 }
 
 /// The window's shape around `rect` (points from the window's corner) with corners of
@@ -339,13 +290,7 @@ fn card_rect(r: Rect) -> Rect {
 fn region(rect: Rect, radius: f32, ppp: f32) -> (i32, i32, i32, i32, i32) {
     let r = rect.expand(1.0);
     let d = ((radius + 1.0) * 2.0 * ppp).ceil() as i32;
-    (
-        (r.left() * ppp).floor() as i32,
-        (r.top() * ppp).floor() as i32,
-        (r.right() * ppp).ceil() as i32,
-        (r.bottom() * ppp).ceil() as i32,
-        d,
-    )
+    ((r.left() * ppp).floor() as i32, (r.top() * ppp).floor() as i32, (r.right() * ppp).ceil() as i32, (r.bottom() * ppp).ceil() as i32, d)
 }
 
 /// How far (whole pixels, so up and back down end where they began) the window moves up
@@ -424,14 +369,7 @@ impl Place {
         ctx.input(|i| {
             let vp = i.viewport();
             let pos = vp.outer_rect.map_or(Pos2::ZERO, |r| r.min * ppp);
-            Some(Place {
-                x: pos.x,
-                y: pos.y,
-                w: size.x,
-                h: size.y,
-                scale: vp.native_pixels_per_point?,
-                zoom,
-            })
+            Some(Place { x: pos.x, y: pos.y, w: size.x, h: size.y, scale: vp.native_pixels_per_point?, zoom })
         })
     }
 
@@ -446,10 +384,7 @@ impl Place {
 
     /// The outer rectangle in physical pixels, given the frame around the inside (points).
     fn rect_px(&self, frame: Vec2) -> Rect {
-        Rect::from_min_size(
-            pos2(self.x, self.y),
-            (self.size() + frame) * self.scale * self.zoom,
-        )
+        Rect::from_min_size(pos2(self.x, self.y), (self.size() + frame) * self.scale * self.zoom)
     }
 
     /// eframe's saved-window format, so a launch after closing in the mini player opens
@@ -470,28 +405,14 @@ fn corner_place(area: Rect, frame: Vec2, scale: f32, zoom: f32) -> Place {
     let outer = (size + frame) * scale * zoom;
     let p = area.max - outer - Vec2::splat(MARGIN * scale);
     let p = p.max(area.min);
-    Place {
-        x: p.x.round(),
-        y: p.y.round(),
-        w: size.x,
-        h: size.y,
-        scale,
-        zoom,
-    }
+    Place { x: p.x.round(), y: p.y.round(), w: size.x, h: size.y, scale, zoom }
 }
 
 /// A window `size` (points) in the middle of `area` (physical pixels), kept inside it.
 fn centered(area: Rect, size: Vec2, frame: Vec2, scale: f32, zoom: f32) -> Place {
     let outer = (size + frame) * scale * zoom;
     let p = (area.center() - outer / 2.0).max(area.min);
-    Place {
-        x: p.x.round(),
-        y: p.y.round(),
-        w: size.x,
-        h: size.y,
-        scale,
-        zoom,
-    }
+    Place { x: p.x.round(), y: p.y.round(), w: size.x, h: size.y, scale, zoom }
 }
 
 /// What the app can ask about the monitors (the system's; made up in tests).
@@ -503,25 +424,14 @@ struct Screens {
     work_area: fn() -> Option<Rect>,
 }
 
-const SYSTEM: Screens = Screens {
-    on_a_monitor: crate::fullscreen::on_a_monitor,
-    work_area: crate::fullscreen::work_area,
-};
+const SYSTEM: Screens = Screens { on_a_monitor: crate::fullscreen::on_a_monitor, work_area: crate::fullscreen::work_area };
 
 /// A remembered strip size, within the limits (they may have changed since).
 fn clamp_size(p: Place) -> Place {
     let (min, max) = width_limits();
     // The video's is any height in its limits; the others have one.
-    let h = if video_active() {
-        p.h.clamp(VIDEO_MIN.y, VIDEO_MAX.y)
-    } else {
-        mini_size().y
-    };
-    Place {
-        w: p.w.clamp(min, max),
-        h,
-        ..p
-    }
+    let h = if video_active() { p.h.clamp(VIDEO_MIN.y, VIDEO_MAX.y) } else { mini_size().y };
+    Place { w: p.w.clamp(min, max), h, ..p }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -647,14 +557,8 @@ impl Mini {
             lyrics_autohide: get("mini_lyrics_autohide").is_none_or(|v| v == "1"),
             cover_bg: get("mini_cover_bg").is_none_or(|v| v == "1"),
             pill_extended: get("mini_pill_extended").is_some_and(|v| v == "1"),
-            cover_blur: get("mini_cover_blur")
-                .and_then(|v| v.parse::<f32>().ok())
-                .unwrap_or(3.0)
-                .clamp(0.0, 10.0),
-            cover_opacity: get("mini_cover_opacity")
-                .and_then(|v| v.parse::<f32>().ok())
-                .unwrap_or(69.0)
-                .clamp(0.0, 100.0),
+            cover_blur: get("mini_cover_blur").and_then(|v| v.parse::<f32>().ok()).unwrap_or(3.0).clamp(0.0, 10.0),
+            cover_opacity: get("mini_cover_opacity").and_then(|v| v.parse::<f32>().ok()).unwrap_or(69.0).clamp(0.0, 100.0),
             cover_tex: None,
             pill_lyric_view: Default::default(),
             pill_lyric_key: 0,
@@ -667,18 +571,12 @@ impl Mini {
             lyric_h: 0.0,
             volume_at: f64::NEG_INFINITY,
             chrome_at: f64::NEG_INFINITY,
-            place: get(place_key())
-                .and_then(|v| serde_json::from_str::<Place>(&v).ok())
-                .map(|p| {
-                    // A pill saved narrower (before it had the card's button) keeps its right
-                    // edge, so one in the corner doesn't reopen partly off the screen.
-                    let x = if pill_active() {
-                        p.x + (p.w - PILL_WINDOW.x) * p.scale * p.zoom
-                    } else {
-                        p.x
-                    };
-                    clamp_size(Place { x, ..p })
-                }),
+            place: get(place_key()).and_then(|v| serde_json::from_str::<Place>(&v).ok()).map(|p| {
+                // A pill saved narrower (before it had the card's button) keeps its right
+                // edge, so one in the corner doesn't reopen partly off the screen.
+                let x = if pill_active() { p.x + (p.w - PILL_WINDOW.x) * p.scale * p.zoom } else { p.x };
+                clamp_size(Place { x, ..p })
+            }),
             video_place: get(VIDEO_KEY).and_then(|v| serde_json::from_str::<Place>(&v).ok()),
             full: None,
             was_maximized: false,
@@ -710,9 +608,7 @@ impl Mini {
     /// dragged, and any other resize gets it once it's over (keeping the side changed),
     /// as does a video of another shape coming on.
     fn keep_shape(&mut self, ctx: &egui::Context, now: f64, still: bool) {
-        let ratio = self
-            .video_shape
-            .filter(|_| still && self.showing() && video_active() && self.switch.is_none());
+        let ratio = self.video_shape.filter(|_| still && self.showing() && video_active() && self.switch.is_none());
         #[cfg(windows)]
         {
             let px = ctx.pixels_per_point();
@@ -765,11 +661,7 @@ impl Mini {
         if self.switch.is_some() {
             return;
         }
-        let shape = Some(region(
-            rect.translate(-ctx.content_rect().min.to_vec2()),
-            radius,
-            ctx.pixels_per_point(),
-        ));
+        let shape = Some(region(rect.translate(-ctx.content_rect().min.to_vec2()), radius, ctx.pixels_per_point()));
         if self.shape != shape {
             self.shape = shape;
             crate::fullscreen::set_window_shape(shape);
@@ -797,9 +689,7 @@ impl Mini {
     /// only below has room.
     fn opens_up(&self, ctx: &egui::Context) -> bool {
         let outer = ctx.input(|i| i.viewport().outer_rect);
-        let (Some(outer), Some(area)) = (outer, (self.screens.work_area)()) else {
-            return self.up;
-        };
+        let (Some(outer), Some(area)) = (outer, (self.screens.work_area)()) else { return self.up };
         let ppp = ctx.pixels_per_point();
         let pill_top = (outer.min.y + 1.0) * ppp;
         let fits_up = pill_top - CARD_TRAVEL * ppp >= area.top();
@@ -810,16 +700,11 @@ impl Mini {
     /// Move the window up for the card (the pill now at its bottom), or back down, keeping
     /// the pill where it is on screen.
     fn lift(&mut self, ctx: &egui::Context, up: bool) {
-        let Some(outer) = ctx.input(|i| i.viewport().outer_rect) else {
-            return;
-        };
+        let Some(outer) = ctx.input(|i| i.viewport().outer_rect) else { return };
         self.lifted = up;
         let ppp = ctx.pixels_per_point();
         let travel = travel(ppp) * if up { -1.0 } else { 1.0 };
-        crate::fullscreen::move_window(
-            (outer.min.x * ppp).round() as i32,
-            (outer.min.y * ppp + travel).round() as i32,
-        );
+        crate::fullscreen::move_window((outer.min.x * ppp).round() as i32, (outer.min.y * ppp + travel).round() as i32);
     }
 
     /// Back to the pill's size, once the card has shrunk away.
@@ -841,25 +726,12 @@ impl Mini {
     pub fn save(&self, storage: &mut dyn eframe::Storage) {
         storage.set_string("mini_pinned", if self.pinned { "1" } else { "0" }.into());
         storage.set_string("mini_lyrics", if self.lyrics { "1" } else { "0" }.into());
-        storage.set_string(
-            "mini_lyrics_autohide",
-            if self.lyrics_autohide { "1" } else { "0" }.into(),
-        );
-        storage.set_string(
-            "mini_cover_bg",
-            if self.cover_bg { "1" } else { "0" }.into(),
-        );
-        storage.set_string(
-            "mini_pill_extended",
-            if self.pill_extended { "1" } else { "0" }.into(),
-        );
+        storage.set_string("mini_lyrics_autohide", if self.lyrics_autohide { "1" } else { "0" }.into());
+        storage.set_string("mini_cover_bg", if self.cover_bg { "1" } else { "0" }.into());
+        storage.set_string("mini_pill_extended", if self.pill_extended { "1" } else { "0" }.into());
         storage.set_string("mini_cover_blur", self.cover_blur.to_string());
         storage.set_string("mini_cover_opacity", self.cover_opacity.to_string());
-        let strip_key = if pill_active() {
-            "mini_pill_window"
-        } else {
-            "mini_window"
-        };
+        let strip_key = if pill_active() { "mini_pill_window" } else { "mini_window" };
         for (key, place) in [(strip_key, &self.place), (VIDEO_KEY, &self.video_place)] {
             if let Some(p) = place {
                 storage.set_string(key, serde_json::to_string(p).unwrap_or_default());
@@ -909,11 +781,7 @@ impl Mini {
 
     /// This mini player's last place.
     fn place(&self) -> Option<Place> {
-        if video_active() {
-            self.video_place
-        } else {
-            self.place
-        }
+        if video_active() { self.video_place } else { self.place }
     }
 
     fn set_place(&mut self, p: Place) {
@@ -955,11 +823,7 @@ impl Mini {
         }
         ctx.request_repaint();
         let layer = egui::LayerId::new(egui::Order::Tooltip, egui::Id::unique("mini-fade"));
-        ctx.layer_painter(layer).rect_filled(
-            ctx.content_rect(),
-            0.0,
-            base.gamma_multiply(1.0 - theme::ease_out(t)),
-        );
+        ctx.layer_painter(layer).rect_filled(ctx.content_rect(), 0.0, base.gamma_multiply(1.0 - theme::ease_out(t)));
     }
 
     /// Switch to the strip or back. The full window leaves full screen first (the caller's).
@@ -982,12 +846,7 @@ impl Mini {
                 step = Step::Unmaximize;
             }
         }
-        self.switch = Some(Switch {
-            to_mini,
-            step,
-            since: now,
-            from: ctx.content_rect().size(),
-        });
+        self.switch = Some(Switch { to_mini, step, since: now, from: ctx.content_rect().size() });
         ctx.request_repaint();
     }
 
@@ -1002,25 +861,13 @@ impl Mini {
     pub fn tick(&mut self, ctx: &egui::Context, now: f64) {
         let scale = ctx.input(|i| i.viewport().native_pixels_per_point);
         // winit keeps the limits in pixels: again after a move to another scale or a zoom.
-        if self
-            .limits_scale
-            .is_some_and(|s| s != ctx.pixels_per_point())
-            && self.switch.is_none()
-        {
+        if self.limits_scale.is_some_and(|s| s != ctx.pixels_per_point()) && self.switch.is_none() {
             self.limits(ctx, self.on);
         }
-        if self.restored_max.is_some()
-            && self.switch.is_none()
-            && ctx.input(|i| i.viewport().maximized == Some(false))
-        {
+        if self.restored_max.is_some() && self.switch.is_none() && ctx.input(|i| i.viewport().maximized == Some(false)) {
             self.restored_max = None;
         }
-        let (minimized, maximized) = ctx.input(|i| {
-            (
-                i.viewport().minimized == Some(true),
-                i.viewport().maximized == Some(true),
-            )
-        });
+        let (minimized, maximized) = ctx.input(|i| (i.viewport().minimized == Some(true), i.viewport().maximized == Some(true)));
         // Win+Up or a drag onto the screen's top edge: the strip has one height.
         if self.showing() && maximized && !minimized {
             ctx.send_viewport_cmd(ViewportCommand::Maximized(false));
@@ -1049,34 +896,22 @@ impl Mini {
                 (down || waited > 0.5).then_some(Step::Resize)
             }
             Step::Resize => Some(self.resize(ctx, to_mini)),
-            Step::Rescale(target) => (scale.is_some_and(|s| (s - target.scale).abs() < 0.01)
-                || waited > 0.6)
-                .then(|| {
-                    self.limits(ctx, to_mini);
-                    let size = target.size_at(ctx.zoom_factor());
-                    ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
-                    Step::Settle(Some(size))
-                }),
+            Step::Rescale(target) => (scale.is_some_and(|s| (s - target.scale).abs() < 0.01) || waited > 0.6).then(|| {
+                self.limits(ctx, to_mini);
+                let size = target.size_at(ctx.zoom_factor());
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
+                Step::Settle(Some(size))
+            }),
             Step::Settle(size) => {
                 let done = match size {
                     Some(size) => (ctx.content_rect().size() - size).length() < 2.0,
                     None => ctx.input(|i| i.viewport().maximized == Some(true)),
                 };
                 if done || waited > 0.4 {
-                    log::info!(
-                        "{}: {:?}{}",
-                        if to_mini {
-                            "mini player"
-                        } else {
-                            "full window"
-                        },
-                        Place::current(ctx),
-                        if done { "" } else { " (timed out)" }
-                    );
+                    log::info!("{}: {:?}{}", if to_mini { "mini player" } else { "full window" }, Place::current(ctx), if done { "" } else { " (timed out)" });
                     self.on = to_mini;
                     if !to_mini {
-                        self.restored_max =
-                            self.full.take().filter(|(_, max)| *max).map(|(p, _)| p);
+                        self.restored_max = self.full.take().filter(|(_, max)| *max).map(|(p, _)| p);
                     }
                     self.switch = None;
                     self.shown_at = now;
@@ -1095,10 +930,7 @@ impl Mini {
     fn visible(&self, p: Place, frame: Vec2) -> bool {
         // Its top middle, where it can be grabbed: a sliver on screen isn't enough.
         let r = p.rect_px(frame);
-        let grip = Rect::from_center_size(
-            pos2(r.center().x, r.top() + 12.0 * p.scale),
-            vec2(r.width().min(120.0 * p.scale), 16.0 * p.scale),
-        );
+        let grip = Rect::from_center_size(pos2(r.center().x, r.top() + 12.0 * p.scale), vec2(r.width().min(120.0 * p.scale), 16.0 * p.scale));
         std::env::var_os("YTM_BACKGROUND").is_some() || (self.screens.on_a_monitor)(grip)
     }
 
@@ -1107,20 +939,12 @@ impl Mini {
         let now_place = Place::current(ctx);
         let frame = ctx.input(|i| {
             let vp = i.viewport();
-            vp.outer_rect
-                .zip(vp.inner_rect)
-                .map_or(Vec2::ZERO, |(o, i)| o.size() - i.size())
+            vp.outer_rect.zip(vp.inner_rect).map_or(Vec2::ZERO, |(o, i)| o.size() - i.size())
         });
         // The pill has no frame of its own, on any system.
-        let frame = if to_mini && pill_now() {
-            Vec2::ZERO
-        } else {
-            frame
-        };
+        let frame = if to_mini && pill_now() { Vec2::ZERO } else { frame };
         if pill_now() {
-            ctx.send_viewport_cmd(ViewportCommand::Decorations(
-                !to_mini && !titlebar::custom(),
-            ));
+            ctx.send_viewport_cmd(ViewportCommand::Decorations(!to_mini && !titlebar::custom()));
             self.shape = None;
             crate::fullscreen::set_window_shape(None);
         }
@@ -1129,15 +953,8 @@ impl Mini {
             let target = match (self.place(), now_place) {
                 // Test runs stay off-screen, where they are; YTM_MINI_W tries other widths.
                 (_, Some(here)) if std::env::var_os("YTM_BACKGROUND").is_some() => {
-                    let w = std::env::var("YTM_MINI_W")
-                        .ok()
-                        .and_then(|w| w.parse().ok())
-                        .unwrap_or(mini_size().x);
-                    clamp_size(Place {
-                        w,
-                        h: mini_size().y,
-                        ..here
-                    })
+                    let w = std::env::var("YTM_MINI_W").ok().and_then(|w| w.parse().ok()).unwrap_or(mini_size().x);
+                    clamp_size(Place { w, h: mini_size().y, ..here })
                 }
                 (Some(p), _) if self.visible(p, frame) => p,
                 (_, here) => {
@@ -1164,8 +981,7 @@ impl Mini {
                 // Its monitor is gone: its size, in the middle of the strip's monitor.
                 full => {
                     let zoom = ctx.zoom_factor();
-                    let size =
-                        full.map_or(Vec2::from(crate::DEFAULT_SIZE), |(p, _)| p.size_at(zoom));
+                    let size = full.map_or(Vec2::from(crate::DEFAULT_SIZE), |(p, _)| p.size_at(zoom));
                     let max = full.is_some_and(|(_, max)| max);
                     match ((self.screens.work_area)(), now_place) {
                         (Some(area), Some(here)) => {
@@ -1189,9 +1005,7 @@ impl Mini {
     /// could carry it onto another monitor before the move), then the size.
     fn go(&mut self, ctx: &egui::Context, target: Place, maximize: bool, mini: bool) -> Step {
         let ppp = ctx.pixels_per_point();
-        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(
-            pos2(target.x, target.y) / ppp,
-        ));
+        ctx.send_viewport_cmd(ViewportCommand::OuterPosition(pos2(target.x, target.y) / ppp));
         self.limits(ctx, mini);
         let scale = ctx.input(|i| i.viewport().native_pixels_per_point);
         if scale.is_some_and(|s| (s - target.scale).abs() >= 0.01) && !maximize {
@@ -1214,14 +1028,7 @@ impl Mini {
             ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(VIDEO_MIN));
             ctx.send_viewport_cmd(ViewportCommand::MaxInnerSize(VIDEO_MAX));
         } else if mini {
-            let ((min, max), h) = (
-                width_limits(),
-                if self.tall {
-                    CARD_WINDOW.y
-                } else {
-                    mini_size().y
-                },
-            );
+            let ((min, max), h) = (width_limits(), if self.tall { CARD_WINDOW.y } else { mini_size().y });
             ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(vec2(min, h)));
             ctx.send_viewport_cmd(ViewportCommand::MaxInnerSize(vec2(max, h)));
         } else {
@@ -1245,15 +1052,11 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
 
     let track = app.current().cloned();
     let pad = 12.0;
-    let art = Rect::from_min_size(
-        r.min + Vec2::splat(pad),
-        Vec2::splat(r.height() - 2.0 * pad - 4.0),
-    );
+    let art = Rect::from_min_size(r.min + Vec2::splat(pad), Vec2::splat(r.height() - 2.0 * pad - 4.0));
     match &track {
         Some(t) => paint_cover(ui, art, &t.thumbs, theme::thumb_radius() + 1.0, 1.0),
         None => {
-            ui.painter()
-                .rect_filled(art, theme::thumb_radius() + 1.0, theme::glass_panel(0.08));
+            ui.painter().rect_filled(art, theme::thumb_radius() + 1.0, theme::glass_panel(0.08));
             icon_at(ui, art.center(), icon::MUSIC, 28.0, theme::text_faint());
         }
     }
@@ -1263,145 +1066,59 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
     let x1 = r.right() - 10.0;
     let text_w = (x1 - x0).max(20.0);
     let (title, artists) = match &track {
-        Some(t) => (
-            t.title.clone(),
-            t.artists
-                .iter()
-                .map(|a| a.name.as_str())
-                .collect::<Vec<_>>()
-                .join(", "),
-        ),
-        None => (
-            crate::tr!("player-nothing-playing").to_owned(),
-            String::new(),
-        ),
+        Some(t) => (t.title.clone(), t.artists.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ")),
+        None => (crate::tr!("player-nothing-playing").to_owned(), String::new()),
     };
     let explicit = track.as_ref().is_some_and(|t| t.explicit);
-    let tr = super::widgets::title_at(
-        ui,
-        pos2(x0, art.top() + 1.0),
-        &title,
-        explicit,
-        theme::semibold(14.5),
-        theme::text(),
-        text_w,
-    );
+    let tr = super::widgets::title_at(ui, pos2(x0, art.top() + 1.0), &title, explicit, theme::semibold(14.5), theme::text(), text_w);
     if let Some(t) = &track {
-        named(
-            ui.interact(tr, ui.scope_id().with("mini-title"), Sense::hover()),
-            &super::widgets::song_name(&t.title, t.explicit),
-        )
-        .on_hover_text(&t.title);
+        named(ui.interact(tr, ui.scope_id().with("mini-title"), Sense::hover()), &super::widgets::song_name(&t.title, t.explicit)).on_hover_text(&t.title);
     }
-    text_at(
-        ui,
-        pos2(x0, art.top() + 22.0),
-        &artists,
-        theme::regular(12.5),
-        theme::text_dim(),
-        text_w,
-    );
+    text_at(ui, pos2(x0, art.top() + 22.0), &artists, theme::regular(12.5), theme::text_dim(), text_w);
 
     // Top right: pin, full window, close. They show while the pointer is on the strip (or
     // one of them has the keyboard), over a backdrop, so the title has the whole width.
     let scope = ui.scope_id();
     // By a key, not the label: the pin's changes, and its focus has to stay.
     let btn_id = move |key: &str| scope.with(("mini-btn", key));
-    let focused = ctx
-        .memory(|m| m.focused())
-        .is_some_and(|f| ["close", "full", "pin"].iter().any(|k| btn_id(k) == f));
-    let over = ctx
-        .input(|i| i.pointer.hover_pos())
-        .is_some_and(|p| r.contains(p));
+    let focused = ctx.memory(|m| m.focused()).is_some_and(|f| ["close", "full", "pin"].iter().any(|k| btn_id(k) == f));
+    let over = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| r.contains(p));
     let reveal = theme::anim_bool(&ctx, "mini-btns", over || focused, 0.15);
     let count = if titlebar::custom() { 3.0 } else { 2.0 };
-    let backdrop = Rect::from_min_max(
-        pos2(r.right() - 6.0 - 30.0 * count - 2.0, r.top() + 2.0),
-        pos2(r.right() - 2.0, r.top() + 38.0),
-    );
+    let backdrop = Rect::from_min_max(pos2(r.right() - 6.0 - 30.0 * count - 2.0, r.top() + 2.0), pos2(r.right() - 2.0, r.top() + 38.0));
     // Opaque, so the title under it fades out instead of showing through.
-    let pill = theme::lerp_color(
-        super::shell::base_color(app),
-        if theme::light() {
-            Color32::WHITE
-        } else {
-            Color32::BLACK
-        },
-        0.55,
-    );
-    ui.painter()
-        .rect_filled(backdrop, 9.0, pill.gamma_multiply(reveal));
+    let pill = theme::lerp_color(super::shell::base_color(app), if theme::light() { Color32::WHITE } else { Color32::BLACK }, 0.55);
+    ui.painter().rect_filled(backdrop, 9.0, pill.gamma_multiply(reveal));
     let mut bx = r.right() - 6.0;
-    let mut top_btn =
-        |ui: &mut Ui, glyph: char, key: &str, name: &str, close: bool, on: bool| -> bool {
-            let b = Rect::from_min_size(pos2(bx - 28.0, r.top() + 6.0), Vec2::splat(28.0));
-            bx -= 30.0;
-            let resp = ui.interact(b, btn_id(key), Sense::click());
-            let resp = named(resp, name)
-                .on_hover_text(name)
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
-            let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
-            let down = resp.is_pointer_button_down_on();
-            if h > 0.0 {
-                let fill = if close {
-                    Color32::from_rgb(0xC4, 0x2B, 0x1C).gamma_multiply(h)
-                } else {
-                    theme::glass(if down { 0.16 } else { 0.10 } * h)
-                };
-                ui.painter()
-                    .rect_filled(b, 6.0, fill.gamma_multiply(reveal));
-            }
-            let idle = if on { theme::text() } else { theme::text_dim() };
-            let fg = theme::lerp_color(idle, if close { Color32::WHITE } else { theme::text() }, h);
-            icon_at(
-                ui,
-                b.center(),
-                glyph,
-                if down { 13.0 } else { 14.0 },
-                fg.gamma_multiply(reveal),
-            );
-            if resp.has_focus() {
-                ui.painter().rect_stroke(
-                    b.shrink(1.0),
-                    6.0,
-                    egui::Stroke::new(1.5, theme::text()),
-                    egui::StrokeKind::Inside,
-                );
-            }
-            // Not while still hidden: a quick click there was meant for the strip.
-            resp.clicked() && (reveal > 0.5 || resp.has_focus())
-        };
+    let mut top_btn = |ui: &mut Ui, glyph: char, key: &str, name: &str, close: bool, on: bool| -> bool {
+        let b = Rect::from_min_size(pos2(bx - 28.0, r.top() + 6.0), Vec2::splat(28.0));
+        bx -= 30.0;
+        let resp = ui.interact(b, btn_id(key), Sense::click());
+        let resp = named(resp, name).on_hover_text(name).on_hover_cursor(egui::CursorIcon::PointingHand);
+        let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
+        let down = resp.is_pointer_button_down_on();
+        if h > 0.0 {
+            let fill = if close { Color32::from_rgb(0xC4, 0x2B, 0x1C).gamma_multiply(h) } else { theme::glass(if down { 0.16 } else { 0.10 } * h) };
+            ui.painter().rect_filled(b, 6.0, fill.gamma_multiply(reveal));
+        }
+        let idle = if on { theme::text() } else { theme::text_dim() };
+        let fg = theme::lerp_color(idle, if close { Color32::WHITE } else { theme::text() }, h);
+        icon_at(ui, b.center(), glyph, if down { 13.0 } else { 14.0 }, fg.gamma_multiply(reveal));
+        if resp.has_focus() {
+            ui.painter().rect_stroke(b.shrink(1.0), 6.0, egui::Stroke::new(1.5, theme::text()), egui::StrokeKind::Inside);
+        }
+        // Not while still hidden: a quick click there was meant for the strip.
+        resp.clicked() && (reveal > 0.5 || resp.has_focus())
+    };
     // The system's frame has its own close button.
     if titlebar::custom() && top_btn(ui, icon::X, "close", crate::tr!("ui-close"), true, false) {
         close_window(app, &ctx);
     }
-    if top_btn(
-        ui,
-        icon::MAXIMIZE_2,
-        "full",
-        &crate::tr!(
-            "player-with-shortcut",
-            action = crate::tr!("player-full-window"),
-            key = "Ctrl+M"
-        ),
-        false,
-        false,
-    ) {
+    if top_btn(ui, icon::MAXIMIZE_2, "full", &crate::tr!("player-with-shortcut", action = crate::tr!("player-full-window"), key = "Ctrl+M"), false, false) {
         app.actions.push(Action::Mini(false));
     }
     let pinned = app.mini.pinned;
-    if top_btn(
-        ui,
-        if pinned { icon::PIN } else { icon::PIN_OFF },
-        "pin",
-        if pinned {
-            crate::tr!("ui-unpin-window")
-        } else {
-            crate::tr!("settings-keep-on-top")
-        },
-        false,
-        pinned,
-    ) {
+    if top_btn(ui, if pinned { icon::PIN } else { icon::PIN_OFF }, "pin", if pinned { crate::tr!("ui-unpin-window") } else { crate::tr!("settings-keep-on-top") }, false, pinned) {
         app.mini.set_pinned(&ctx, !pinned);
     }
 
@@ -1416,51 +1133,19 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(b));
         widgets::icon_button(&mut child, glyph, 18.0, name, false).clicked()
     };
-    if small(
-        ui,
-        pos2(cx - gap, cy),
-        icon::SKIP_BACK,
-        crate::tr!("ui-previous"),
-    ) && enabled
-    {
+    if small(ui, pos2(cx - gap, cy), icon::SKIP_BACK, crate::tr!("ui-previous")) && enabled {
         app.prev();
     }
-    if small(
-        ui,
-        pos2(cx + gap, cy),
-        icon::SKIP_FORWARD,
-        crate::tr!("ui-next"),
-    ) && enabled
-    {
+    if small(ui, pos2(cx + gap, cy), icon::SKIP_FORWARD, crate::tr!("ui-next")) && enabled {
         app.next();
     }
     let playing = app.playing();
     let pr = Rect::from_center_size(pos2(cx, cy), Vec2::splat(36.0));
-    let presp = named(
-        ui.interact(pr, ui.scope_id().with("mini-play"), Sense::click()),
-        if playing {
-            crate::tr!("ui-pause")
-        } else {
-            crate::tr!("ui-play")
-        },
-    )
-    .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let presp = named(ui.interact(pr, ui.scope_id().with("mini-play"), Sense::click()), if playing { crate::tr!("ui-pause") } else { crate::tr!("ui-play") }).on_hover_cursor(egui::CursorIcon::PointingHand);
     let ph = theme::anim_bool(&ctx, presp.id.with("h"), presp.hovered(), 0.15);
-    let scale = if presp.is_pointer_button_down_on() {
-        0.92
-    } else {
-        1.0 + 0.05 * ph
-    };
+    let scale = if presp.is_pointer_button_down_on() { 0.92 } else { 1.0 + 0.05 * ph };
     let c = pr.center();
-    ui.painter().circle_filled(
-        c,
-        18.0 * scale,
-        if theme::light() {
-            theme::text()
-        } else {
-            Color32::WHITE
-        },
-    );
+    ui.painter().circle_filled(c, 18.0 * scale, if theme::light() { theme::text() } else { Color32::WHITE });
     play_glyph(app, ui, c, 1.0, theme::on_text(), now);
     if presp.clicked() && enabled {
         app.toggle();
@@ -1471,35 +1156,20 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
         let t = &app.playing_track().cloned().unwrap_or_else(|| t.clone());
         let liked = app.heard_liked();
         let lpos = pos2(cx - gap * if show_dislike { 3.0 } else { 2.0 }, cy);
-        let lresp = ui.interact(
-            Rect::from_center_size(lpos, Vec2::splat(32.0)),
-            ui.scope_id().with(("mini-like", &t.id, app.generation)),
-            Sense::click(),
-        );
-        let name = if liked {
-            crate::tr!("ui-unlike")
-        } else {
-            crate::tr!("ui-like")
-        };
+        let lresp = ui.interact(Rect::from_center_size(lpos, Vec2::splat(32.0)), ui.scope_id().with(("mini-like", &t.id, app.generation)), Sense::click());
+        let name = if liked { crate::tr!("ui-unlike") } else { crate::tr!("ui-like") };
         let lresp = named(lresp, name).on_hover_cursor(egui::CursorIcon::PointingHand);
         let gesture = super::ratings::like_gesture(ui, &lresp, (), liked, None);
         let lh = theme::anim_bool(&ctx, lresp.id.with("h"), lresp.hovered(), 0.15);
         let pop = theme::anim_bool(&ctx, ("liked", &t.id), liked, 0.3);
-        ui.painter()
-            .circle_filled(lpos, 16.0, theme::glass(0.1 * lh));
+        ui.painter().circle_filled(lpos, 16.0, theme::glass(0.1 * lh));
         let size = RATING_ICON_SIZE * (1.0 + 0.25 * (pop * std::f32::consts::PI).sin());
-        let outline = theme::lerp_color(
-            theme::lerp_color(theme::text_dim(), theme::text(), lh),
-            theme::RED,
-            pop,
-        );
+        let outline = theme::lerp_color(theme::lerp_color(theme::text_dim(), theme::text(), lh), theme::RED, pop);
         super::ratings::unlike_heart(ui, lpos, size, pop, outline, theme::RED, gesture.progress);
         if gesture.hint {
             super::ratings::unlike_hint(ui, &lresp);
         }
-        if gesture.activate
-            && let Some(action) = app.heard_like_action(!liked)
-        {
+        if gesture.activate && let Some(action) = app.heard_like_action(!liked) {
             app.actions.push(action);
         }
         if show_dislike {
@@ -1511,34 +1181,15 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
     // Volume: click to mute, scroll to change.
     let vol = app.audio.volume();
     let vpos = pos2(cx + 2.0 * gap, cy);
-    let vresp = ui.interact(
-        Rect::from_center_size(vpos, Vec2::splat(32.0)),
-        ui.scope_id().with("mini-vol"),
-        Sense::click(),
-    );
+    let vresp = ui.interact(Rect::from_center_size(vpos, Vec2::splat(32.0)), ui.scope_id().with("mini-vol"), Sense::click());
     let pct = crate::tr!("player-volume-level", percent = (vol * 100.0).round());
-    let vresp = named(vresp, crate::tr!("ui-mute"))
-        .on_hover_text(pct)
-        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let vresp = named(vresp, crate::tr!("ui-mute")).on_hover_text(pct).on_hover_cursor(egui::CursorIcon::PointingHand);
     let vh = theme::anim_bool(&ctx, vresp.id.with("h"), vresp.hovered(), 0.15);
-    ui.painter()
-        .circle_filled(vpos, 16.0, theme::glass(0.1 * vh));
-    let vglyph = if vol == 0.0 {
-        icon::VOLUME_X
-    } else if vol < 0.5 {
-        icon::VOLUME_1
-    } else {
-        icon::VOLUME_2
-    };
-    icon_at(
-        ui,
-        vpos,
-        vglyph,
-        17.0,
-        theme::lerp_color(theme::text_dim(), theme::text(), vh),
-    );
+    ui.painter().circle_filled(vpos, 16.0, theme::glass(0.1 * vh));
+    let vglyph = if vol == 0.0 { icon::VOLUME_X } else if vol < 0.5 { icon::VOLUME_1 } else { icon::VOLUME_2 };
+    icon_at(ui, vpos, vglyph, 17.0, theme::lerp_color(theme::text_dim(), theme::text(), vh));
     if vresp.hovered() {
-        let scroll = ui.input(|i| i.smooth_scroll_delta.y);
+        let scroll = super::autoscroll::wheel_y(ui);
         if scroll != 0.0 {
             app.audio.set_volume((vol + scroll / 600.0).clamp(0.0, 1.0));
         }
@@ -1552,22 +1203,11 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
 
 /// What's on the play button, `k` times the strip's size: play, pause or a spinner.
 fn play_glyph(app: &App, ui: &Ui, c: Pos2, k: f32, glyph: Color32, now: f64) {
-    let morph = theme::anim_bool(
-        ui.ctx(),
-        "mini-play-morph",
-        app.playing() || app.buffering,
-        0.18,
-    );
+    let morph = theme::anim_bool(ui.ctx(), "mini-play-morph", app.playing() || app.buffering, 0.18);
     if app.buffering {
         let a = now as f32 * 6.0;
-        let pts = (0..20)
-            .map(|i| c + vec2((a + i as f32 * 0.22).cos(), (a + i as f32 * 0.22).sin()) * 7.0 * k)
-            .collect();
-        ui.painter()
-            .add(egui::Shape::Path(egui::epaint::PathShape::line(
-                pts,
-                egui::epaint::PathStroke::new(2.0, glyph),
-            )));
+        let pts = (0..20).map(|i| c + vec2((a + i as f32 * 0.22).cos(), (a + i as f32 * 0.22).sin()) * 7.0 * k).collect();
+        ui.painter().add(egui::Shape::Path(egui::epaint::PathShape::line(pts, egui::epaint::PathStroke::new(2.0, glyph))));
         ui.ctx().request_repaint_after(Duration::from_millis(33));
     } else if morph > 0.5 {
         widgets::pause_bars(ui, c, 6.5 * k * (2.0 * morph - 1.0).max(0.4), glyph);
@@ -1618,25 +1258,13 @@ pub fn pill(app: &mut App, ui: &mut Ui, now: f64) {
     }
     let low = app.mini.lifted;
     let width_id = egui::Id::unique("pill-width");
-    let was = ctx
-        .data(|d| d.get_temp::<f32>(width_id))
-        .unwrap_or(PILL_REST);
-    let over = ctx
-        .input(|i| i.pointer.hover_pos())
-        .is_some_and(|p| pill_rect(r, was, low).contains(p));
+    let was = ctx.data(|d| d.get_temp::<f32>(width_id)).unwrap_or(PILL_REST);
+    let over = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| pill_rect(r, was, low).contains(p));
     // The keyboard opens it too, or Tab would land on buttons nobody can see.
-    let focused = ctx.memory(|m| m.focused()).is_some_and(|f| {
-        ["prev", "play", "next", "lyrics", "card", "close"]
-            .iter()
-            .any(|k| pill_btn(k) == f)
-    });
+    let focused = ctx.memory(|m| m.focused()).is_some_and(|f| ["prev", "play", "next", "lyrics", "card", "close"].iter().any(|k| pill_btn(k) == f));
     let active = over || focused || card_on;
     // A toast takes the text's place, with the pill opened for the room, until it's pointed at.
-    let toast = app
-        .toast
-        .as_ref()
-        .filter(|_| !active)
-        .map(|(msg, _)| msg.clone());
+    let toast = app.toast.as_ref().filter(|_| !active).map(|(msg, _)| msg.clone());
     if app.toast.is_some() {
         ctx.request_repaint_after(Duration::from_millis(500));
     }
@@ -1645,20 +1273,12 @@ pub fn pill(app: &mut App, ui: &mut Ui, now: f64) {
     let extended = app.mini.lyrics && app.mini.pill_extended;
     // Unison's credit opens it too, so the submitter's name fits.
     let credit = app.mini.lyrics && pill_credit(app).is_some();
-    let open = theme::anim_bool(
-        &ctx,
-        "pill-open",
-        active || toast.is_some() || extended || credit,
-        0.18,
-    );
+    let open = theme::anim_bool(&ctx, "pill-open", active || toast.is_some() || extended || credit, 0.18);
     let reveal = theme::anim_bool(&ctx, "pill-buttons", active, 0.18);
     let width = egui::lerp(PILL_REST..=PILL_OPEN, open);
     ctx.data_mut(|d| d.insert_temp(width_id, width));
     let (small, card) = (pill_rect(r, width, low), card_rect(r));
-    let rect = Rect::from_min_max(
-        small.min.lerp(card.min, grow),
-        small.max.lerp(card.max, grow),
-    );
+    let rect = Rect::from_min_max(small.min.lerp(card.min, grow), small.max.lerp(card.max, grow));
     let radius = egui::lerp(PILL_HEIGHT / 2.0..=CARD_RADIUS, grow);
     app.mini.shape_to(&ctx, rect, radius);
 
@@ -1670,45 +1290,28 @@ pub fn pill(app: &mut App, ui: &mut Ui, now: f64) {
     if app.mini.card && wait > 0.0 {
         ctx.request_repaint_after(Duration::from_secs_f64(wait));
     }
-    let settled = if grow < 0.5 {
-        grow <= 0.0
-    } else {
-        app.mini.card && grow >= 0.99 && wait <= 0.0
-    };
+    let settled = if grow < 0.5 { grow <= 0.0 } else { app.mini.card && grow >= 0.99 && wait <= 0.0 };
     let mut back = ui.new_child(egui::UiBuilder::new().max_rect(rect));
     if !settled {
         back.disable();
     }
     let drag = titlebar::drag_strip(&back, rect, "mini");
-    let name = app.current().map_or_else(
-        || crate::tr!("player-nothing-playing").to_owned(),
-        |t| widgets::song_name(&t.title, t.explicit).into_owned(),
-    );
+    let name = app.current().map_or_else(|| crate::tr!("player-nothing-playing").to_owned(), |t| widgets::song_name(&t.title, t.explicit).into_owned());
     if named(drag, &name).double_clicked() {
         app.actions.push(Action::Mini(false));
     }
-    ui.painter()
-        .rect_filled(rect, radius, super::shell::base_color(app));
+    ui.painter().rect_filled(rect, radius, super::shell::base_color(app));
     // The cover, full-bleed under everything the card draws: cropped to fill, dimmed the
     // theme's way so the normal lyrics and controls keep their colours over it. The blur
     // index blends the sharp cover with the app's blurred cover art.
     if app.mini.cover_bg && grow > 0.5 {
         // Use the still cover behind the card. The blur slider blends two layers at
         // paint time, so all its positions share the same blurred texture.
-        let covered = app
-            .art_key
-            .as_deref()
-            .filter(|id| Some(*id) == app.current_id())
-            .zip(app.track_art.as_ref());
+        let covered = app.art_key.as_deref().filter(|id| Some(*id) == app.current_id()).zip(app.track_art.as_ref());
         match covered {
             Some((id, art)) if app.mini.cover_tex.as_ref().is_none_or(|(key, _)| key != id) => {
-                let image = egui::ColorImage::from_rgba_unmultiplied(
-                    [crate::art::SIZE as usize; 2],
-                    &art.rgba,
-                );
-                let tex =
-                    ui.ctx()
-                        .load_texture("mini-cover-blur", image, egui::TextureOptions::LINEAR);
+                let image = egui::ColorImage::from_rgba_unmultiplied([crate::art::SIZE as usize; 2], &art.rgba);
+                let tex = ui.ctx().load_texture("mini-cover-blur", image, egui::TextureOptions::LINEAR);
                 app.mini.cover_tex = Some((id.to_owned(), tex));
             }
             None => app.mini.cover_changed(),
@@ -1724,54 +1327,26 @@ pub fn pill(app: &mut App, ui: &mut Ui, now: f64) {
                 if let Some((_, tex)) = &app.mini.cover_tex {
                     // The 64×64 backdrop art, cropped to the card's shape like the cover.
                     let aspect = card.width() / card.height().max(1.0);
-                    let size = if aspect >= 1.0 {
-                        vec2(1.0, 1.0 / aspect)
-                    } else {
-                        vec2(aspect, 1.0)
-                    };
+                    let size = if aspect >= 1.0 { vec2(1.0, 1.0 / aspect) } else { vec2(aspect, 1.0) };
                     let uv = Rect::from_center_size(pos2(0.5, 0.5), size);
-                    egui::Image::from_texture(tex)
-                        .uv(uv)
-                        .tint(Color32::WHITE)
-                        .paint_at(&art, card);
+                    egui::Image::from_texture(tex).uv(uv).tint(Color32::WHITE).paint_at(&art, card);
                 }
                 // The sharp cover over it: at blur 0 it covers the blurred layer whole;
                 // higher indices let more of the blur through.
-                let sharp = if app.mini.cover_tex.is_some() {
-                    1.0 - blur
-                } else {
-                    1.0
-                };
+                let sharp = if app.mini.cover_tex.is_some() { 1.0 - blur } else { 1.0 };
                 if sharp > 0.001 {
-                    let tint = if theme::light() {
-                        Color32::from_gray(224)
-                    } else {
-                        Color32::from_gray(140)
-                    };
+                    let tint = if theme::light() { Color32::from_gray(224) } else { Color32::from_gray(140) };
                     widgets::paint_cover_fill(&art, card, &t.thumbs, tint.gamma_multiply(sharp));
                 }
-                let scrim = if theme::light() {
-                    theme::with_alpha(Color32::WHITE, 0.5)
-                } else {
-                    theme::shade(0.3)
-                };
+                let scrim = if theme::light() { theme::with_alpha(Color32::WHITE, 0.5) } else { theme::shade(0.3) };
                 ui.painter().rect_filled(rect, radius, scrim);
                 // Fade the whole backdrop (art and scrim) into the card's own colour, so
                 // the opacity is the share of the art in the final background.
-                ui.painter().rect_filled(
-                    rect,
-                    radius,
-                    super::shell::base_color(app).gamma_multiply(1.0 - alpha),
-                );
+                ui.painter().rect_filled(rect, radius, super::shell::base_color(app).gamma_multiply(1.0 - alpha));
             }
         }
     }
-    ui.painter().rect_stroke(
-        rect,
-        radius,
-        egui::Stroke::new(1.0, theme::glass(0.18)),
-        egui::StrokeKind::Inside,
-    );
+    ui.painter().rect_stroke(rect, radius, egui::Stroke::new(1.0, theme::glass(0.18)), egui::StrokeKind::Inside);
 
     // One fades out before the other fades in, inside the shape as it grows.
     let mut inside = ui.new_child(egui::UiBuilder::new().max_rect(rect));
@@ -1798,48 +1373,28 @@ fn pill_btn(key: &str) -> egui::Id {
 /// What's in the pill: the cover in a progress ring, title and artists or a toast, and the
 /// buttons that slide out. `in_card`: the same row sits at the bottom of the card's lyrics.
 #[allow(clippy::too_many_arguments)]
-fn pill_row(
-    app: &mut App,
-    ui: &mut Ui,
-    rect: Rect,
-    reveal: f32,
-    toast: Option<String>,
-    now: f64,
-    in_card: bool,
-    active: bool,
-) {
+fn pill_row(app: &mut App, ui: &mut Ui, rect: Rect, reveal: f32, toast: Option<String>, now: f64, in_card: bool, active: bool) {
     let ctx = ui.ctx().clone();
     // The cover, with how far the song has got around it.
     let track = app.current().cloned();
     let c = pos2(rect.left() + 27.0, rect.center().y);
     let status = app.audio.status.clone();
     let total = song_length(app, track.as_ref());
-    let frac = if total > 0.0 {
-        (status.position_smooth().as_secs_f32() / total).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    ui.painter()
-        .circle_stroke(c, 18.5, egui::Stroke::new(2.0, theme::glass(0.2)));
+    let frac = if total > 0.0 { (status.position_smooth().as_secs_f32() / total).clamp(0.0, 1.0) } else { 0.0 };
+    ui.painter().circle_stroke(c, 18.5, egui::Stroke::new(2.0, theme::glass(0.2)));
     if frac > 0.0 {
         let steps = ((frac * 64.0).ceil() as usize).max(2);
         let pts = (0..=steps).map(|i| {
-            let a = -std::f32::consts::FRAC_PI_2
-                + std::f32::consts::TAU * frac * i as f32 / steps as f32;
+            let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * frac * i as f32 / steps as f32;
             c + vec2(a.cos(), a.sin()) * 18.5
         });
-        ui.painter()
-            .add(egui::Shape::Path(egui::epaint::PathShape::line(
-                pts.collect(),
-                egui::epaint::PathStroke::new(2.0, app.accent_color()),
-            )));
+        ui.painter().add(egui::Shape::Path(egui::epaint::PathShape::line(pts.collect(), egui::epaint::PathStroke::new(2.0, app.accent_color()))));
     }
     let art = Rect::from_center_size(c, Vec2::splat(32.0));
     match &track {
         Some(t) => paint_cover(ui, art, &t.thumbs, 16.0, 1.0),
         None => {
-            ui.painter()
-                .rect_filled(art, 16.0, theme::glass_panel(0.08));
+            ui.painter().rect_filled(art, 16.0, theme::glass_panel(0.08));
             icon_at(ui, c, icon::MUSIC, 15.0, theme::text_faint());
         }
     }
@@ -1853,10 +1408,7 @@ fn pill_row(
     let cy = rect.center().y;
     let (title, artists) = match &track {
         Some(t) => (t.title.clone(), t.artist_line()),
-        None => (
-            crate::tr!("player-nothing-playing").to_owned(),
-            String::new(),
-        ),
+        None => (crate::tr!("player-nothing-playing").to_owned(), String::new()),
     };
     let explicit = track.as_ref().is_some_and(|t| t.explicit);
     // The pill's lyric line: Lucid's look whatever theme the app uses, opening when the
@@ -1864,19 +1416,11 @@ fn pill_row(
     let lyrics_on = app.mini.lyrics && !in_card;
     // Unison's credit takes the title's place once the lyrics are sung, pointer or not.
     let credit = if lyrics_on { pill_credit(app) } else { None };
-    let lyrics_show =
-        lyrics_on && !active && toast.is_none() && app.mini.pill_lyric_live && credit.is_none();
+    let lyrics_show = lyrics_on && !active && toast.is_none() && app.mini.pill_lyric_live && credit.is_none();
     let lyrics_k = theme::anim_bool(&ctx, "pill-lyrics", lyrics_show, 0.22).clamp(0.0, 1.0);
     // With the wide lyrics pill the line gets the extended text area even at rest.
-    let lyric_rest = if lyrics_on && app.mini.pill_extended {
-        PILL_OPEN
-    } else {
-        PILL_REST
-    };
-    let lyric_area = Rect::from_min_max(
-        pos2(rect.right() - lyric_rest + 57.0, rect.top() + 1.0),
-        pos2(rect.right() - 14.0, rect.bottom() - 1.0),
-    );
+    let lyric_rest = if lyrics_on && app.mini.pill_extended { PILL_OPEN } else { PILL_REST };
+    let lyric_area = Rect::from_min_max(pos2(rect.right() - lyric_rest + 57.0, rect.top() + 1.0), pos2(rect.right() - 14.0, rect.bottom() - 1.0));
     if lyrics_on && toast.is_none() && credit.is_none() && (lyrics_k > 0.001 || !active) {
         let shifted = lyric_area.translate(vec2(0.0, (1.0 - lyrics_k) * 18.0));
         let mut lyric_ui = ui.new_child(egui::UiBuilder::new().max_rect(lyric_area));
@@ -1886,51 +1430,20 @@ fn pill_row(
     }
     let details_k = 1.0 - lyrics_k;
     if let Some(msg) = toast {
-        let g = ui
-            .painter()
-            .layout(msg, theme::semibold(13.0), theme::text(), text_w);
-        ui.painter()
-            .galley(pos2(x0, cy - g.size().y / 2.0), g, theme::text());
+        let g = ui.painter().layout(msg, theme::semibold(13.0), theme::text(), text_w);
+        ui.painter().galley(pos2(x0, cy - g.size().y / 2.0), g, theme::text());
     } else if details_k > 0.001 {
         let mut detail_ui = ui.new_child(egui::UiBuilder::new().max_rect(rect));
         detail_ui.multiply_opacity(details_k);
         let dy = -lyrics_k * 18.0;
         if let Some(c) = &credit {
-            let links = super::karaoke::unison_parts(c)
-                .into_iter()
-                .filter_map(|(text, url)| Some((text, url?)));
-            for ((text, url), (y, font, color)) in links.zip([
-                (cy - 17.0, theme::semibold(13.0), theme::text()),
-                (cy + 2.0, theme::regular(11.5), theme::text_dim()),
-            ]) {
-                credit_link(
-                    &detail_ui,
-                    pos2(x0, y + dy),
-                    &text,
-                    &url,
-                    font,
-                    color,
-                    text_w,
-                );
+            let links = super::karaoke::unison_parts(c).into_iter().filter_map(|(text, url)| Some((text, url?)));
+            for ((text, url), (y, font, color)) in links.zip([(cy - 17.0, theme::semibold(13.0), theme::text()), (cy + 2.0, theme::regular(11.5), theme::text_dim())]) {
+                credit_link(&detail_ui, pos2(x0, y + dy), &text, &url, font, color, text_w);
             }
         } else {
-            widgets::title_at(
-                &detail_ui,
-                pos2(x0, cy - 17.0 + dy),
-                &title,
-                explicit,
-                theme::semibold(13.0),
-                theme::text(),
-                text_w,
-            );
-            text_at(
-                &detail_ui,
-                pos2(x0, cy + 2.0 + dy),
-                &artists,
-                theme::regular(11.5),
-                theme::text_dim(),
-                text_w,
-            );
+            widgets::title_at(&detail_ui, pos2(x0, cy - 17.0 + dy), &title, explicit, theme::semibold(13.0), theme::text(), text_w);
+            text_at(&detail_ui, pos2(x0, cy + 2.0 + dy), &artists, theme::regular(11.5), theme::text_dim(), text_w);
         }
     }
 
@@ -1939,74 +1452,29 @@ fn pill_row(
     // lyrics the row is already out and its buttons are live.
     let live = reveal > 0.5 && (!app.mini.card || in_card);
     let button = |ui: &mut Ui, center: Pos2, key: &str, name: &str| -> egui::Response {
-        let sense = if live {
-            Sense::click()
-        } else {
-            Sense::focusable_noninteractive()
-        };
+        let sense = if live { Sense::click() } else { Sense::focusable_noninteractive() };
         // The collapsed pill's mic fits in the gap before the card button with a
         // slightly smaller hit target; the card's capsule keeps the roomier one.
         let hit = if in_card { 28.0 } else { 24.0 };
-        let resp = named(
-            ui.interact(
-                Rect::from_center_size(center, Vec2::splat(hit)),
-                pill_btn(key),
-                sense,
-            ),
-            name,
-        );
+        let resp = named(ui.interact(Rect::from_center_size(center, Vec2::splat(hit)), pill_btn(key), sense), name);
         if resp.has_focus() {
-            ui.painter()
-                .circle_stroke(center, 14.0, egui::Stroke::new(1.5, theme::text()));
+            ui.painter().circle_stroke(center, 14.0, egui::Stroke::new(1.5, theme::text()));
         }
-        if live {
-            resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-        } else {
-            resp
-        }
+        if live { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp }
     };
     let enabled = track.is_some();
     let right = rect.right();
     // Which way it'll open from here, while the window is the pill's.
-    let up = if app.mini.tall {
-        app.mini.up
-    } else {
-        app.mini.opens_up(&ctx)
-    };
-    let mut buttons = vec![
-        (
-            113.0 + shift + extra,
-            icon::SKIP_BACK,
-            "prev",
-            crate::tr!("ui-previous"),
-        ),
-        (
-            47.0 + shift + extra,
-            icon::SKIP_FORWARD,
-            "next",
-            crate::tr!("ui-next"),
-        ),
-        (21.0, icon::X, "close", crate::tr!("ui-close")),
-    ];
+    let up = if app.mini.tall { app.mini.up } else { app.mini.opens_up(&ctx) };
+    let mut buttons = vec![(113.0 + shift + extra, icon::SKIP_BACK, "prev", crate::tr!("ui-previous")), (47.0 + shift + extra, icon::SKIP_FORWARD, "next", crate::tr!("ui-next")), (21.0, icon::X, "close", crate::tr!("ui-close"))];
     if CARD {
-        let (glyph, name) = if in_card {
-            (icon::CHEVRON_UP, crate::tr!("player-less"))
-        } else if up {
-            (icon::CHEVRON_UP, crate::tr!("player-more"))
-        } else {
-            (icon::CHEVRON_DOWN, crate::tr!("player-more"))
-        };
+        let (glyph, name) = if in_card { (icon::CHEVRON_UP, crate::tr!("player-less")) } else if up { (icon::CHEVRON_UP, crate::tr!("player-more")) } else { (icon::CHEVRON_DOWN, crate::tr!("player-more")) };
         buttons.push((47.0, glyph, "card", name));
     }
     if !in_card {
         // Left of the expand chevron: prev, play, next, lyrics, more, close. The mic
         // takes the card button's slot where there is no card button (Linux/macOS).
-        buttons.push((
-            47.0 + shift,
-            icon::MIC_VOCAL,
-            "lyrics",
-            crate::tr!("settings-lyrics"),
-        ));
+        buttons.push((47.0 + shift, icon::MIC_VOCAL, "lyrics", crate::tr!("settings-lyrics")));
     }
     for (dx, glyph, key, name) in buttons {
         let center = pos2(right - dx, cy);
@@ -2016,20 +1484,8 @@ fn pill_row(
             ui.painter().circle_filled(center, 13.0, theme::glass(0.12));
         }
         let active_lyrics = key == "lyrics" && app.mini.lyrics;
-        let color = if active_lyrics {
-            app.accent_color()
-        } else if hot {
-            theme::text()
-        } else {
-            theme::text_dim()
-        };
-        icon_at(
-            ui,
-            center,
-            glyph,
-            if key == "close" { 13.0 } else { 16.0 },
-            color.gamma_multiply(reveal),
-        );
+        let color = if active_lyrics { app.accent_color() } else if hot { theme::text() } else { theme::text_dim() };
+        icon_at(ui, center, glyph, if key == "close" { 13.0 } else { 16.0 }, color.gamma_multiply(reveal));
         if resp.clicked() {
             match key {
                 "prev" if enabled => app.prev(),
@@ -2042,34 +1498,9 @@ fn pill_row(
         }
     }
     let center = pos2(right - 80.0 - shift - extra, cy);
-    let resp = button(
-        ui,
-        center,
-        "play",
-        if app.playing() {
-            crate::tr!("ui-pause")
-        } else {
-            crate::tr!("ui-play")
-        },
-    );
-    ui.painter().circle_filled(
-        center,
-        15.0,
-        if theme::light() {
-            theme::text()
-        } else {
-            Color32::WHITE
-        }
-        .gamma_multiply(reveal),
-    );
-    play_glyph(
-        app,
-        ui,
-        center,
-        0.82,
-        theme::on_text().gamma_multiply(reveal),
-        now,
-    );
+    let resp = button(ui, center, "play", if app.playing() { crate::tr!("ui-pause") } else { crate::tr!("ui-play") });
+    ui.painter().circle_filled(center, 15.0, if theme::light() { theme::text() } else { Color32::WHITE }.gamma_multiply(reveal));
+    play_glyph(app, ui, center, 0.82, theme::on_text().gamma_multiply(reveal), now);
     if resp.clicked() && enabled {
         app.toggle();
     }
@@ -2082,13 +1513,8 @@ fn pill_credit(app: &App) -> Option<crate::lyrics::UnisonCredit> {
     if lyrics.sync == crate::lyrics::Sync::None {
         return None;
     }
-    let pos =
-        app.audio.status.position_smooth().as_secs_f64() - app.audio.status.latency().as_secs_f64();
-    let off = app.lyric_prefs.offset(
-        id,
-        lyrics.provider,
-        lyrics.sync == crate::lyrics::Sync::Word,
-    );
+    let pos = app.audio.status.position_smooth().as_secs_f64() - app.audio.status.lyric_latency().as_secs_f64();
+    let off = app.lyric_prefs.offset(id, lyrics.provider, lyrics.sync == crate::lyrics::Sync::Word);
     credit_due(app, lyrics, pos - off, off).and(lyrics.unison.clone())
 }
 
@@ -2097,52 +1523,29 @@ fn pill_credit(app: &App) -> Option<crate::lyrics::UnisonCredit> {
 /// ends or crossfades away if that comes first. Some: it's due, with the last line's end.
 /// `t` is lyric time: the position less the lyrics' offset `off`.
 fn credit_due(app: &App, lyrics: &crate::lyrics::Lyrics, t: f64, off: f64) -> Option<f64> {
-    lyrics
-        .unison
-        .as_ref()
-        .filter(|_| lyrics.provider.is_unison())?;
+    lyrics.unison.as_ref().filter(|_| lyrics.provider.is_unison())?;
     // The renderer's last sung line, so the card's credits block is the one in focus.
     let last = lyrics.lines.iter().rev().find(|l| !l.instrumental)?;
-    let (start, end) = (
-        f64::from(last.start) / 1000.0,
-        f64::from(last.end()) / 1000.0,
-    );
+    let (start, end) = (f64::from(last.start) / 1000.0, f64::from(last.end()) / 1000.0);
     let len = f64::from(song_length(app, app.current()));
     // As the audio engine crossfades: in real time (more of the song when faster), and
     // only for songs longer than twice the fade.
     let speed = f64::from(app.audio.status.speed());
-    let fade = if app.crossfade {
-        f64::from(app.crossfade_secs) * speed
-    } else {
-        0.0
-    };
+    let fade = if app.crossfade { f64::from(app.crossfade_secs) * speed } else { 0.0 };
     let fade = if len > 2.0 * fade { fade } else { 0.0 };
-    let due = if len > 0.0 {
-        end.min(len - fade - CREDIT_SECS * speed - off).max(start)
-    } else {
-        end
-    };
+    let due = if len > 0.0 { end.min(len - fade - CREDIT_SECS * speed - off).max(start) } else { end };
     (t >= due).then_some(end)
 }
 
 /// One part of Unison's credit in the pill: a link, underlined on hover.
-fn credit_link(
-    ui: &Ui,
-    pos: Pos2,
-    text: &str,
-    url: &str,
-    font: egui::FontId,
-    color: Color32,
-    width: f32,
-) {
+fn credit_link(ui: &Ui, pos: Pos2, text: &str, url: &str, font: egui::FontId, color: Color32, width: f32) {
     let g = widgets::galley(ui, text, font, color, width);
     let r = Rect::from_min_size(pos, g.size());
     let resp = ui.interact(r, ui.scope_id().with(("pill-unison", url)), Sense::click());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, text));
     if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-        ui.painter()
-            .hline(r.x_range(), r.bottom() - 1.0, egui::Stroke::new(1.0, color));
+        ui.painter().hline(r.x_range(), r.bottom() - 1.0, egui::Stroke::new(1.0, color));
     }
     if resp.clicked() {
         ui.ctx().open_url(egui::OpenUrl::new_tab(url));
@@ -2168,22 +1571,11 @@ fn pill_lyrics(app: &mut App, ui: &mut Ui, area: Rect, clip: Rect, now: f64) {
         return;
     }
     let playing = app.playing();
-    let pos =
-        app.audio.status.position_smooth().as_secs_f64() - app.audio.status.latency().as_secs_f64();
-    let pos = app
-        .lyric_clock
-        .tick(pos, playing, now, app.audio.status.speed() as f64);
-    let t = pos
-        - app.lyric_prefs.offset(
-            id,
-            lyrics.provider,
-            lyrics.sync == crate::lyrics::Sync::Word,
-        );
+    let pos = app.audio.status.position_smooth().as_secs_f64() - app.audio.status.lyric_latency().as_secs_f64();
+    let pos = app.lyric_clock.tick(pos, playing, now, app.audio.status.speed() as f64);
+    let t = pos - app.lyric_prefs.offset(id, lyrics.provider, lyrics.sync == crate::lyrics::Sync::Word);
     let t_ms = (t * 1000.0) as i32;
-    let has_line = lyrics
-        .lines
-        .iter()
-        .any(|l| !l.instrumental && !l.text.trim().is_empty() && l.start <= t_ms);
+    let has_line = lyrics.lines.iter().any(|l| !l.instrumental && !l.text.trim().is_empty() && l.start <= t_ms);
     if !has_line {
         app.mini.pill_lyric_live = false;
         return;
@@ -2205,19 +1597,9 @@ fn pill_lyrics(app: &mut App, ui: &mut Ui, area: Rect, clip: Rect, now: f64) {
         // last line, and the lyrics must carry their attribution here too.
         app.mini.pill_lyric_lines = Some(lyrics.clone());
     }
-    let full = app
-        .mini
-        .pill_lyric_lines
-        .as_ref()
-        .expect("the pill's lyrics were cached above");
-    let target_h = if app.mini.pill_lyric_h > 0.0 {
-        (app.mini.pill_lyric_h + 12.0).min(area.height())
-    } else {
-        area.height()
-    };
-    let band_h =
-        ui.ctx()
-            .animate_value_with_time(egui::Id::unique(("pill-lyric-band", key)), target_h, 0.2);
+    let full = app.mini.pill_lyric_lines.as_ref().expect("the pill's lyrics were cached above");
+    let target_h = if app.mini.pill_lyric_h > 0.0 { (app.mini.pill_lyric_h + 12.0).min(area.height()) } else { area.height() };
+    let band_h = ui.ctx().animate_value_with_time(egui::Id::unique(("pill-lyric-band", key)), target_h, 0.2);
     let band = Rect::from_center_size(area.center(), vec2(area.width(), band_h));
     let mut line_ui = ui.new_child(egui::UiBuilder::new().max_rect(area));
     line_ui.set_clip_rect(band.intersect(area).intersect(clip));
@@ -2267,15 +1649,8 @@ fn pill_lyrics(app: &mut App, ui: &mut Ui, area: Rect, clip: Rect, now: f64) {
 /// it), drawn by the same renderer Now playing uses so its word-by-word sweep is kept.
 fn card_lyrics(app: &mut App, ui: &mut Ui, area: Rect, open: f32, now: f64) {
     let message = |ui: &Ui, msg: &str| {
-        let g = widgets::galley(
-            ui,
-            msg,
-            theme::regular(13.0),
-            theme::text_dim(),
-            area.width() - 24.0,
-        );
-        ui.painter()
-            .galley(area.center() - g.size() / 2.0, g, theme::text_dim());
+        let g = widgets::galley(ui, msg, theme::regular(13.0), theme::text_dim(), area.width() - 24.0);
+        ui.painter().galley(area.center() - g.size() / 2.0, g, theme::text_dim());
     };
     let Some((id, set)) = app.lyrics.as_ref() else {
         app.mini.lyric_h = 0.0;
@@ -2307,22 +1682,11 @@ fn card_lyrics(app: &mut App, ui: &mut Ui, area: Rect, open: f32, now: f64) {
         // last line, and the lyrics must carry their attribution here too.
         app.mini.lyric_lines = Some(lyrics.clone());
     }
-    let full = app
-        .mini
-        .lyric_lines
-        .as_ref()
-        .expect("the lyrics were cached above");
+    let full = app.mini.lyric_lines.as_ref().expect("the lyrics were cached above");
     let playing = app.playing();
-    let pos =
-        app.audio.status.position_smooth().as_secs_f64() - app.audio.status.latency().as_secs_f64();
-    let pos = app
-        .lyric_clock
-        .tick(pos, playing, now, app.audio.status.speed() as f64);
-    let off = app.lyric_prefs.offset(
-        id,
-        lyrics.provider,
-        lyrics.sync == crate::lyrics::Sync::Word,
-    );
+    let pos = app.audio.status.position_smooth().as_secs_f64() - app.audio.status.lyric_latency().as_secs_f64();
+    let pos = app.lyric_clock.tick(pos, playing, now, app.audio.status.speed() as f64);
+    let off = app.lyric_prefs.offset(id, lyrics.provider, lyrics.sync == crate::lyrics::Sync::Word);
     let t = pos - off;
     // Unison's credit gets its turn before a crossfade can take the song away.
     let t = credit_due(app, lyrics, t, off).map_or(t, |end| t.max(end + 0.05));
@@ -2331,14 +1695,8 @@ fn card_lyrics(app: &mut App, ui: &mut Ui, area: Rect, open: f32, now: f64) {
     // through during the transition, but at rest only the active line is in the card. With
     // the chrome hidden, the band opens to the whole card and the neighbours show, fading
     // toward its edges like the normal player.
-    let target_h = if app.mini.lyric_h > 0.0 {
-        (app.mini.lyric_h + 12.0).min(area.height())
-    } else {
-        96.0_f32.min(area.height())
-    };
-    let one_h =
-        ui.ctx()
-            .animate_value_with_time(egui::Id::unique(("mini-lyric-band", key)), target_h, 0.2);
+    let target_h = if app.mini.lyric_h > 0.0 { (app.mini.lyric_h + 12.0).min(area.height()) } else { 96.0_f32.min(area.height()) };
+    let one_h = ui.ctx().animate_value_with_time(egui::Id::unique(("mini-lyric-band", key)), target_h, 0.2);
     let band_h = egui::lerp(one_h..=area.height(), open.clamp(0.0, 1.0));
     let band = Rect::from_center_size(area.center(), vec2(area.width(), band_h));
     let mut line_ui = ui.new_child(egui::UiBuilder::new().max_rect(area));
@@ -2381,11 +1739,7 @@ fn card_lyrics(app: &mut App, ui: &mut Ui, area: Rect, open: f32, now: f64) {
     if let Some(s) = out.seek {
         // A line clicked in the card seeks like one in Now playing: leave any reader
         // scrolling behind, and put the line's time on the player's clock.
-        let at = s
-            + app
-                .lyric_prefs
-                .offset(id, full.provider, full.sync == crate::lyrics::Sync::Word)
-            + app.audio.status.latency().as_secs_f64();
+        let at = s + app.lyric_prefs.offset(id, full.provider, full.sync == crate::lyrics::Sync::Word) + app.audio.status.lyric_latency().as_secs_f64();
         app.mini.lyric_view.resume();
         app.actions.push(Action::Seek(at.max(0.0) as f32));
     }
@@ -2402,17 +1756,14 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
     let track = app.current().cloned();
     let enabled = track.is_some();
     let button = |ui: &mut Ui, c: Pos2, glyph: char, size: f32, name: &str, active: bool| -> bool {
-        let mut child = ui.new_child(
-            egui::UiBuilder::new().max_rect(Rect::from_center_size(c, Vec2::splat(size + 16.0))),
-        );
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(Rect::from_center_size(c, Vec2::splat(size + 16.0))));
         widgets::icon_button(&mut child, glyph, size, name, active).clicked()
     };
 
     // In lyrics mode the card can be just the lyrics: its top bar and player controls
     // slide away until the pointer comes back, and a moment after it leaves.
     let lyrics_mode = app.mini.lyrics && enabled;
-    let wants_autohide =
-        lyrics_mode && app.mini.lyrics_autohide && !ctx.input(|i| i.has_touch_screen());
+    let wants_autohide = lyrics_mode && app.mini.lyrics_autohide && !ctx.input(|i| i.has_touch_screen());
     // Only while a line is there to keep the card's company: messages and the lead-in
     // before the first line keep the bars. A song change keeps the old answer for its
     // first frame, so the chrome doesn't flash back in.
@@ -2425,13 +1776,7 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
     let target = !autohide || hovered || lingering || app.toast.is_some();
     // One value drives both bars and the lyric area, so they leave and the line recentres
     // as a single motion. Not auto-hiding, it's held fully out.
-    let chrome = theme::anim_bool(
-        &ctx,
-        "mini-chrome",
-        target,
-        if wants_autohide { 0.32 } else { 0.0 },
-    )
-    .clamp(0.0, 1.0);
+    let chrome = theme::anim_bool(&ctx, "mini-chrome", target, if wants_autohide { 0.32 } else { 0.0 }).clamp(0.0, 1.0);
     // With the chrome out of the way, the lyrics open from the active line to the whole
     // card; hovering closes them again as the bars come back.
     let open = if wants_autohide { 1.0 - chrome } else { 0.0 };
@@ -2452,60 +1797,19 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
         // Where it's playing from (its name opens it in the full window); keep on top, the full
         // window and back to the pill beside it.
         let head = top + 30.0 - (1.0 - chrome) * HEADER_H;
-        if button(
-            ui,
-            pos2(rt - 8.0, head),
-            if app.mini.up {
-                icon::CHEVRON_DOWN
-            } else {
-                icon::CHEVRON_UP
-            },
-            16.0,
-            crate::tr!("player-less"),
-            false,
-        ) {
+        if button(ui, pos2(rt - 8.0, head), if app.mini.up { icon::CHEVRON_DOWN } else { icon::CHEVRON_UP }, 16.0, crate::tr!("player-less"), false) {
             app.mini.set_card(&ctx, false);
         }
-        if button(
-            ui,
-            pos2(rt - 42.0, head),
-            icon::MAXIMIZE_2,
-            14.0,
-            &crate::tr!(
-                "player-with-shortcut",
-                action = crate::tr!("player-full-window"),
-                key = "Ctrl+M"
-            ),
-            false,
-        ) {
+        if button(ui, pos2(rt - 42.0, head), icon::MAXIMIZE_2, 14.0, &crate::tr!("player-with-shortcut", action = crate::tr!("player-full-window"), key = "Ctrl+M"), false) {
             app.actions.push(Action::Mini(false));
         }
         let pinned = app.mini.pinned;
-        if button(
-            ui,
-            pos2(rt - 76.0, head),
-            if pinned { icon::PIN } else { icon::PIN_OFF },
-            14.0,
-            if pinned {
-                crate::tr!("ui-unpin-window")
-            } else {
-                crate::tr!("settings-keep-on-top")
-            },
-            pinned,
-        ) {
+        if button(ui, pos2(rt - 76.0, head), if pinned { icon::PIN } else { icon::PIN_OFF }, 14.0, if pinned { crate::tr!("ui-unpin-window") } else { crate::tr!("settings-keep-on-top") }, pinned) {
             app.mini.set_pinned(&ctx, !pinned);
         }
         let lyrics = app.mini.lyrics;
         let mic = pos2(rt - 110.0, head);
-        if button(
-            ui,
-            mic,
-            icon::MIC_VOCAL,
-            14.0,
-            crate::tr!("settings-lyrics"),
-            lyrics,
-        ) && enabled
-        {
+        if button(ui, mic, icon::MIC_VOCAL, 14.0, crate::tr!("settings-lyrics"), lyrics) && enabled {
             app.mini.lyrics = !lyrics;
         }
         let head_w = rt - 134.0 - l;
@@ -2520,21 +1824,9 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
             ctx.animate_bool_with_time(egui::Id::unique(toast_id), app.toast.is_some(), 0.0);
         }
         let tt = theme::anim_bool(&ctx, toast_id, app.toast.is_some(), 0.2).clamp(0.0, 1.0);
-        if let Some(msg) = ctx
-            .data(|d| d.get_temp::<String>(toast_id))
-            .filter(|_| tt > 0.0)
-        {
-            let g = ui.painter().layout(
-                msg,
-                theme::semibold(13.0),
-                theme::text().gamma_multiply(tt),
-                head_w,
-            );
-            ui.painter().galley(
-                pos2(l, head - g.size().y / 2.0 + 4.0 * (1.0 - tt)),
-                g,
-                theme::text(),
-            );
+        if let Some(msg) = ctx.data(|d| d.get_temp::<String>(toast_id)).filter(|_| tt > 0.0) {
+            let g = ui.painter().layout(msg, theme::semibold(13.0), theme::text().gamma_multiply(tt), head_w);
+            ui.painter().galley(pos2(l, head - g.size().y / 2.0 + 4.0 * (1.0 - tt)), g, theme::text());
         }
         // Faded under the toast, and not clickable once it has mostly taken over.
         let live = tt < 0.5;
@@ -2544,74 +1836,31 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
             let ui = &mut from_ui;
             match app.playing_from() {
                 Some((label, name, target)) => {
-                    text_at(
-                        ui,
-                        pos2(l, head - 16.0),
-                        label,
-                        theme::regular(11.0),
-                        theme::text_faint(),
-                        head_w,
-                    );
-                    let (nr, elided) = widgets::text_at_elided(
-                        ui,
-                        pos2(l, head - 1.0),
-                        &name,
-                        theme::semibold(13.0),
-                        theme::text(),
-                        head_w,
-                    );
+                    text_at(ui, pos2(l, head - 16.0), label, theme::regular(11.0), theme::text_faint(), head_w);
+                    let (nr, elided) = widgets::text_at_elided(ui, pos2(l, head - 1.0), &name, theme::semibold(13.0), theme::text(), head_w);
                     let sense = if live { Sense::click() } else { Sense::hover() };
-                    let resp = named(
-                        ui.interact(nr, ui.scope_id().with("card-from"), sense),
-                        &name,
-                    );
-                    let resp = if live {
-                        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-                    } else {
-                        resp
-                    };
-                    let resp = if elided {
-                        resp.on_hover_text(&name)
-                    } else {
-                        resp
-                    };
+                    let resp = named(ui.interact(nr, ui.scope_id().with("card-from"), sense), &name);
+                    let resp = if live { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp };
+                    let resp = if elided { resp.on_hover_text(&name) } else { resp };
                     if resp.hovered() && live {
-                        ui.painter().hline(
-                            nr.x_range(),
-                            nr.bottom(),
-                            egui::Stroke::new(1.0, theme::text()),
-                        );
+                        ui.painter().hline(nr.x_range(), nr.bottom(), egui::Stroke::new(1.0, theme::text()));
                     }
                     if resp.clicked() {
                         // Liked Music is Library › Songs, where it was played from.
                         let liked = matches!(&target, crate::model::Target::Playlist(id) if id == super::lists::LIKED_MUSIC);
                         app.actions.push(Action::Mini(false));
-                        app.actions.push(if liked {
-                            Action::Go(super::Page::Library(super::LibTab::Songs))
-                        } else {
-                            Action::Open(target)
-                        });
+                        app.actions.push(if liked { Action::Go(super::Page::Library(super::LibTab::Songs)) } else { Action::Open(target) });
                     }
                 }
                 None => {
-                    text_at(
-                        ui,
-                        pos2(l, head - 8.0),
-                        crate::tr!("ui-now-playing"),
-                        theme::semibold(13.0),
-                        theme::text_dim(),
-                        head_w,
-                    );
+                    text_at(ui, pos2(l, head - 8.0), crate::tr!("ui-now-playing"), theme::semibold(13.0), theme::text_dim(), head_w);
                 }
             }
         }
     }
 
     if lyrics_mode {
-        let bar = Rect::from_min_max(
-            pos2(cr.left() + 7.0, cr.bottom() - 12.0 - 56.0),
-            pos2(cr.right() - 7.0, cr.bottom() - 12.0),
-        );
+        let bar = Rect::from_min_max(pos2(cr.left() + 7.0, cr.bottom() - 12.0 - 56.0), pos2(cr.right() - 7.0, cr.bottom() - 12.0));
         // The lyrics take the room the chrome leaves. With it out, equal insets top and
         // bottom put the line being sung at the card's own centre.
         let area_top = egui::lerp(top + HEADER_H..=top + 12.0, 1.0 - chrome);
@@ -2621,17 +1870,8 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
         // The same capsule as the collapsed pill, sliding out the bottom of the card.
         if chrome > 0.001 {
             let bar = bar.translate(vec2(0.0, (1.0 - chrome) * (bar.height() + 16.0)));
-            ui.painter().rect_filled(
-                bar,
-                bar.height() / 2.0,
-                theme::panel(0.4).gamma_multiply(chrome),
-            );
-            ui.painter().rect_stroke(
-                bar,
-                bar.height() / 2.0,
-                egui::Stroke::new(1.0, theme::glass(0.16).gamma_multiply(chrome)),
-                egui::StrokeKind::Inside,
-            );
+            ui.painter().rect_filled(bar, bar.height() / 2.0, theme::panel(0.4).gamma_multiply(chrome));
+            ui.painter().rect_stroke(bar, bar.height() / 2.0, egui::Stroke::new(1.0, theme::glass(0.16).gamma_multiply(chrome)), egui::StrokeKind::Inside);
             let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(bar));
             bar_ui.set_clip_rect(bar.intersect(ui.clip_rect()));
             bar_ui.multiply_opacity(chrome);
@@ -2643,16 +1883,9 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
             pill_row(app, &mut bar_ui, bar, 1.0, None, now, true, true);
         }
         // The right edge sets the volume: no slider in the card's lyrics.
-        let zone = Rect::from_min_max(
-            pos2(cr.right() - 36.0, area_top),
-            pos2(cr.right() - 6.0, area_bottom),
-        );
+        let zone = Rect::from_min_max(pos2(cr.right() - 36.0, area_top), pos2(cr.right() - 6.0, area_bottom));
         let zresp = ui.interact(zone, ui.scope_id().with("card-vol"), Sense::hover());
-        let scroll = if zresp.hovered() {
-            ui.input(|i| i.smooth_scroll_delta.y)
-        } else {
-            0.0
-        };
+        let scroll = if zresp.hovered() { super::autoscroll::wheel_y(ui) } else { 0.0 };
         if scroll != 0.0 {
             let vol = (app.audio.volume() + scroll / 600.0).clamp(0.0, 1.0);
             app.audio.set_volume(vol);
@@ -2661,46 +1894,17 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
         let show = zresp.hovered() || now < app.mini.volume_at;
         if show {
             let vol = app.audio.volume();
-            let alpha = if zresp.hovered() {
-                1.0
-            } else {
-                ((app.mini.volume_at - now) / theme::secs(1.2)).clamp(0.0, 1.0) as f32
-            };
+            let alpha = if zresp.hovered() { 1.0 } else { ((app.mini.volume_at - now) / theme::secs(1.2)).clamp(0.0, 1.0) as f32 };
             // A small percentage at the top of the strip, then the level itself.
             let pct = format!("{}%", (vol * 100.0).round() as u32);
-            let g = widgets::galley(
-                ui,
-                &pct,
-                theme::regular(10.0),
-                theme::text().gamma_multiply(alpha),
-                zone.width(),
-            );
-            let tag = Rect::from_center_size(
-                pos2(zone.center().x, zone.top() + g.size().y / 2.0 + 3.0),
-                g.size() + vec2(6.0, 3.0),
-            );
-            ui.painter()
-                .rect_filled(tag, 3.0, theme::shade(0.75).gamma_multiply(alpha));
-            ui.painter().galley(
-                pos2(
-                    tag.center().x - g.size().x / 2.0,
-                    tag.center().y - g.size().y / 2.0,
-                ),
-                g,
-                theme::text().gamma_multiply(alpha),
-            );
-            let track = Rect::from_min_max(
-                pos2(zone.center().x - 1.5, tag.bottom() + 6.0),
-                pos2(zone.center().x + 1.5, zone.bottom() - 8.0),
-            );
-            ui.painter()
-                .rect_filled(track, 1.5, theme::glass(0.25 * alpha));
-            let fill = Rect::from_min_max(
-                pos2(track.left(), track.bottom() - track.height() * vol),
-                track.max,
-            );
-            ui.painter()
-                .rect_filled(fill, 1.5, theme::with_alpha(app.accent_color(), alpha));
+            let g = widgets::galley(ui, &pct, theme::regular(10.0), theme::text().gamma_multiply(alpha), zone.width());
+            let tag = Rect::from_center_size(pos2(zone.center().x, zone.top() + g.size().y / 2.0 + 3.0), g.size() + vec2(6.0, 3.0));
+            ui.painter().rect_filled(tag, 3.0, theme::shade(0.75).gamma_multiply(alpha));
+            ui.painter().galley(pos2(tag.center().x - g.size().x / 2.0, tag.center().y - g.size().y / 2.0), g, theme::text().gamma_multiply(alpha));
+            let track = Rect::from_min_max(pos2(zone.center().x - 1.5, tag.bottom() + 6.0), pos2(zone.center().x + 1.5, zone.bottom() - 8.0));
+            ui.painter().rect_filled(track, 1.5, theme::glass(0.25 * alpha));
+            let fill = Rect::from_min_max(pos2(track.left(), track.bottom() - track.height() * vol), track.max);
+            ui.painter().rect_filled(fill, 1.5, theme::with_alpha(app.accent_color(), alpha));
             if !zresp.hovered() {
                 ui.ctx().request_repaint_after(Duration::from_millis(100));
             }
@@ -2713,26 +1917,14 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
     match &track {
         Some(t) => paint_cover(ui, art, &t.thumbs, theme::thumb_radius() + 4.0, 1.0),
         None => {
-            ui.painter()
-                .rect_filled(art, theme::thumb_radius() + 4.0, theme::glass_panel(0.08));
+            ui.painter().rect_filled(art, theme::thumb_radius() + 4.0, theme::glass_panel(0.08));
             icon_at(ui, art.center(), icon::MUSIC, 26.0, theme::text_faint());
         }
     }
     // The cover is the card's play/pause: a click there, and again to carry on.
     let art_hit = ui.interact(art, ui.scope_id().with("card-art"), Sense::click());
-    let art_hit = named(
-        art_hit,
-        if app.playing() {
-            crate::tr!("ui-pause")
-        } else {
-            crate::tr!("ui-play")
-        },
-    );
-    let art_hit = if enabled {
-        art_hit.on_hover_cursor(egui::CursorIcon::PointingHand)
-    } else {
-        art_hit
-    };
+    let art_hit = named(art_hit, if app.playing() { crate::tr!("ui-pause") } else { crate::tr!("ui-play") });
+    let art_hit = if enabled { art_hit.on_hover_cursor(egui::CursorIcon::PointingHand) } else { art_hit };
     if art_hit.clicked() && enabled {
         app.toggle();
     }
@@ -2741,48 +1933,15 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
     let text_w = (rt - if show_dislike { 68.0 } else { 34.0 } - x0).max(20.0);
     match &track {
         Some(t) => {
-            let tr = widgets::title_at(
-                ui,
-                pos2(x0, art.top() + 6.0),
-                &t.title,
-                t.explicit,
-                theme::semibold(15.0),
-                theme::text(),
-                text_w,
-            );
-            named(
-                ui.interact(tr, ui.scope_id().with("card-title"), Sense::hover()),
-                &widgets::song_name(&t.title, t.explicit),
-            )
-            .on_hover_text(&t.title);
-            text_at(
-                ui,
-                pos2(x0, art.top() + 27.0),
-                &t.artist_line(),
-                theme::regular(12.5),
-                theme::text_dim(),
-                text_w,
-            );
+            let tr = widgets::title_at(ui, pos2(x0, art.top() + 6.0), &t.title, t.explicit, theme::semibold(15.0), theme::text(), text_w);
+            named(ui.interact(tr, ui.scope_id().with("card-title"), Sense::hover()), &widgets::song_name(&t.title, t.explicit)).on_hover_text(&t.title);
+            text_at(ui, pos2(x0, art.top() + 27.0), &t.artist_line(), theme::regular(12.5), theme::text_dim(), text_w);
             if let Some(album) = &t.album {
-                text_at(
-                    ui,
-                    pos2(x0, art.top() + 45.0),
-                    &album.name,
-                    theme::regular(12.0),
-                    theme::text_faint(),
-                    text_w,
-                );
+                text_at(ui, pos2(x0, art.top() + 45.0), &album.name, theme::regular(12.0), theme::text_faint(), text_w);
             }
         }
         None => {
-            text_at(
-                ui,
-                pos2(x0, art.center().y - 9.0),
-                crate::tr!("player-nothing-playing"),
-                theme::semibold(15.0),
-                theme::text_dim(),
-                text_w,
-            );
+            text_at(ui, pos2(x0, art.center().y - 9.0), crate::tr!("player-nothing-playing"), theme::semibold(15.0), theme::text_dim(), text_w);
         }
     }
     if let Some(t) = &track {
@@ -2790,35 +1949,20 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
         let t = &app.playing_track().cloned().unwrap_or_else(|| t.clone());
         let liked = app.heard_liked();
         let lpos = pos2(rt - if show_dislike { 44.0 } else { 8.0 }, art.center().y);
-        let lresp = ui.interact(
-            Rect::from_center_size(lpos, Vec2::splat(32.0)),
-            ui.scope_id().with(("card-like", &t.id, app.generation)),
-            Sense::click(),
-        );
-        let name = if liked {
-            crate::tr!("ui-unlike")
-        } else {
-            crate::tr!("ui-like")
-        };
+        let lresp = ui.interact(Rect::from_center_size(lpos, Vec2::splat(32.0)), ui.scope_id().with(("card-like", &t.id, app.generation)), Sense::click());
+        let name = if liked { crate::tr!("ui-unlike") } else { crate::tr!("ui-like") };
         let lresp = named(lresp, name).on_hover_cursor(egui::CursorIcon::PointingHand);
         let gesture = super::ratings::like_gesture(ui, &lresp, (), liked, None);
         let lh = theme::anim_bool(&ctx, lresp.id.with("h"), lresp.hovered(), 0.15);
         let pop = theme::anim_bool(&ctx, ("liked", &t.id), liked, 0.3);
-        ui.painter()
-            .circle_filled(lpos, 16.0, theme::glass(0.1 * lh));
+        ui.painter().circle_filled(lpos, 16.0, theme::glass(0.1 * lh));
         let size = RATING_ICON_SIZE * (1.0 + 0.25 * (pop * std::f32::consts::PI).sin());
-        let outline = theme::lerp_color(
-            theme::lerp_color(theme::text_dim(), theme::text(), lh),
-            theme::RED,
-            pop,
-        );
+        let outline = theme::lerp_color(theme::lerp_color(theme::text_dim(), theme::text(), lh), theme::RED, pop);
         super::ratings::unlike_heart(ui, lpos, size, pop, outline, theme::RED, gesture.progress);
         if gesture.hint {
             super::ratings::unlike_hint(ui, &lresp);
         }
-        if gesture.activate
-            && let Some(action) = app.heard_like_action(!liked)
-        {
+        if gesture.activate && let Some(action) = app.heard_like_action(!liked) {
             app.actions.push(action);
         }
         if show_dislike {
@@ -2827,51 +1971,22 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
         }
     }
 
-    card_seek(
-        app,
-        ui,
-        Rect::from_min_max(pos2(l, top + 146.0), pos2(rt, top + 146.0)),
-        track.as_ref(),
-    );
+    card_seek(app, ui, Rect::from_min_max(pos2(l, top + 146.0), pos2(rt, top + 146.0)), track.as_ref());
 
     // Shuffle, previous, play, next, repeat.
     let cy = top + 192.0;
     let cx = cr.center().x;
     let spos = pos2(cx - 104.0, cy);
-    if button(
-        ui,
-        spos,
-        icon::SHUFFLE,
-        16.0,
-        crate::tr!("ui-shuffle"),
-        app.queue.shuffled(),
-    ) {
+    if button(ui, spos, icon::SHUFFLE, 16.0, crate::tr!("ui-shuffle"), app.queue.shuffled()) {
         app.toggle_shuffle();
     }
     if app.queue.shuffled() {
-        ui.painter()
-            .circle_filled(spos + vec2(0.0, 15.0), 2.0, app.accent_color());
+        ui.painter().circle_filled(spos + vec2(0.0, 15.0), 2.0, app.accent_color());
     }
-    if button(
-        ui,
-        pos2(cx - 54.0, cy),
-        icon::SKIP_BACK,
-        20.0,
-        crate::tr!("ui-previous"),
-        false,
-    ) && enabled
-    {
+    if button(ui, pos2(cx - 54.0, cy), icon::SKIP_BACK, 20.0, crate::tr!("ui-previous"), false) && enabled {
         app.prev();
     }
-    if button(
-        ui,
-        pos2(cx + 54.0, cy),
-        icon::SKIP_FORWARD,
-        20.0,
-        crate::tr!("ui-next"),
-        false,
-    ) && enabled
-    {
+    if button(ui, pos2(cx + 54.0, cy), icon::SKIP_FORWARD, 20.0, crate::tr!("ui-next"), false) && enabled {
         app.next();
     }
     use super::Repeat;
@@ -2885,35 +2000,14 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
         app.queue.repeat = app.queue.repeat.next();
     }
     if rep_on {
-        ui.painter()
-            .circle_filled(rpos + vec2(0.0, 15.0), 2.0, app.accent_color());
+        ui.painter().circle_filled(rpos + vec2(0.0, 15.0), 2.0, app.accent_color());
     }
     let playing = app.playing();
     let pr = Rect::from_center_size(pos2(cx, cy), Vec2::splat(44.0));
-    let presp = named(
-        ui.interact(pr, ui.scope_id().with("card-play"), Sense::click()),
-        if playing {
-            crate::tr!("ui-pause")
-        } else {
-            crate::tr!("ui-play")
-        },
-    )
-    .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let presp = named(ui.interact(pr, ui.scope_id().with("card-play"), Sense::click()), if playing { crate::tr!("ui-pause") } else { crate::tr!("ui-play") }).on_hover_cursor(egui::CursorIcon::PointingHand);
     let ph = theme::anim_bool(&ctx, presp.id.with("h"), presp.hovered(), 0.15);
-    let scale = if presp.is_pointer_button_down_on() {
-        0.92
-    } else {
-        1.0 + 0.05 * ph
-    };
-    ui.painter().circle_filled(
-        pr.center(),
-        22.0 * scale,
-        if theme::light() {
-            theme::text()
-        } else {
-            Color32::WHITE
-        },
-    );
+    let scale = if presp.is_pointer_button_down_on() { 0.92 } else { 1.0 + 0.05 * ph };
+    ui.painter().circle_filled(pr.center(), 22.0 * scale, if theme::light() { theme::text() } else { Color32::WHITE });
     play_glyph(app, ui, pr.center(), 1.15, theme::on_text(), now);
     widgets::focus_ring(ui, &presp, pr, 22.0);
     if presp.clicked() && enabled {
@@ -2923,33 +2017,11 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
     // Volume: the speaker mutes, the slider sets it.
     let vy = top + 232.0;
     let vol = app.audio.volume();
-    let vglyph = if vol == 0.0 {
-        icon::VOLUME_X
-    } else if vol < 0.5 {
-        icon::VOLUME_1
-    } else {
-        icon::VOLUME_2
-    };
-    if button(
-        ui,
-        pos2(l + 6.0, vy),
-        vglyph,
-        16.0,
-        if vol == 0.0 {
-            crate::tr!("ui-unmute")
-        } else {
-            crate::tr!("ui-mute")
-        },
-        false,
-    ) {
+    let vglyph = if vol == 0.0 { icon::VOLUME_X } else if vol < 0.5 { icon::VOLUME_1 } else { icon::VOLUME_2 };
+    if button(ui, pos2(l + 6.0, vy), vglyph, 16.0, if vol == 0.0 { crate::tr!("ui-unmute") } else { crate::tr!("ui-mute") }, false) {
         toggle_mute(app, ui);
     }
-    super::shell::volume_slider(
-        app,
-        ui,
-        Rect::from_min_max(pos2(l + 30.0, vy - 10.0), pos2(rt, vy + 10.0)),
-        "card-vol",
-    );
+    super::shell::volume_slider(app, ui, Rect::from_min_max(pos2(l + 30.0, vy - 10.0), pos2(rt, vy + 10.0)), "card-vol");
 }
 
 /// Mute, keeping the volume to go back to, or go back to it.
@@ -2960,91 +2032,42 @@ pub(super) fn toggle_mute(app: &mut App, ui: &Ui) {
         ui.data_mut(|d| d.insert_temp(stash, vol));
         app.audio.set_volume(0.0);
     } else {
-        app.audio
-            .set_volume(ui.data(|d| d.get_temp::<f32>(stash)).unwrap_or(0.6));
+        app.audio.set_volume(ui.data(|d| d.get_temp::<f32>(stash)).unwrap_or(0.6));
     }
 }
 
 /// The card's seek bar along `line`, with the time so far and the song's length under it.
 fn card_seek(app: &mut App, ui: &mut Ui, line: Rect, track: Option<&crate::model::Track>) {
     let total = song_length(app, track);
-    let pos = app
-        .seek_drag
-        .unwrap_or(app.audio.status.position_smooth().as_secs_f32())
-        .min(total.max(0.0));
-    let resp = ui.interact(
-        line.expand2(vec2(4.0, 9.0)),
-        ui.scope_id().with("card-seek"),
-        Sense::click_and_drag(),
-    );
-    let resp = if total > 0.0 {
-        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-    } else {
-        resp
-    };
+    let pos = app.seek_drag.unwrap_or(app.audio.status.position_smooth().as_secs_f32()).min(total.max(0.0));
+    let resp = ui.interact(line.expand2(vec2(4.0, 9.0)), ui.scope_id().with("card-seek"), Sense::click_and_drag());
+    let resp = if total > 0.0 { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp };
     resp.widget_info(|| egui::WidgetInfo::slider(total > 0.0, pos as f64, crate::tr!("ui-seek")));
     app.seek_wheel.hover(&resp);
-    let h = theme::anim_bool(
-        ui.ctx(),
-        "card-seek-h",
-        total > 0.0 && (resp.hovered() || resp.dragged()),
-        0.15,
-    );
+    let h = theme::anim_bool(ui.ctx(), "card-seek-h", total > 0.0 && (resp.hovered() || resp.dragged()), 0.15);
     let thick = 4.0 + 2.0 * h;
     let bar = Rect::from_center_size(line.center(), vec2(line.width(), thick));
-    ui.painter()
-        .rect_filled(bar, thick / 2.0, theme::glass(0.18));
+    ui.painter().rect_filled(bar, thick / 2.0, theme::glass(0.18));
     let frac = if total > 0.0 { pos / total } else { 0.0 };
     let fill = Rect::from_min_size(bar.min, vec2(bar.width() * frac, thick));
-    ui.painter()
-        .rect_filled(fill, thick / 2.0, app.accent_color());
+    ui.painter().rect_filled(fill, thick / 2.0, app.accent_color());
     super::ab_loop::paint_loop(app, ui, bar, total, pos, thick / 2.0, theme::text());
     super::ab_loop::loop_menu(app, ui, &resp, bar, total, pos);
     if h > 0.0 {
-        ui.painter()
-            .circle_filled(pos2(fill.right(), bar.center().y), 6.0 * h, theme::text());
+        ui.painter().circle_filled(pos2(fill.right(), bar.center().y), 6.0 * h, theme::text());
     }
     let font = theme::regular(11.0);
-    widgets::time_at(
-        ui,
-        pos2(bar.left(), bar.bottom() + 7.0),
-        egui::Align2::LEFT_TOP,
-        &fmt_time(pos as u32),
-        font.clone(),
-        theme::text_faint(),
-    );
-    let g = widgets::time_galley(
-        ui,
-        &super::fmt_end(pos, total, app.time_left),
-        font.clone(),
-        theme::text_faint(),
-    );
+    widgets::time_at(ui, pos2(bar.left(), bar.bottom() + 7.0), egui::Align2::LEFT_TOP, &fmt_time(pos as u32), font.clone(), theme::text_faint());
+    let g = widgets::time_galley(ui, &super::fmt_end(pos, total, app.time_left), font.clone(), theme::text_faint());
     let r = Rect::from_min_size(pos2(bar.right() - g.size().x, bar.bottom() + 7.0), g.size());
     // With no length yet there's no time left to show: just the 0:00.
     if total > 0.0 {
         // As wide as it gets (all the time left), so a second click doesn't land on the card
         // (a double click there opens the main window).
-        let w = widgets::time_galley(
-            ui,
-            &super::fmt_end(0.0, total, true),
-            font,
-            theme::text_faint(),
-        )
-        .size()
-        .x;
+        let w = widgets::time_galley(ui, &super::fmt_end(0.0, total, true), font, theme::text_faint()).size().x;
         // Below the seek line's own hit, so a click just under its end still seeks.
-        let hit = Rect::from_min_max(
-            pos2(bar.right() - w, r.top().max(resp.rect.bottom())),
-            r.max,
-        );
-        widgets::time_toggle(
-            ui,
-            hit,
-            r.min,
-            g,
-            [theme::text_faint(), theme::text()],
-            &mut app.time_left,
-        );
+        let hit = Rect::from_min_max(pos2(bar.right() - w, r.top().max(resp.rect.bottom())), r.max);
+        widgets::time_toggle(ui, hit, r.min, g, [theme::text_faint(), theme::text()], &mut app.time_left);
     } else {
         ui.painter().galley(r.min, g, theme::text_faint());
     }
@@ -3074,73 +2097,43 @@ pub fn video_pip(app: &mut App, ui: &mut Ui, now: f64) {
     ui.painter().rect_filled(r, 0.0, Color32::BLACK);
     let track = app.current().cloned();
     let video = app.shown_video().cloned();
-    let frame = video
-        .as_ref()
-        .and_then(|t| super::nowplaying::video_frame(app, &ctx, t));
+    let frame = video.as_ref().and_then(|t| super::nowplaying::video_frame(app, &ctx, t));
     // The window takes its shape (see `keep_shape`); a song without a video leaves it be.
-    app.mini.video_shape = frame
-        .as_ref()
-        .map(|tex| tex.size_vec2())
-        .filter(|s| s.x > 0.0 && s.y > 0.0)
-        .map(|s| s.x / s.y);
+    app.mini.video_shape = frame.as_ref().map(|tex| tex.size_vec2()).filter(|s| s.x > 0.0 && s.y > 0.0).map(|s| s.x / s.y);
     match (&frame, &video, &track) {
         (Some(tex), _, _) => {
             let size = tex.size_vec2();
             let fit = size * (r.width() / size.x).min(r.height() / size.y);
-            egui::Image::from_texture((tex.id(), fit))
-                .paint_at(ui, Rect::from_center_size(r.center(), fit));
+            egui::Image::from_texture((tex.id(), fit)).paint_at(ui, Rect::from_center_size(r.center(), fit));
         }
         (None, Some(v), _) => {
             let fit = vec2(16.0, 9.0) * (r.width() / 16.0).min(r.height() / 9.0);
-            super::nowplaying::video_placeholder(
-                ui,
-                Rect::from_center_size(r.center(), fit),
-                v,
-                0.0,
-            );
+            super::nowplaying::video_placeholder(ui, Rect::from_center_size(r.center(), fit), v, 0.0);
         }
-        (None, None, Some(t)) => paint_cover(
-            ui,
-            Rect::from_center_size(r.center(), Vec2::splat(r.height() - 24.0)),
-            &t.thumbs,
-            theme::thumb_radius() + 2.0,
-            1.0,
-        ),
+        (None, None, Some(t)) => paint_cover(ui, Rect::from_center_size(r.center(), Vec2::splat(r.height() - 24.0)), &t.thumbs, theme::thumb_radius() + 2.0, 1.0),
         (None, None, None) => icon_at(ui, r.center(), icon::MUSIC, 32.0, theme::text_faint()),
     }
 
     // The controls, while pointed at (or one has the keyboard).
     let keys = ["prev", "play", "next", "pin", "full", "close"];
     let btn_id = |key: &str| egui::Id::unique(("pip-btn", key));
-    let focused = ctx
-        .memory(|m| m.focused())
-        .is_some_and(|f| keys.iter().any(|k| btn_id(k) == f));
-    let over = ctx
-        .input(|i| i.pointer.hover_pos())
-        .is_some_and(|p| r.contains(p));
+    let focused = ctx.memory(|m| m.focused()).is_some_and(|f| keys.iter().any(|k| btn_id(k) == f));
+    let over = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|p| r.contains(p));
     let reveal = theme::anim_bool(&ctx, "pip-controls", over || focused, 0.15);
     if reveal <= 0.0 {
         return;
     }
-    ui.painter()
-        .rect_filled(r, 0.0, Color32::from_black_alpha((110.0 * reveal) as u8));
+    ui.painter().rect_filled(r, 0.0, Color32::from_black_alpha((110.0 * reveal) as u8));
     let enabled = track.is_some();
     let btn = |ui: &mut Ui, c: Pos2, side: f32, key: &str, name: &str| -> egui::Response {
         let b = Rect::from_center_size(c, Vec2::splat(side));
-        let resp = named(ui.interact(b, btn_id(key), Sense::click()), name)
-            .on_hover_text(name)
-            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        let resp = named(ui.interact(b, btn_id(key), Sense::click()), name).on_hover_text(name).on_hover_cursor(egui::CursorIcon::PointingHand);
         let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
         if h > 0.0 {
-            ui.painter().circle_filled(
-                c,
-                side / 2.0,
-                Color32::WHITE.gamma_multiply(0.16 * h * reveal),
-            );
+            ui.painter().circle_filled(c, side / 2.0, Color32::WHITE.gamma_multiply(0.16 * h * reveal));
         }
         if resp.has_focus() {
-            ui.painter()
-                .circle_stroke(c, side / 2.0 - 1.0, egui::Stroke::new(1.5, Color32::WHITE));
+            ui.painter().circle_stroke(c, side / 2.0 - 1.0, egui::Stroke::new(1.5, Color32::WHITE));
         }
         resp
     };
@@ -3151,13 +2144,7 @@ pub fn video_pip(app: &mut App, ui: &mut Ui, now: f64) {
     // Previous, play, next, in the middle.
     let c = r.center();
     let gap = (r.width() * 0.16).clamp(48.0, 84.0);
-    let prev = btn(
-        ui,
-        c - vec2(gap, 0.0),
-        44.0,
-        "prev",
-        crate::tr!("ui-previous"),
-    );
+    let prev = btn(ui, c - vec2(gap, 0.0), 44.0, "prev", crate::tr!("ui-previous"));
     icon_at(ui, c - vec2(gap, 0.0), icon::SKIP_BACK, 22.0, white);
     if live(&prev) && enabled {
         app.prev();
@@ -3167,17 +2154,7 @@ pub fn video_pip(app: &mut App, ui: &mut Ui, now: f64) {
     if live(&next) && enabled {
         app.next();
     }
-    let play = btn(
-        ui,
-        c,
-        56.0,
-        "play",
-        if app.playing() {
-            crate::tr!("ui-pause")
-        } else {
-            crate::tr!("ui-play")
-        },
-    );
+    let play = btn(ui, c, 56.0, "play", if app.playing() { crate::tr!("ui-pause") } else { crate::tr!("ui-play") });
     ui.painter().circle_filled(c, 26.0, white);
     play_glyph(app, ui, c, 1.3, Color32::BLACK.gamma_multiply(reveal), now);
     if live(&play) && enabled {
@@ -3195,29 +2172,11 @@ pub fn video_pip(app: &mut App, ui: &mut Ui, now: f64) {
     if titlebar::custom() && corner(ui, icon::X, "close", crate::tr!("ui-close")) {
         close_window(app, &ctx);
     }
-    if corner(
-        ui,
-        icon::MAXIMIZE_2,
-        "full",
-        &crate::tr!(
-            "player-with-shortcut",
-            action = crate::tr!("player-full-window"),
-            key = "Ctrl+M"
-        ),
-    ) {
+    if corner(ui, icon::MAXIMIZE_2, "full", &crate::tr!("player-with-shortcut", action = crate::tr!("player-full-window"), key = "Ctrl+M")) {
         app.actions.push(Action::Mini(false));
     }
     let pinned = app.mini.pinned;
-    if corner(
-        ui,
-        if pinned { icon::PIN } else { icon::PIN_OFF },
-        "pin",
-        if pinned {
-            crate::tr!("ui-unpin-window")
-        } else {
-            crate::tr!("settings-keep-on-top")
-        },
-    ) {
+    if corner(ui, if pinned { icon::PIN } else { icon::PIN_OFF }, "pin", if pinned { crate::tr!("ui-unpin-window") } else { crate::tr!("settings-keep-on-top") }) {
         app.mini.set_pinned(&ctx, !pinned);
     }
 
@@ -3236,50 +2195,25 @@ fn close_window(app: &mut App, ctx: &egui::Context) {
 
 /// The song's length in seconds: its stream's, else what it's listed with, else 0.
 fn song_length(app: &App, track: Option<&crate::model::Track>) -> f32 {
-    app.audio
-        .status
-        .duration()
-        .map(|d| d.as_secs_f32())
-        .or(track.and_then(|t| t.duration).map(|d| d as f32))
-        .unwrap_or(0.0)
+    app.audio.status.duration().map(|d| d.as_secs_f32()).or(track.and_then(|t| t.duration).map(|d| d as f32)).unwrap_or(0.0)
 }
 
 /// A line along the bottom; thicker on hover, with the time under the pointer.
 fn seek_line(app: &mut App, ui: &mut Ui, r: Rect, track: Option<&crate::model::Track>) {
     let status = app.audio.status.clone();
     let total = song_length(app, track);
-    let pos = app
-        .seek_drag
-        .unwrap_or(status.position_smooth().as_secs_f32())
-        .min(total.max(0.0));
+    let pos = app.seek_drag.unwrap_or(status.position_smooth().as_secs_f32()).min(total.max(0.0));
     let hit = Rect::from_min_max(pos2(r.left(), r.bottom() - 10.0), r.max);
-    let resp = ui.interact(
-        hit,
-        ui.scope_id().with("mini-seek"),
-        Sense::click_and_drag(),
-    );
-    let resp = if total > 0.0 {
-        resp.on_hover_cursor(egui::CursorIcon::PointingHand)
-    } else {
-        resp
-    };
+    let resp = ui.interact(hit, ui.scope_id().with("mini-seek"), Sense::click_and_drag());
+    let resp = if total > 0.0 { resp.on_hover_cursor(egui::CursorIcon::PointingHand) } else { resp };
     resp.widget_info(|| egui::WidgetInfo::slider(total > 0.0, pos as f64, crate::tr!("ui-seek")));
     app.seek_wheel.hover(&resp);
-    let h = theme::anim_bool(
-        ui.ctx(),
-        "mini-seek-h",
-        total > 0.0 && (resp.hovered() || resp.dragged()),
-        0.15,
-    );
+    let h = theme::anim_bool(ui.ctx(), "mini-seek-h", total > 0.0 && (resp.hovered() || resp.dragged()), 0.15);
     let thick = 4.0 + 2.0 * h;
     let line = Rect::from_min_max(pos2(r.left(), r.bottom() - thick), r.max);
     ui.painter().rect_filled(line, 0.0, theme::glass(0.2));
     let frac = if total > 0.0 { pos / total } else { 0.0 };
-    ui.painter().rect_filled(
-        Rect::from_min_size(line.min, vec2(line.width() * frac, thick)),
-        0.0,
-        app.accent_color(),
-    );
+    ui.painter().rect_filled(Rect::from_min_size(line.min, vec2(line.width() * frac, thick)), 0.0, app.accent_color());
     super::ab_loop::paint_loop(app, ui, line, total, pos, 0.0, theme::text());
     super::ab_loop::loop_menu(app, ui, &resp, line, total, pos);
     let at = |p: Pos2| ((p.x - r.left()) / r.width()).clamp(0.0, 1.0) * total;
@@ -3292,10 +2226,8 @@ fn seek_line(app: &mut App, ui: &mut Ui, r: Rect, track: Option<&crate::model::T
         let half = g.size().x / 2.0 + 6.0;
         let x = p.x.clamp(r.left() + half + 2.0, r.right() - half - 2.0);
         let bg = Rect::from_center_size(pos2(x, line.top() - 13.0), g.size() + vec2(12.0, 5.0));
-        ui.painter()
-            .rect_filled(bg, 5.0, theme::shade(0.8).gamma_multiply(h));
-        ui.painter()
-            .galley(bg.min + vec2(6.0, 2.5), g, Color32::WHITE.gamma_multiply(h));
+        ui.painter().rect_filled(bg, 5.0, theme::shade(0.8).gamma_multiply(h));
+        ui.painter().galley(bg.min + vec2(6.0, 2.5), g, Color32::WHITE.gamma_multiply(h));
     }
     if total > 0.0
         && let Some(p) = resp.interact_pointer_pos()
@@ -3318,24 +2250,12 @@ mod tests {
     fn picture_in_picture_takes_the_videos_shape_within_its_limits() {
         let wide = 16.0 / 9.0;
         // A 4:3 video in the first 16:9 window: the width stays.
-        assert_eq!(
-            in_shape(4.0 / 3.0, vec2(480.0, 270.0), false, VIDEO_MIN, VIDEO_MAX),
-            vec2(480.0, 360.0)
-        );
+        assert_eq!(in_shape(4.0 / 3.0, vec2(480.0, 270.0), false, VIDEO_MIN, VIDEO_MAX), vec2(480.0, 360.0));
         // Made taller: the height stays.
-        assert_eq!(
-            in_shape(wide, vec2(480.0, 360.0), true, VIDEO_MIN, VIDEO_MAX),
-            vec2(640.0, 360.0)
-        );
+        assert_eq!(in_shape(wide, vec2(480.0, 360.0), true, VIDEO_MIN, VIDEO_MAX), vec2(640.0, 360.0));
         // Never past the limits, in either direction, and still the video's shape.
-        assert_eq!(
-            in_shape(wide, vec2(2000.0, 100.0), false, VIDEO_MIN, VIDEO_MAX),
-            vec2(1280.0, 720.0)
-        );
-        assert_eq!(
-            in_shape(wide, vec2(100.0, 100.0), false, VIDEO_MIN, VIDEO_MAX),
-            vec2(240.0, 135.0)
-        );
+        assert_eq!(in_shape(wide, vec2(2000.0, 100.0), false, VIDEO_MIN, VIDEO_MAX), vec2(1280.0, 720.0));
+        assert_eq!(in_shape(wide, vec2(100.0, 100.0), false, VIDEO_MIN, VIDEO_MAX), vec2(240.0, 135.0));
         // A tall video can't be wider than the tallest window allows.
         let tall = in_shape(9.0 / 16.0, vec2(480.0, 270.0), false, VIDEO_MIN, VIDEO_MAX);
         assert!(tall.y <= VIDEO_MAX.y + 0.01 && (tall.x / tall.y - 9.0 / 16.0).abs() < 0.001);
@@ -3353,16 +2273,10 @@ mod tests {
     fn first_place_is_the_work_areas_corner() {
         let area = Rect::from_min_max(pos2(0.0, 0.0), pos2(2560.0, 1400.0));
         let p = corner_place(area, Vec2::ZERO, 1.0, 1.0);
-        assert_eq!(
-            (p.x, p.y, p.w, p.h),
-            (2560.0 - 400.0 - 16.0, 1400.0 - 112.0 - 16.0, SIZE.x, SIZE.y)
-        );
+        assert_eq!((p.x, p.y, p.w, p.h), (2560.0 - 400.0 - 16.0, 1400.0 - 112.0 - 16.0, SIZE.x, SIZE.y));
         // Scaled: pixels grow with the scale, points don't.
         let p = corner_place(area, vec2(0.0, 0.0), 1.5, 1.0);
-        assert_eq!(
-            (p.x, p.y, p.w),
-            (2560.0 - 600.0 - 24.0, 1400.0 - 168.0 - 24.0, SIZE.x)
-        );
+        assert_eq!((p.x, p.y, p.w), (2560.0 - 600.0 - 24.0, 1400.0 - 168.0 - 24.0, SIZE.x));
         // A second monitor left of the main one has negative coordinates.
         let left = Rect::from_min_max(pos2(-1920.0, 100.0), pos2(0.0, 1140.0));
         let p = corner_place(left, vec2(2.0, 2.0), 1.0, 1.0);
@@ -3373,10 +2287,7 @@ mod tests {
         assert_eq!((p.x, p.y), (10.0, 20.0));
         // Zoomed in, a point is bigger: the strip still ends at the margin.
         let p = corner_place(area, Vec2::ZERO, 1.0, 2.0);
-        assert_eq!(
-            (p.x, p.y, p.zoom),
-            (2560.0 - 800.0 - 16.0, 1400.0 - 224.0 - 16.0, 2.0)
-        );
+        assert_eq!((p.x, p.y, p.zoom), (2560.0 - 800.0 - 16.0, 1400.0 - 224.0 - 16.0, 2.0));
     }
 
     #[test]
@@ -3387,33 +2298,12 @@ mod tests {
         assert_eq!(rest.2, open.2);
         assert!(open.0 < rest.0);
         // The open pill fills its window.
-        assert_eq!(
-            open,
-            (
-                0,
-                0,
-                (PILL_WINDOW.x * ppp).ceil() as i32,
-                (PILL_WINDOW.y * ppp).ceil() as i32,
-                87
-            )
-        );
+        assert_eq!(open, (0, 0, (PILL_WINDOW.x * ppp).ceil() as i32, (PILL_WINDOW.y * ppp).ceil() as i32, 87));
         // The card fills its window; the pill sits at either end of it.
         let tall = Rect::from_min_size(Pos2::ZERO, CARD_WINDOW);
         let c = region(card_rect(tall), CARD_RADIUS, ppp);
-        assert_eq!(
-            c,
-            (
-                0,
-                0,
-                (CARD_WINDOW.x * ppp).ceil() as i32,
-                (CARD_WINDOW.y * ppp).ceil() as i32,
-                c.4
-            )
-        );
-        let (top, low) = (
-            pill_rect(tall, PILL_OPEN, false),
-            pill_rect(tall, PILL_OPEN, true),
-        );
+        assert_eq!(c, (0, 0, (CARD_WINDOW.x * ppp).ceil() as i32, (CARD_WINDOW.y * ppp).ceil() as i32, c.4));
+        let (top, low) = (pill_rect(tall, PILL_OPEN, false), pill_rect(tall, PILL_OPEN, true));
         assert_eq!(low.top() - top.top(), CARD_TRAVEL);
     }
 
@@ -3429,35 +2319,14 @@ mod tests {
 
     #[test]
     fn remembered_sizes_stay_in_limits() {
-        let p = Place {
-            x: 5.0,
-            y: 6.0,
-            w: 2000.0,
-            h: 300.0,
-            scale: 1.25,
-            zoom: 1.0,
-        };
-        assert_eq!(
-            clamp_size(p),
-            Place {
-                w: MAX_W,
-                h: SIZE.y,
-                ..p
-            }
-        );
+        let p = Place { x: 5.0, y: 6.0, w: 2000.0, h: 300.0, scale: 1.25, zoom: 1.0 };
+        assert_eq!(clamp_size(p), Place { w: MAX_W, h: SIZE.y, ..p });
         assert_eq!(clamp_size(Place { w: 10.0, ..p }).w, MIN_W);
     }
 
     #[test]
     fn full_window_is_saved_in_eframes_format() {
-        let p = Place {
-            x: 814.0,
-            y: -183.0,
-            w: 1200.0,
-            h: 812.0,
-            scale: 1.0,
-            zoom: 1.0,
-        };
+        let p = Place { x: 814.0, y: -183.0, w: 1200.0, h: 812.0, scale: 1.0, zoom: 1.0 };
         assert_eq!(
             p.eframe_window(false),
             "(normal_geometry:(outer_position_pixels:Some((x:814.0,y:-183.0)),scale_factor:1.0,inner_size_points:(x:1200.0,y:812.0)),fullscreen:false,maximized:false)"
@@ -3468,31 +2337,14 @@ mod tests {
 
     #[test]
     fn places_round_trip_through_settings() {
-        let p = Place {
-            x: -1500.0,
-            y: 900.0,
-            w: 420.0,
-            h: SIZE.y,
-            scale: 1.5,
-            zoom: 1.25,
-        };
+        let p = Place { x: -1500.0, y: 900.0, w: 420.0, h: SIZE.y, scale: 1.5, zoom: 1.25 };
         let back: Place = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
         assert_eq!(back, p);
         // Saved before places had a zoom: unzoomed.
-        let old: Place =
-            serde_json::from_str(r#"{"x":1.0,"y":2.0,"w":400.0,"h":112.0,"scale":1.0}"#).unwrap();
+        let old: Place = serde_json::from_str(r#"{"x":1.0,"y":2.0,"w":400.0,"h":112.0,"scale":1.0}"#).unwrap();
         assert_eq!(old.zoom, 1.0);
         // A full window kept at 100% comes back the same size in pixels at 125%.
-        assert_eq!(
-            Place {
-                w: 1250.0,
-                h: 1000.0,
-                zoom: 1.0,
-                ..p
-            }
-            .size_at(1.25),
-            vec2(1000.0, 800.0)
-        );
+        assert_eq!(Place { w: 1250.0, h: 1000.0, zoom: 1.0, ..p }.size_at(1.25), vec2(1000.0, 800.0));
         let m = Mini::load(|k| (k == "mini_window").then(|| serde_json::to_string(&p).unwrap()));
         assert_eq!(m.place, Some(p));
         assert_eq!(m.pinned, PINNED_BY_DEFAULT);
@@ -3504,13 +2356,11 @@ mod tests {
         assert!(m.lyrics_autohide && m.cover_bg && !m.pill_extended);
         assert_eq!((m.cover_blur, m.cover_opacity), (3.0, 69.0));
         let m = Mini::load(|k| {
-            (k == "mini_lyrics_autohide" || k == "mini_cover_bg" || k == "mini_pill_extended")
-                .then(|| "1".to_owned())
-                .or_else(|| match k {
-                    "mini_cover_blur" => Some("6".to_owned()),
-                    "mini_cover_opacity" => Some("45".to_owned()),
-                    _ => None,
-                })
+            (k == "mini_lyrics_autohide" || k == "mini_cover_bg" || k == "mini_pill_extended").then(|| "1".to_owned()).or_else(|| match k {
+                "mini_cover_blur" => Some("6".to_owned()),
+                "mini_cover_opacity" => Some("45".to_owned()),
+                _ => None,
+            })
         });
         assert!(m.lyrics_autohide && m.cover_bg && m.pill_extended);
         assert_eq!((m.cover_blur, m.cover_opacity), (6.0, 45.0));

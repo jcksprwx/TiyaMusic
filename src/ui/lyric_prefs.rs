@@ -4,7 +4,7 @@
 
 use std::collections::HashMap;
 
-use crate::lyrics::{Line, LyricsSet, Provider};
+use crate::lyrics::{Line, LyricsSet, Provider, SyncKind};
 use crate::preset::{LyricStyle, Preset, Weight};
 
 /// Offsets are seconds taken off the lyrics clock: positive shows lyrics later.
@@ -53,89 +53,60 @@ impl Prefs {
             if order.iter().any(|(q, _)| q == p) {
                 continue;
             }
-            let at = Provider::ALL[..di]
-                .iter()
-                .rev()
-                .find_map(|prev| order.iter().position(|(q, _)| q == prev).map(|i| i + 1))
-                .or_else(|| {
-                    Provider::ALL[di + 1..]
-                        .iter()
-                        .find_map(|next| order.iter().position(|(q, _)| q == next))
-                })
-                .unwrap_or(order.len());
-            order.insert(at, (*p, true));
+            let at = if *p == Provider::OriginalRetimed {
+                order.iter().position(|(q, _)| q.sync() == SyncKind::Unsynced).unwrap_or(order.len())
+            } else {
+                Provider::ALL[..di]
+                    .iter()
+                    .rev()
+                    .find_map(|prev| order.iter().position(|(q, _)| q == prev).map(|i| i + 1))
+                    .or_else(|| Provider::ALL[di + 1..].iter().find_map(|next| order.iter().position(|(q, _)| q == next)))
+                    .unwrap_or(order.len())
+            };
+            order.insert(at, (*p, !p.is_netease()));
         }
         let num = |k: &str| get(k).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.0);
         Self {
             order,
-            target: get("lyric_lang")
-                .filter(|l| !l.is_empty())
-                .unwrap_or_else(|| "en".into()),
+            target: get("lyric_lang").filter(|l| !l.is_empty()).unwrap_or_else(|| "en".into()),
             global_offset: num("lyric_offset"),
             word_trim: num("lyric_trim_word"),
             line_trim: num("lyric_trim_line"),
-            text_scale: get("lyric_scale")
-                .and_then(|v| v.parse::<f32>().ok())
-                .unwrap_or(1.0)
-                .clamp(TEXT_SCALE.0, TEXT_SCALE.1),
+            text_scale: get("lyric_scale").and_then(|v| v.parse::<f32>().ok()).unwrap_or(1.0).clamp(TEXT_SCALE.0, TEXT_SCALE.1),
             weight: get("lyric_weight").and_then(|v| Weight::from_key(&v)),
             deco_scale: super::shell::load_factor(get("lyric_deco_scale"), DECO_SCALE),
             // A theme since removed: the one in use.
             look: get("lyric_look").filter(|id| crate::preset::all().iter().any(|p| p.id == *id)),
             song_offsets: get("lyric_song_offsets")
-                .and_then(|s| serde_json::from_str(&s).ok())
+                .and_then(|s| serde_json::from_str::<HashMap<String, f32>>(&s).ok())
+                .map(|m| m.into_iter().map(|(k, v)| (saved_offset_key(k), v)).collect())
                 .unwrap_or_default(),
             pins: get("lyric_pins")
                 .and_then(|s| serde_json::from_str::<HashMap<String, String>>(&s).ok())
-                .map(|m| {
-                    m.into_iter()
-                        .filter_map(|(k, v)| Provider::from_key(&v).map(|p| (k, p)))
-                        .collect()
-                })
+                .map(|m| m.into_iter().filter_map(|(k, v)| Provider::from_pin_key(&v).map(|p| (k, p))).collect())
                 .unwrap_or_default(),
         }
     }
 
     pub fn save(&self, storage: &mut dyn eframe::Storage) {
-        let order: Vec<String> = self
-            .order
-            .iter()
-            .map(|(p, on)| {
-                if *on {
-                    p.key().to_owned()
-                } else {
-                    format!("d_{}", p.key())
-                }
-            })
-            .collect();
+        let order: Vec<String> = self.order.iter().map(|(p, on)| if *on { p.key().to_owned() } else { format!("d_{}", p.key()) }).collect();
         storage.set_string("lyric_providers", order.join(","));
         storage.set_string("lyric_lang", self.target.clone());
         storage.set_string("lyric_offset", format!("{:.1}", self.global_offset));
         storage.set_string("lyric_trim_word", format!("{:.1}", self.word_trim));
         storage.set_string("lyric_trim_line", format!("{:.1}", self.line_trim));
         storage.set_string("lyric_scale", format!("{:.2}", self.text_scale));
-        storage.set_string(
-            "lyric_weight",
-            self.weight.map_or("", Weight::key).to_owned(),
-        );
+        storage.set_string("lyric_weight", self.weight.map_or("", Weight::key).to_owned());
         storage.set_string("lyric_deco_scale", format!("{:.2}", self.deco_scale));
         storage.set_string("lyric_look", self.look.clone().unwrap_or_default());
-        storage.set_string(
-            "lyric_song_offsets",
-            serde_json::to_string(&self.song_offsets).unwrap_or_default(),
-        );
+        storage.set_string("lyric_song_offsets", serde_json::to_string(&self.song_offsets).unwrap_or_default());
         let pins: HashMap<&String, &str> = self.pins.iter().map(|(k, p)| (k, p.key())).collect();
-        storage.set_string(
-            "lyric_pins",
-            serde_json::to_string(&pins).unwrap_or_default(),
-        );
+        storage.set_string("lyric_pins", serde_json::to_string(&pins).unwrap_or_default());
     }
 
     /// The lyrics look: the picked theme's, else `theme`'s own.
     pub fn style(&self, theme: &'static Preset) -> &'static LyricStyle {
-        self.look
-            .as_deref()
-            .map_or(&theme.lyrics, |id| &crate::preset::get(id).lyrics)
+        self.look.as_deref().map_or(&theme.lyrics, |id| &crate::preset::get(id).lyrics)
     }
 
     /// Sources that have lyrics for this song, in the listener's order (switched-off ones
@@ -164,18 +135,12 @@ impl Prefs {
     /// lyrics follow them. Only the song's own timing: the global offset and trims suit
     /// this setup's playback (Bluetooth delay and the like), not the lyrics themselves.
     pub fn share(&self) {
-        crate::downloads::set_lyric_choice(
-            self.order.clone(),
-            self.pins.clone(),
-            self.song_offsets.clone(),
-        );
+        crate::lyrics::set_netease_enabled(self.order.iter().any(|(p, on)| p.is_netease() && *on));
+        crate::downloads::set_lyric_choice(self.order.clone(), self.pins.clone(), self.song_offsets.clone());
     }
 
     pub fn song_offset(&self, video_id: &str, source: Provider) -> f32 {
-        self.song_offsets
-            .get(&format!("{video_id}|{}", source.key()))
-            .copied()
-            .unwrap_or(0.0)
+        self.song_offsets.get(&format!("{video_id}|{}", source.key())).copied().unwrap_or(0.0)
     }
 
     pub fn set_song_offset(&mut self, video_id: &str, source: Provider, v: f32) {
@@ -193,32 +158,17 @@ impl Prefs {
     /// Seconds to take off the clock for this song and source, as the extension does
     /// (`globalLyricOffset + lyricOffset` and the per-sync-type trim).
     pub fn offset(&self, video_id: &str, source: Provider, richsync: bool) -> f64 {
-        (self.global_offset
-            + self.song_offset(video_id, source)
-            + if richsync {
-                self.word_trim
-            } else {
-                self.line_trim
-            }) as f64
+        (self.global_offset + self.song_offset(video_id, source) + if richsync { self.word_trim } else { self.line_trim }) as f64
     }
 }
 
 /// `findBestLanguageMatch`: a translation shipped with the lyrics in the listener's language.
 pub fn shipped_translation<'a>(l: &'a Line, target: &str) -> Option<&'a str> {
-    let base = |s: &str| {
-        s.split(['-', '_'])
-            .next()
-            .unwrap_or_default()
-            .to_ascii_lowercase()
-    };
+    let base = |s: &str| s.split(['-', '_']).next().unwrap_or_default().to_ascii_lowercase();
     l.translations
         .iter()
         .find(|(lang, _)| lang.eq_ignore_ascii_case(target))
-        .or_else(|| {
-            l.translations
-                .iter()
-                .find(|(lang, _)| base(lang) == base(target))
-        })
+        .or_else(|| l.translations.iter().find(|(lang, _)| base(lang) == base(target)))
         .map(|(_, t)| t.as_str())
 }
 
@@ -250,6 +200,15 @@ impl Clock {
         self.wall = now;
         self.playing = playing;
         self.shown
+    }
+}
+
+/// A song's timing for Musixmatch lyrics, set when they were a source, kept for the
+/// lyrics its download saved.
+fn saved_offset_key(k: String) -> String {
+    match k.rsplit_once('|') {
+        Some((song, source)) if Provider::saved_key(source) => format!("{song}|{}", Provider::MusixmatchSaved.key()),
+        _ => k,
     }
 }
 
@@ -291,9 +250,7 @@ mod tests {
 
     #[test]
     fn stored_order_merges_new_sources_and_keeps_disabled() {
-        let get = |k: &str| {
-            (k == "lyric_providers").then(|| "lrclib-synced,d_bLyrics-richsynced".to_owned())
-        };
+        let get = |k: &str| (k == "lyric_providers").then(|| "lrclib-synced,d_bLyrics-richsynced".to_owned());
         let p = Prefs::load(&get);
         assert_eq!(p.order.len(), Provider::ALL.len());
         let i = |q: Provider| p.order.iter().position(|(x, _)| *x == q).unwrap();
@@ -301,42 +258,59 @@ mod tests {
         assert!(!p.order[i(Provider::BLyricsRich)].1);
     }
 
+    #[test]
+    fn dropped_sources_in_a_stored_order_and_picks_go() {
+        // Saved while Musixmatch was a source: it leaves the order, the rest keep theirs. A
+        // pick of it holds, for the lyrics a download kept from there.
+        let get = |k: &str| match k {
+            "lyric_providers" => Some("musixmatch-richsync,lrclib-synced,d_musixmatch-synced,d_bLyrics-richsynced".to_owned()),
+            "lyric_pins" => Some(r#"{"a":"musixmatch-synced","b":"lrclib-synced"}"#.to_owned()),
+            _ => None,
+        };
+        let p = Prefs::load(&get);
+        assert_eq!(p.order.len(), Provider::ALL.len());
+        assert_eq!(p.order[0], (Provider::LrclibSynced, true));
+        assert!(p.order.contains(&(Provider::BLyricsRich, false)));
+        assert_eq!(p.pins, HashMap::from([("a".to_owned(), Provider::MusixmatchSaved), ("b".to_owned(), Provider::LrclibSynced)]));
+    }
+
+    #[test]
+    fn netease_starts_off_whether_or_not_an_order_was_saved() {
+        let saved = |k: &str| (k == "lyric_providers").then(|| "lrclib-synced,legato-synced,lrclib-plain".to_owned());
+        for p in [Prefs::load(&|_| None), Prefs::load(&saved)] {
+            assert!(p.order.iter().filter(|(x, _)| x.is_netease()).count() == 3);
+            assert!(p.order.iter().all(|(x, on)| *on != x.is_netease()));
+        }
+    }
+
+    #[test]
+    fn retimed_original_is_enabled_between_synced_and_plain_sources() {
+        let get = |k: &str| (k == "lyric_providers").then(|| "musixmatch-synced,lrclib-synced,d_yt-lyrics,unison-plain".to_owned());
+        for p in [Prefs::load(&|_| None), Prefs::load(&get)] {
+            let i = p.order.iter().position(|(q, _)| *q == Provider::OriginalRetimed).unwrap();
+            assert!(p.order[i].1);
+            assert!(p.order[..i].iter().all(|(q, _)| q.sync() != SyncKind::Unsynced));
+            assert!(p.order[i + 1..].iter().all(|(q, _)| q.sync() == SyncKind::Unsynced));
+        }
+        let get = |k: &str| (k == "lyric_providers").then(|| "d_original-retimed".to_owned());
+        assert!(Prefs::load(&get).order.contains(&(Provider::OriginalRetimed, false)));
+    }
+
     fn set(of: &[Provider]) -> LyricsSet {
         use crate::lyrics::{Lyrics, Sync};
-        let line = Line {
-            start: 1000,
-            dur: 1000,
-            text: "la".into(),
-            ..Default::default()
-        };
-        LyricsSet {
-            sources: of
-                .iter()
-                .map(|p| Lyrics {
-                    lines: vec![line.clone()],
-                    sync: Sync::Line,
-                    provider: *p,
-                    language: None,
-                    songwriters: vec![],
-                    unison: None,
-                })
-                .collect(),
-        }
+        let line = Line { start: 1000, dur: 1000, text: "la".into(), ..Default::default() };
+        LyricsSet { sources: of.iter().map(|p| Lyrics { lines: vec![line.clone()], sync: Sync::Line, provider: *p, language: None, songwriters: vec![], unison: None }).collect() }
     }
 
     #[test]
     fn falls_back_through_the_order() {
         let p = Prefs::load(&|_| None);
         // The best source failed: the next one in order shows.
-        let s = set(&[Provider::MusixmatchRich, Provider::LrclibSynced]);
-        assert_eq!(p.choose("v", &s), Some(Provider::MusixmatchRich));
+        let s = set(&[Provider::PortatoRich, Provider::LrclibSynced]);
+        assert_eq!(p.choose("v", &s), Some(Provider::PortatoRich));
         // A source switched off is skipped.
         let mut p2 = Prefs::load(&|_| None);
-        p2.order
-            .iter_mut()
-            .find(|(x, _)| *x == Provider::MusixmatchRich)
-            .unwrap()
-            .1 = false;
+        p2.order.iter_mut().find(|(x, _)| *x == Provider::PortatoRich).unwrap().1 = false;
         assert_eq!(p2.choose("v", &s), Some(Provider::LrclibSynced));
         // Lyrics with nothing sung don't count.
         let mut s2 = set(&[Provider::BLyricsRich, Provider::LrclibSynced]);
@@ -348,18 +322,14 @@ mod tests {
     #[test]
     fn a_pick_wins_while_it_has_lyrics() {
         let mut p = Prefs::load(&|_| None);
-        let s = set(&[
-            Provider::BLyricsRich,
-            Provider::LrclibSynced,
-            Provider::MusixmatchSynced,
-        ]);
-        p.pick("v", &s, Provider::MusixmatchSynced);
-        assert_eq!(p.choose("v", &s), Some(Provider::MusixmatchSynced));
+        let s = set(&[Provider::BLyricsRich, Provider::LrclibSynced, Provider::LegatoSynced]);
+        p.pick("v", &s, Provider::LegatoSynced);
+        assert_eq!(p.choose("v", &s), Some(Provider::LegatoSynced));
         // Picking the first choice again needs no pin.
         p.pick("v", &s, Provider::BLyricsRich);
         assert!(p.pins.is_empty());
         // A pick whose lyrics failed this time falls back.
-        p.pick("v", &s, Provider::MusixmatchSynced);
+        p.pick("v", &s, Provider::LegatoSynced);
         let without = set(&[Provider::BLyricsRich, Provider::LrclibSynced]);
         assert_eq!(p.choose("v", &without), Some(Provider::BLyricsRich));
     }
@@ -367,20 +337,10 @@ mod tests {
     #[test]
     fn counter_counts_the_shown_source() {
         let mut p = Prefs::load(&|_| None);
-        let s = set(&[
-            Provider::BLyricsRich,
-            Provider::PortatoRich,
-            Provider::LrclibSynced,
-        ]);
+        let s = set(&[Provider::BLyricsRich, Provider::PortatoRich, Provider::LrclibSynced]);
         let at = |p: &Prefs| {
             let a = p.available(&s);
-            (
-                a.iter()
-                    .position(|x| Some(*x) == p.choose("v", &s))
-                    .unwrap()
-                    + 1,
-                a.len(),
-            )
+            (a.iter().position(|x| Some(*x) == p.choose("v", &s)).unwrap() + 1, a.len())
         };
         assert_eq!(at(&p), (1, 3));
         p.pick("v", &s, Provider::PortatoRich);
@@ -398,6 +358,13 @@ mod tests {
         assert!(b >= a && d >= b);
         // A seek snaps.
         assert_eq!(c.tick(50.0, true, 100.05, 1.0), 50.0);
+    }
+
+    #[test]
+    fn a_musixmatch_timing_moves_to_the_saved_lyrics() {
+        assert_eq!(saved_offset_key("v|musixmatch-richsync".into()), "v|musixmatch-saved");
+        assert_eq!(saved_offset_key("v|musixmatch-synced".into()), "v|musixmatch-saved");
+        assert_eq!(saved_offset_key("v|lrclib-synced".into()), "v|lrclib-synced");
     }
 
     #[test]

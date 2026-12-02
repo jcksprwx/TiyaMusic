@@ -7,10 +7,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use egui::load::{
-    Bytes, BytesLoadResult, BytesLoader, BytesPoll, ImagePoll, LoadError, SizeHint, SizedTexture,
-    TextureLoadResult, TextureLoader, TexturePoll,
-};
+use egui::load::{Bytes, BytesLoadResult, BytesLoader, BytesPoll, ImagePoll, LoadError, SizeHint, SizedTexture, TextureLoadResult, TextureLoader, TexturePoll};
 use egui::{TextureHandle, TextureOptions, Vec2};
 
 use crate::backend::Backend;
@@ -37,6 +34,9 @@ fn is_http(uri: &str) -> bool {
     uri.starts_with("https://") || uri.starts_with("http://")
 }
 
+/// A downloaded song's cover, read from its file: this and the song's id.
+pub const FILE_COVER: &str = "song-cover://";
+
 pub struct HttpImages {
     backend: Backend,
     cache: Arc<Mutex<HashMap<String, Entry>>>,
@@ -50,12 +50,7 @@ impl HttpImages {
         let dir = backend.data_dir().join("thumbs");
         let _ = std::fs::create_dir_all(&dir);
         trim(&dir);
-        Self {
-            backend,
-            cache: Default::default(),
-            dir,
-            turns: Arc::new(tokio::sync::Semaphore::new(MAX_DOWNLOADS)),
-        }
+        Self { backend, cache: Default::default(), dir, turns: Arc::new(tokio::sync::Semaphore::new(MAX_DOWNLOADS)) }
     }
 }
 
@@ -64,20 +59,9 @@ impl HttpImages {
 /// others go. One still wanted just comes again, mostly from the disk.
 fn store(cache: &Mutex<HashMap<String, Entry>>, uri: &str, entry: Entry) {
     let mut cache = cache.lock().unwrap();
-    let Some(slot) = cache.get_mut(uri) else {
-        return;
-    };
+    let Some(slot) = cache.get_mut(uri) else { return };
     *slot = entry;
-    let mut total: usize = cache
-        .values()
-        .map(|e| {
-            if let Entry::Ready(b, _) = e {
-                b.len()
-            } else {
-                0
-            }
-        })
-        .sum();
+    let mut total: usize = cache.values().map(|e| if let Entry::Ready(b, _) = e { b.len() } else { 0 }).sum();
     if total <= BYTES_BUDGET {
         return;
     }
@@ -101,9 +85,7 @@ fn disk_path(dir: &std::path::Path, uri: &str) -> std::path::PathBuf {
 
 /// Keep the disk cache under its budget, dropping the least recently used files.
 fn trim(dir: &std::path::Path) {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
+    let Ok(rd) = std::fs::read_dir(dir) else { return };
     let mut files: Vec<_> = rd
         .flatten()
         .filter_map(|f| {
@@ -129,7 +111,7 @@ impl BytesLoader for HttpImages {
     }
 
     fn load(&self, _ctx: &egui::Context, uri: &str) -> BytesLoadResult {
-        if !is_http(uri) {
+        if !is_http(uri) && !uri.starts_with(FILE_COVER) {
             return Err(LoadError::NotSupported);
         }
         let mut cache = self.cache.lock().unwrap();
@@ -142,29 +124,30 @@ impl BytesLoader for HttpImages {
                 });
             }
             Some(Entry::Pending) => return Ok(BytesPoll::Pending { size: None }),
-            Some(Entry::Failed(e, at)) if at.elapsed() < RETRY_AFTER => {
-                return Err(LoadError::Loading(e.clone()));
-            }
+            Some(Entry::Failed(e, at)) if at.elapsed() < RETRY_AFTER => return Err(LoadError::Loading(e.clone())),
             Some(Entry::Failed(..)) | None => {}
         }
         cache.insert(uri.to_owned(), Entry::Pending);
         drop(cache);
 
-        let (http, cache, uri, backend) = (
-            self.backend.http(),
-            self.cache.clone(),
-            uri.to_owned(),
-            self.backend.clone(),
-        );
+        let (http, cache, uri, backend) =
+            (self.backend.http(), self.cache.clone(), uri.to_owned(), self.backend.clone());
         let turns = self.turns.clone();
         let file = disk_path(&self.dir, &uri);
         self.backend.spawn(async move {
+            // From the song's file, which is kept anyway: not copied to the disk cache.
+            if let Some(id) = uri.strip_prefix(FILE_COVER).map(str::to_owned) {
+                let entry = match tokio::task::spawn_blocking(move || crate::downloads::cover(&id)).await {
+                    Ok(Some(bytes)) => Entry::Ready(Arc::from(bytes), None),
+                    _ => Entry::Failed("no cover in the file".into(), Instant::now()),
+                };
+                store(&cache, &uri, entry);
+                backend.wake();
+                return;
+            }
             if let Ok(bytes) = std::fs::read(&file) {
                 // Touch it, so trimming drops pictures that aren't used any more.
-                let _ = std::fs::File::options()
-                    .write(true)
-                    .open(&file)
-                    .and_then(|f| f.set_modified(std::time::SystemTime::now()));
+                let _ = std::fs::File::options().write(true).open(&file).and_then(|f| f.set_modified(std::time::SystemTime::now()));
                 store(&cache, &uri, Entry::Ready(Arc::from(bytes), None));
                 backend.wake();
                 return;
@@ -216,11 +199,7 @@ impl BytesLoader for HttpImages {
     }
 
     fn has_pending(&self) -> bool {
-        self.cache
-            .lock()
-            .unwrap()
-            .values()
-            .any(|e| matches!(e, Entry::Pending))
+        self.cache.lock().unwrap().values().any(|e| matches!(e, Entry::Pending))
     }
 }
 
@@ -262,19 +241,10 @@ impl TextureLoader for Textures {
         egui::generate_loader_id!(Textures)
     }
 
-    fn load(
-        &self,
-        ctx: &egui::Context,
-        uri: &str,
-        options: TextureOptions,
-        size_hint: SizeHint,
-    ) -> TextureLoadResult {
+    fn load(&self, ctx: &egui::Context, uri: &str, options: TextureOptions, size_hint: SizeHint) -> TextureLoadResult {
         // Also the bundled theme covers and icon previews: egui's own loader would keep
         // each one decoded, as well as its texture, until the app closes.
-        if !is_http(uri)
-            && !uri.starts_with("bytes://theme-cover/")
-            && !uri.starts_with("bytes://app-icon/")
-        {
+        if !is_http(uri) && !uri.starts_with(FILE_COVER) && !uri.starts_with("bytes://theme-cover/") && !uri.starts_with("bytes://app-icon/") {
             return Err(LoadError::NotSupported);
         }
         {
@@ -283,9 +253,7 @@ impl TextureLoader for Textures {
             if let Some(t) = state.cache.get_mut(uri).filter(|t| t.options == options) {
                 t.last_used = pass;
                 t.drawn = Instant::now();
-                return Ok(TexturePoll::Ready {
-                    texture: SizedTexture::new(t.handle.id(), t.size),
-                });
+                return Ok(TexturePoll::Ready { texture: SizedTexture::new(t.handle.id(), t.size) });
             }
         }
         match ctx.try_load_image(uri, size_hint)? {
@@ -303,16 +271,7 @@ impl TextureLoader for Textures {
                 }
                 let mut state = self.state.lock().unwrap();
                 let last_used = state.pass;
-                state.cache.insert(
-                    uri.to_owned(),
-                    Texture {
-                        handle,
-                        options,
-                        size,
-                        last_used,
-                        drawn: Instant::now(),
-                    },
-                );
+                state.cache.insert(uri.to_owned(), Texture { handle, options, size, last_used, drawn: Instant::now() });
                 Ok(TexturePoll::Ready { texture })
             }
         }
@@ -329,24 +288,13 @@ impl TextureLoader for Textures {
     fn end_pass(&self, pass_index: u64) {
         let mut state = self.state.lock().unwrap();
         state.pass = pass_index;
-        state
-            .cache
-            .retain(|_, t| t.handle.byte_size() < BIG || t.drawn.elapsed() < BIG_UNUSED);
-        let mut total = state
-            .cache
-            .values()
-            .map(|t| t.handle.byte_size())
-            .sum::<usize>();
+        state.cache.retain(|_, t| t.handle.byte_size() < BIG || t.drawn.elapsed() < BIG_UNUSED);
+        let mut total = state.cache.values().map(|t| t.handle.byte_size()).sum::<usize>();
         if total <= TEXTURE_BUDGET {
             return;
         }
         // Oldest first; anything drawn in the last couple of frames stays.
-        let mut old: Vec<(u64, String)> = state
-            .cache
-            .iter()
-            .filter(|(_, t)| t.last_used + 2 < pass_index)
-            .map(|(k, t)| (t.last_used, k.clone()))
-            .collect();
+        let mut old: Vec<(u64, String)> = state.cache.iter().filter(|(_, t)| t.last_used + 2 < pass_index).map(|(k, t)| (t.last_used, k.clone())).collect();
         old.sort_unstable();
         for (_, uri) in old {
             if total <= TEXTURE_BUDGET * 3 / 4 {
@@ -359,12 +307,6 @@ impl TextureLoader for Textures {
     }
 
     fn byte_size(&self) -> usize {
-        self.state
-            .lock()
-            .unwrap()
-            .cache
-            .values()
-            .map(|t| t.handle.byte_size())
-            .sum()
+        self.state.lock().unwrap().cache.values().map(|t| t.handle.byte_size()).sum()
     }
 }
