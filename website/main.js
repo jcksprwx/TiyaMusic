@@ -571,7 +571,7 @@ void main(){
 
 // Ambient interactive constellation particle network across the page background.
 (() => {
-  const canvas = $("[data-particles]");
+  const canvas = document.querySelector("[data-particles]");
   if (!canvas || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
