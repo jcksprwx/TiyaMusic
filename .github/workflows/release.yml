@@ -84,7 +84,7 @@ jobs:
           $cargoVer = $Matches[1]
 
           $iss = Get-Content -Raw installer/tiyamusic.iss
-          if ($iss -notmatch '(?m)^#define\s+AppVersion\s+"([^"]+)"') {
+          if ($iss -notmatch '(?m)^\s*#define\s+AppVersion\s+"([^"]+)"') {
             Write-Error "Could not read AppVersion from installer/tiyamusic.iss"
             exit 1
           }
