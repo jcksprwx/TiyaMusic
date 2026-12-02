@@ -568,3 +568,86 @@ void main(){
     }
   }).catch(() => {});
 })();
+
+// Ambient floating bokeh particles across the page background.
+(() => {
+  const canvas = $("[data-particles]");
+  if (!canvas || window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  const palette = [
+    [255, 36, 51],
+    [255, 92, 138],
+    [255, 179, 71],
+    [246, 239, 233],
+  ];
+  const COUNT = 42;
+  let w = 0, h = 0, dpr = 1, raf = 0;
+  let mx = 0, my = 0, tx = 0, ty = 0;
+
+  const particles = Array.from({ length: COUNT }, (_, i) => {
+    const c = palette[i % palette.length];
+    return {
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.1 + Math.random() * 2.4,
+      vy: 0.000045 + Math.random() * 0.000095,
+      vx: (Math.random() - 0.5) * 0.00004,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.14 + Math.random() * 0.34,
+      rgb: c,
+    };
+  });
+
+  const resize = () => {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize();
+  window.addEventListener("resize", resize, { passive: true });
+  window.addEventListener("pointermove", (e) => {
+    tx = (e.clientX / (w || 1) - 0.5) * 22;
+    ty = (e.clientY / (h || 1) - 0.5) * 22;
+  }, { passive: true });
+
+  const draw = (now) => {
+    if (document.hidden) { raf = 0; return; }
+    mx += (tx - mx) * 0.04;
+    my += (ty - my) * 0.04;
+    ctx.clearRect(0, 0, w, h);
+
+    for (const p of particles) {
+      p.y -= p.vy;
+      p.x += p.vx + Math.sin(now * 0.0004 + p.phase) * 0.00003;
+      if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); }
+      if (p.x < -0.05) p.x = 1.05;
+      if (p.x > 1.05) p.x = -0.05;
+
+      const px = p.x * w + mx * (p.r * 0.45);
+      const py = p.y * h + my * (p.r * 0.45);
+      const pulse = 0.65 + 0.35 * Math.sin(now * 0.0014 + p.phase);
+      const a = p.alpha * pulse;
+      const [r, g, b] = p.rgb;
+
+      const grad = ctx.createRadialGradient(px, py, 0, px, py, p.r * 4.5);
+      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${a})`);
+      grad.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, ${a * 0.35})`);
+      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(px, py, p.r * 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    raf = requestAnimationFrame(draw);
+  };
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && !raf) raf = requestAnimationFrame(draw);
+  });
+  raf = requestAnimationFrame(draw);
+})();
