@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://tiyamusic.itsmadhav.in/sitemap.xml
+Sitemap: https://tiyamusic.pages.dev/sitemap.xml
