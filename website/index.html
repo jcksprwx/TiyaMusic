@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>TiyaMusic: a fast, native YouTube Music desktop app for Windows</title>
-<meta name="description" content="TiyaMusic (Your Music. Your World.) is a free, open-source YouTube Music desktop client for Windows written in Rust. Word-by-word synced lyrics, romanization, 30 themes and no Electron.">
-<meta name="keywords" content="TiyaMusic, YouTube Music desktop app, YouTube Music client, YouTube Music Windows, native YouTube Music player, Rust music player, egui, synced lyrics, romanized lyrics, Electron alternative, open source">
+<title>TiyaMusic: a fast, native YouTube Music desktop app for Windows, macOS and Linux</title>
+<meta name="description" content="TiyaMusic (Your Music. Your World.) is a free, open-source YouTube Music desktop client for Windows, macOS and Linux written in Rust. Word-by-word synced lyrics, multi-format downloads, Reverb, Chromecast, 30 themes and no Electron.">
+<meta name="keywords" content="TiyaMusic, YouTube Music desktop app, YouTube Music client, YouTube Music Windows, YouTube Music macOS, YouTube Music Linux, native YouTube Music player, Rust music player, egui, synced lyrics, romanized lyrics, Electron alternative, open source">
 <link rel="canonical" href="https://tiyamusic.itsmadhav.in/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="author" content="Rituraj">
@@ -15,7 +15,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="TiyaMusic">
 <meta property="og:title" content="TiyaMusic: YouTube Music, without the browser">
-<meta property="og:description" content="A native YouTube Music desktop app for Windows, written in Rust. Word-by-word synced lyrics with romanization, 30 themes, free and open source.">
+<meta property="og:description" content="A native YouTube Music desktop app for Windows, macOS and Linux, written in Rust. Word-by-word synced lyrics, multi-format downloads, Reverb, Chromecast and 30 themes.">
 <meta property="og:url" content="https://tiyamusic.itsmadhav.in/">
 <meta property="og:image" content="https://tiyamusic.itsmadhav.in/og.png">
 <meta property="og:image:width" content="1200">
@@ -23,7 +23,7 @@
 <meta property="og:image:alt" content="TiyaMusic, a native YouTube Music app, showing synced Japanese lyrics with romanization">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="TiyaMusic: YouTube Music, without the browser">
-<meta name="twitter:description" content="A native YouTube Music desktop app for Windows, written in Rust. Word-by-word lyrics, 30 themes, open source.">
+<meta name="twitter:description" content="A native YouTube Music desktop app for Windows, macOS and Linux, written in Rust. Word-by-word lyrics, multi-format downloads, Reverb, 30 themes, open source.">
 <meta name="twitter:image" content="https://tiyamusic.itsmadhav.in/og.png">
 
 <link rel="icon" href="favicon.ico" sizes="any">
@@ -48,10 +48,10 @@
       "@id": "https://tiyamusic.itsmadhav.in/#app",
       "name": "TiyaMusic",
       "alternateName": "TiyaMusic YouTube Music client",
-      "description": "A fast, lightweight, native YouTube Music desktop client for Windows written in Rust with egui and rodio. Word-by-word synced lyrics with romanization and translation, 30 themes, 256 kbps audio with Premium, uploads, listening together, Spotify playlist transfer, Discord Rich Presence and automatic updates.",
+      "description": "A fast, lightweight, native YouTube Music desktop client for Windows, macOS and Linux written in Rust with egui and rodio. Word-by-word synced lyrics with NetEase & romanization, multi-format offline downloads (M4A, MP3, OPUS, FLAC, WAV) with File Organization, Reverb, AirPlay & Chromecast, 30 themes, 256 kbps audio with Premium, listening together, Spotify playlist transfer, Discord Rich Presence and automatic updates.",
       "applicationCategory": "MultimediaApplication",
       "applicationSubCategory": "Music player",
-      "operatingSystem": "Windows 10, Windows 11",
+      "operatingSystem": "Windows, macOS, Linux",
       "softwareVersion": "__VERSION__",
       "url": "https://tiyamusic.itsmadhav.in/",
       "downloadUrl": "https://github.com/jcksprwx/TiyaMusic/releases/latest",
@@ -87,8 +87,8 @@
         { "@type": "Question", "name": "Is TiyaMusic free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. TiyaMusic is free and open source under the GPL-3.0 license. There are no ads, accounts or paid tiers in the app itself." } },
         { "@type": "Question", "name": "Is TiyaMusic an official YouTube Music app?", "acceptedAnswer": { "@type": "Answer", "text": "No. TiyaMusic is an unofficial client built on open-source Rust tooling. It talks to the same services music.youtube.com uses, so changes on YouTube's side can occasionally affect playback, sign-in or lyrics." } },
         { "@type": "Question", "name": "Do I need YouTube Premium to use TiyaMusic?", "acceptedAnswer": { "@type": "Answer", "text": "No. You can browse, search and play without signing in. Signing in unlocks your home feed, library, likes and history. If your account has Premium, Premium-only songs play natively and everything plays at 256 kbps." } },
-        { "@type": "Question", "name": "What Windows versions are supported?", "acceptedAnswer": { "@type": "Answer", "text": "TiyaMusic runs natively on Windows 10 and Windows 11 (x64 and ARM64). Every release includes a Windows installer, a portable ZIP, and a standalone TiyaMusic.exe." } },
-        { "@type": "Question", "name": "Where do the synced lyrics come from?", "acceptedAnswer": { "@type": "Answer", "text": "Synced lyrics come from every source the Better Lyrics extension uses, including Better Lyrics, Unison, Musixmatch and LRCLib. If one has nothing for a song, the next takes over. Romanization and translations for Japanese, Korean, Chinese and other non-Latin lyrics come from the lyrics when they include them, otherwise from Unison or Google Translate." } },
+        { "@type": "Question", "name": "Does TiyaMusic run on Windows, macOS and Linux?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Every release includes Windows installers and portable ZIPs (x64 and ARM64), macOS disk images and portable ZIPs (Apple Silicon and Intel), and Linux tarballs, .deb packages (x64 and ARM64), and AppImage." } },
+        { "@type": "Question", "name": "Where do the synced lyrics come from?", "acceptedAnswer": { "@type": "Answer", "text": "Synced lyrics come from Better Lyrics, Unison, LRCLib, NetEase, QQ Music and KuGou. If one has nothing for a song, the next takes over. Romanization and translations for Japanese, Korean, Chinese and other non-Latin lyrics come from the lyrics when they include them, otherwise from NetEase, Unison or Google Translate." } },
         { "@type": "Question", "name": "How does TiyaMusic update?", "acceptedAnswer": { "@type": "Answer", "text": "The installed app checks GitHub for new releases, downloads them in the background and installs when you close it. You can also restart to update right away, or turn updates off in Settings." } }
       ]
     }
@@ -154,12 +154,12 @@
       <span class="kline"><span class="kw">without</span> <span class="kw">the</span> <span class="kw">browser.</span></span>
     </h1>
     <p class="hero__sub">
-      TiyaMusic is a native YouTube Music app for Windows, written in Rust. Word-by-word synced lyrics, romanization and 30 themes in a fast download that draws nothing at all when you aren't looking.
+      TiyaMusic is a native YouTube Music app for Windows, macOS and Linux, written in Rust. Word-by-word synced lyrics, multi-format offline downloads, Reverb, Chromecast and 30 themes in a fast native app that draws nothing at all when you aren't looking.
     </p>
     <div class="hero__cta">
       <a class="btn btn--primary btn--lg" href="#download" data-dl>
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3v11.17l4.59-4.58L18 11l-6 6-6-6 1.41-1.41L11 14.17V3zM5 19h14v2H5z"/></svg>
-        <span data-os-label>Download for Windows</span>
+        <span data-os-label>Download</span>
       </a>
       <a class="btn btn--ghost btn--lg" href="https://github.com/jcksprwx/TiyaMusic" rel="noopener">View source</a>
     </div>
@@ -203,23 +203,23 @@
     </article>
     <article class="card" data-glow>
       <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h3l3-7 4 14 3-7h5"/></svg></span>
-      <h3>Even volume, quick skips</h3>
-      <p>Loudness normalization, the next song loaded ahead for instant skips, and 256 kbps audio with Premium. Queue, radio, shuffle, repeat and autoplay included.</p>
+      <h3>Reverb, AirPlay &amp; Chromecast</h3>
+      <p>Loudness normalization, room-to-hall Reverb, speed &amp; pitch controls, instant gapless skips, 256 kbps Premium audio, AirPlay and Chromecast streaming.</p>
     </article>
     <article class="card" data-glow>
       <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-5-5m5 5 5-5M4 20h16"/></svg></span>
-      <h3>Downloads for offline</h3>
-      <p>Save any song as a tagged .m4a with its cover art, at the best quality your account gets. Downloaded songs play from the file, even offline.</p>
+      <h3>TiyaMusic Customizations Preserved</h3>
+      <p>Multi-format offline downloads (M4A, MP3, OPUS, FLAC, WAV) with custom File Organization, subfolder layouts, dynamic filenames, embedded cover art and .lrc/.txt lyrics export.</p>
     </article>
     <article class="card" data-glow>
       <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-5 5m5-5 5 5M4 20h16"/></svg></span>
-      <h3>Upload your own files</h3>
-      <p>Drop MP3, M4A, FLAC, OGG or WMA files on the window. They go to your YouTube Music library, tags and cover art included.</p>
+      <h3>Upload &amp; discover more</h3>
+      <p>Drop MP3, M4A, FLAC, OGG or WMA files on the window to upload, explore the Now Playing Related tab, view Song info credits and load more artist releases.</p>
     </article>
     <article class="card" data-glow>
       <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
       <h3>Feels like part of your desktop</h3>
-      <p>Windows media keys and System Media Transport Controls, close to tray, Discord Rich Presence and Last.fm scrobbling.</p>
+      <p>Media keys and system controls on Windows, macOS and Linux, Autostart on sign-in, Keep screen on, resizable sidebar, Discord Rich Presence and Last.fm.</p>
     </article>
     <article class="card" data-glow>
       <span class="card__icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v4h-4"/></svg></span>
@@ -604,26 +604,26 @@
     <div class="platforms">
       <a class="platform" href="https://github.com/jcksprwx/TiyaMusic/releases/latest" data-os="windows" rel="noopener">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.5 10.4 4.5v7H3zM11.4 4.36 21 3v8.5h-9.6zM3 12.5h7.4v7L3 18.5zM11.4 12.5H21V21l-9.6-1.36z"/></svg>
-        <b>Windows Installer</b>
+        <b>Windows</b>
         <small><span data-size="windows">Setup .exe</span> · x64 and ARM64</small>
       </a>
-      <a class="platform" href="https://github.com/jcksprwx/TiyaMusic/releases/latest" data-os="portable" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V6h5.17l2 2H20v10z"/></svg>
-        <b>Portable ZIP</b>
-        <small><span data-size="portable">Portable</span> · x64 and ARM64</small>
+      <a class="platform" href="https://github.com/jcksprwx/TiyaMusic/releases/latest" data-os="macos" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.37 12.6c-.02-2.3 1.88-3.4 1.96-3.46-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.83-.81-3-.79-1.55.02-2.97.9-3.77 2.28-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.15-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.76-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.65zM14.1 5.86c.63-.77 1.06-1.83.94-2.89-.91.04-2.01.61-2.66 1.37-.58.67-1.09 1.75-.96 2.79 1.02.08 2.05-.51 2.68-1.27z"/></svg>
+        <b>macOS</b>
+        <small><span data-size="macos">Disk image (.dmg)</span> · Apple Silicon &amp; Intel</small>
       </a>
-      <a class="platform" href="https://github.com/jcksprwx/TiyaMusic/releases/latest" data-os="standalone" rel="noopener">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3v11.17l4.59-4.58L18 11l-6 6-6-6 1.41-1.41L11 14.17V3zM5 19h14v2H5z"/></svg>
-        <b>Standalone .exe</b>
-        <small><span data-size="standalone">Direct .exe</span> · Windows x64</small>
+      <a class="platform" href="https://github.com/jcksprwx/TiyaMusic/releases/latest" data-os="linux" rel="noopener">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2c-1.9 0-3.2 1.7-3.2 4.1 0 1.2.3 2.1-.4 3.3-.8 1.4-2.6 3.6-2.6 6.3 0 .7.1 1.3.4 1.9-.8.4-1.9.8-1.9 1.8 0 1.3 1.9 1.4 3.6 2 1.1.4 1.9.6 2.6.1.3-.2.6-.3 1.5-.3s1.2.1 1.5.3c.7.5 1.5.3 2.6-.1 1.7-.6 3.6-.7 3.6-2 0-1-1.1-1.4-1.9-1.8.3-.6.4-1.2.4-1.9 0-2.7-1.8-4.9-2.6-6.3-.7-1.2-.4-2.1-.4-3.3C15.2 3.7 13.9 2 12 2zm-1.4 4.2c.4 0 .7.5.7 1s-.3 1-.7 1-.7-.5-.7-1 .3-1 .7-1zm2.8 0c.4 0 .7.5.7 1s-.3 1-.7 1-.7-.5-.7-1 .3-1 .7-1zM12 9c.9 0 2 .6 2 1s-1.1 1-2 1-2-.6-2-1 1.1-1 2-1z"/></svg>
+        <b>Linux</b>
+        <small><span data-size="linux">.tar.gz · .deb · AppImage</span> · x64 &amp; ARM64</small>
       </a>
     </div>
-    <p class="dl__small">TiyaMusic updates itself automatically when installed. <a href="https://github.com/jcksprwx/TiyaMusic/releases/latest" rel="noopener">All downloads</a></p>
+    <p class="dl__small">Every platform also has a portable download (plus standalone <code>TiyaMusic.exe</code> on Windows). <a href="https://github.com/jcksprwx/TiyaMusic/releases/latest" rel="noopener">All downloads</a></p>
 
     <div class="build">
-      <div class="build__head"><span>Build from source (Windows)</span><button type="button" class="copy" data-copy="#build-cmd">Copy</button></div>
-      <pre id="build-cmd"><code><span class="c-p">&gt;</span> git clone https://github.com/jcksprwx/TiyaMusic.git &amp;&amp; cd TiyaMusic &amp;&amp; cargo run --release</code></pre>
-      <p>Requires Rust (2024 edition) and Visual Studio Build Tools. <a href="https://github.com/jcksprwx/TiyaMusic#building-from-source" rel="noopener">Build instructions</a></p>
+      <div class="build__head"><span>Build from source</span><button type="button" class="copy" data-copy="#build-cmd">Copy</button></div>
+      <pre id="build-cmd"><code>git clone https://github.com/jcksprwx/TiyaMusic.git &amp;&amp; cd TiyaMusic &amp;&amp; cargo run --release</code></pre>
+      <p>Requires Rust (2024 edition). On Windows, also Visual Studio Build Tools. <a href="https://github.com/jcksprwx/TiyaMusic#building-from-source" rel="noopener">Build instructions</a></p>
     </div>
   </div>
 </section>
@@ -638,9 +638,9 @@
     <details open><summary>Is TiyaMusic free?</summary><div class="faq__a"><p>Yes. TiyaMusic is free and open source under the GPL-3.0 license. The app has no ads, accounts or paid tiers of its own.</p></div></details>
     <details><summary>Is it an official YouTube Music app?</summary><div class="faq__a"><p>No. TiyaMusic is an unofficial client built on open-source Rust tooling. It talks to the same services music.youtube.com uses, so changes on YouTube's side can occasionally affect playback, sign-in or lyrics.</p></div></details>
     <details><summary>Do I need YouTube Premium?</summary><div class="faq__a"><p>No. You can browse, search and play without signing in. Signing in unlocks your home feed, library, likes and history. If your account has Premium, Premium-only songs play natively and everything plays at 256 kbps.</p></div></details>
-    <details><summary>What Windows versions are supported?</summary><div class="faq__a"><p>TiyaMusic runs natively on Windows 10 and Windows 11 (x64 and ARM64). Every release includes a Windows installer, a portable ZIP, and a standalone <code>TiyaMusic.exe</code>.</p></div></details>
-    <details><summary>How does signing in work?</summary><div class="faq__a"><p>Open Settings → Sign in with Google. Google's own sign-in page opens in a temporary system webview window (WebView2 on Windows), and the session stays on your computer in Windows Credential Manager. The player itself never runs in a webview.</p></div></details>
-    <details><summary>Where do the lyrics come from?</summary><div class="faq__a"><p>Synced lyrics come from every source the Better Lyrics extension uses: Better Lyrics, Unison, Musixmatch, LRCLib and others. If one has nothing for a song, the next takes over. Romanization and translations come from the lyrics when they include them, otherwise from Unison or Google Translate. Machine translations can have rough spots.</p></div></details>
+    <details><summary>Does it run on Windows, macOS and Linux?</summary><div class="faq__a"><p>Yes. Every release includes Windows installers and portable ZIPs (x64 and ARM64), macOS disk images and portable ZIPs (Apple Silicon and Intel, macOS 11 or later), and Linux tarballs, <code>.deb</code> packages (x64 and ARM64), and AppImage. The macOS app isn't notarized yet, so the first time, right-click it and choose Open.</p></div></details>
+    <details><summary>How does signing in work?</summary><div class="faq__a"><p>Open Settings → Sign in with Google. Google's own sign-in page opens in a temporary system webview window (WebView2 on Windows), and the session stays on your computer, in Credential Manager, the Keychain or your keyring. The player itself never runs in a webview.</p></div></details>
+    <details><summary>Where do the lyrics come from?</summary><div class="faq__a"><p>Synced lyrics come from Better Lyrics, Unison, LRCLib, NetEase, QQ Music and KuGou. If one has nothing for a song, the next takes over. Romanization and translations come from the lyrics when they include them, otherwise from NetEase, Unison or Google Translate. Machine translations can have rough spots.</p></div></details>
     <details><summary>How does it update?</summary><div class="faq__a"><p>The installed app checks GitHub for new releases, downloads them in the background and installs when you close it. Choose Restart to update to install right away, or turn updates off in Settings → Updates.</p></div></details>
   </div>
 </section>

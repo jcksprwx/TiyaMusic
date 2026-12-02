@@ -522,12 +522,13 @@ void main(){
   loadStars();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) loadStars(); });
   addEventListener("focus", loadStars);
-  // Highlight the Windows installer download for Windows visitors.
+  // Highlight the visitor's own platform download card and hero CTA.
   const ua = navigator.userAgentData?.platform || navigator.platform || navigator.userAgent;
-  const isWindows = !/iPhone|iPad|Android/i.test(navigator.userAgent) && /win/i.test(ua);
-  if (isWindows) {
-    $$("[data-os-label]").forEach((el) => (el.textContent = "Download for Windows"));
-    $$('[data-os="windows"]').forEach((el) => el.classList.add("is-yours"));
+  const os = /iPhone|iPad|Android/i.test(navigator.userAgent) ? null : /mac/i.test(ua) ? "macos" : /win/i.test(ua) ? "windows" : /linux|x11/i.test(ua) ? "linux" : null;
+  if (os) {
+    const name = { windows: "Windows", macos: "macOS", linux: "Linux" }[os];
+    $$("[data-os-label]").forEach((el) => (el.textContent = `Download for ${name}`));
+    $$(`[data-os="${os}"]`).forEach((el) => el.classList.add("is-yours"));
   }
   cached("tiyamusic-release", `https://api.github.com/repos/${REPO}/releases/latest`).then((rel) => {
     if (!rel || !rel.tag_name) return;
@@ -536,15 +537,16 @@ void main(){
     const find = (re) => assets.find((a) => re.test(a.name));
     const builds = {
       windows: {
-        x86: find(/^TiyaMusic-setup-[\d.]+\.exe$/i) || find(/setup-[\d.]+\.exe$/i),
-        arm: find(/^TiyaMusic-setup-[\d.]+-arm64\.exe$/i) || find(/setup-[\d.]+-arm64\.exe$/i),
+        x86: find(/^TiyaMusic-setup-[\d.]+\.exe$/i),
+        arm: find(/^TiyaMusic-setup-[\d.]+-arm64\.exe$/i),
       },
-      portable: {
-        x86: find(/^TiyaMusic-portable-[\d.]+\.zip$/i) || find(/portable-[\d.]+\.zip$/i),
-        arm: find(/^TiyaMusic-portable-[\d.]+-arm64\.zip$/i) || find(/portable-[\d.]+-arm64\.zip$/i),
+      macos: {
+        arm: find(/^TiyaMusic-setup-[\d.]+-macos-aarch64\.dmg$/i),
+        x86: find(/^TiyaMusic-setup-[\d.]+-macos-x86_64\.dmg$/i),
       },
-      standalone: {
-        x86: find(/^TiyaMusic\.exe$/i),
+      linux: {
+        x86: find(/^TiyaMusic-[\d.]+-linux-x86_64\.tar\.gz$/i),
+        arm: find(/^TiyaMusic-[\d.]+-linux-aarch64\.tar\.gz$/i),
       },
     };
     const show = (kind, file) => {
@@ -553,13 +555,12 @@ void main(){
       $$(`[data-size="${kind}"]`).forEach((el) => (el.textContent = `${(file.size / 1048576).toFixed(1)} MB`));
     };
     show("windows", builds.windows.x86);
-    show("portable", builds.portable.x86);
-    show("standalone", builds.standalone.x86);
+    show("macos", builds.macos.arm);
+    show("linux", builds.linux.x86);
     navigator.userAgentData?.getHighEntropyValues?.(["architecture"]).then((h) => {
-      if (h.architecture === "arm") {
-        show("windows", builds.windows.arm);
-        show("portable", builds.portable.arm);
-      }
+      if (os === "windows" && h.architecture === "arm") show("windows", builds.windows.arm);
+      if (os === "macos" && h.architecture === "x86") show("macos", builds.macos.x86);
+      if (os === "linux" && h.architecture === "arm") show("linux", builds.linux.arm);
     }).catch(() => {});
     if (rel.published_at) {
       const d = new Date(rel.published_at);
