@@ -44,37 +44,37 @@ runuser -u builder -- cargo build --release --locked
 
 mkdir -p _archpkg out
 cat > _archpkg/PKGBUILD <<'PKGBUILD'
-pkgname=ytm-rs
+pkgname=tiyamusic
 pkgver=0.0.0
 pkgrel=1
 pkgdesc='Native YouTube Music client'
 arch=('x86_64')
-url='https://github.com/grapedjuice/ytm-rs'
+url='https://github.com/jcksprwx/TiyaMusic'
 license=('GPL-3.0-only' 'Apache-2.0')
 # The libraries it links. The tray's appindicator is loaded at run time.
 # OpenSSL is built into the app (#496), so it doesn't depend on the system's (#331).
-# desktop-file-utils builds the MIME cache that `ytm-rs://` links are found through.
+# desktop-file-utils builds the MIME cache that `tiyamusic://` links are found through.
 depends=('alsa-lib' 'gtk3' 'webkit2gtk-4.1' 'libayatana-appindicator' 'dbus' 'desktop-file-utils')
 optdepends=('libpulse: Recognize song, through its parec')
 options=('!debug')
 
 package() {
-  install -Dm755 /src/target/release/ytm-rs \
-    "$pkgdir/usr/lib/ytm-rs/ytm-rs"
-  echo "Installed from the Arch package. This file has ytm-rs tell you about new versions instead of updating itself." \
-    > "$pkgdir/usr/lib/ytm-rs/pacman.txt"
-  chmod 644 "$pkgdir/usr/lib/ytm-rs/pacman.txt"
+  install -Dm755 /src/target/release/TiyaMusic \
+    "$pkgdir/usr/lib/tiyamusic/tiyamusic"
+  echo "Installed from the Arch package. This file has TiyaMusic tell you about new versions instead of updating itself." \
+    > "$pkgdir/usr/lib/tiyamusic/pacman.txt"
+  chmod 644 "$pkgdir/usr/lib/tiyamusic/pacman.txt"
   install -d "$pkgdir/usr/bin"
-  ln -s ../lib/ytm-rs/ytm-rs "$pkgdir/usr/bin/ytm-rs"
+  ln -s ../lib/tiyamusic/tiyamusic "$pkgdir/usr/bin/tiyamusic"
 
-  install -Dm644 /src/linux/ytm-rs.desktop \
-    "$pkgdir/usr/share/applications/ytm-rs.desktop"
+  install -Dm644 /src/linux/tiyamusic.desktop \
+    "$pkgdir/usr/share/applications/tiyamusic.desktop"
   install -Dm644 /src/assets/icon/icon.png \
-    "$pkgdir/usr/share/icons/hicolor/256x256/apps/ytm-rs.png"
+    "$pkgdir/usr/share/icons/hicolor/256x256/apps/tiyamusic.png"
   install -Dm644 /src/LICENSE \
-    "$pkgdir/usr/share/licenses/ytm-rs/LICENSE"
+    "$pkgdir/usr/share/licenses/tiyamusic/LICENSE"
   install -Dm644 /src/linux/LICENSE-openssl.txt \
-    "$pkgdir/usr/share/licenses/ytm-rs/LICENSE-openssl.txt"
+    "$pkgdir/usr/share/licenses/tiyamusic/LICENSE-openssl.txt"
 }
 PKGBUILD
 
@@ -84,7 +84,7 @@ chown -R builder:builder _archpkg
 runuser -u builder -- bash -c \
   'cd /src/_archpkg && makepkg --force --noconfirm --nodeps'
 
-pkg="ytm-rs-$file_version-1-x86_64.pkg.tar.zst"
-built="ytm-rs-${epoch:+$epoch:}$pkg_version-1-x86_64.pkg.tar.zst"
+pkg="tiyamusic-$file_version-1-x86_64.pkg.tar.zst"
+built="tiyamusic-${epoch:+$epoch:}$pkg_version-1-x86_64.pkg.tar.zst"
 cp "_archpkg/$built" "out/$pkg"
 ls -lh "out/$pkg"

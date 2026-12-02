@@ -239,13 +239,13 @@ pub fn other_copy() -> Option<(&'static str, &'static str)> {
     }
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
     if packaged() {
-        home.join(".local/lib/ytm-rs/install.txt").exists().then_some(("install.sh", "~/.local/lib/ytm-rs/install.sh --uninstall"))
+        home.join(".local/lib/tiyamusic/install.txt").exists().then_some(("install.sh", "~/.local/lib/tiyamusic/install.sh --uninstall"))
     } else if !installed() {
         None
-    } else if Path::new("/usr/lib/ytm-rs/deb.txt").exists() {
-        Some((crate::tr!("settings-another-copy-deb"), "sudo apt remove ytm-rs"))
+    } else if Path::new("/usr/lib/tiyamusic/deb.txt").exists() {
+        Some((crate::tr!("settings-another-copy-deb"), "sudo apt remove tiyamusic"))
     } else {
-        Path::new("/usr/lib/ytm-rs/pacman.txt").exists().then(|| (crate::tr!("settings-another-copy-arch"), "sudo pacman -R ytm-rs"))
+        Path::new("/usr/lib/tiyamusic/pacman.txt").exists().then(|| (crate::tr!("settings-another-copy-arch"), "sudo pacman -R tiyamusic"))
     }
 }
 
@@ -260,7 +260,7 @@ pub fn deb_version(version: &str) -> String {
 /// (`0.4.1-nightly.20261126`) as `0.4.1.nightly.20261126`, the name copies before 0.4.1
 /// look for. Inside, its pkgver is `0.4.1nightly.20261126`, which pacman puts before 0.4.1.
 fn pacman_package(version: &str, arch: &str) -> String {
-    format!("ytm-rs-{}-1-{arch}.pkg.tar.zst", version.replace('-', "."))
+    format!("tiyamusic-{}-1-{arch}.pkg.tar.zst", version.replace('-', "."))
 }
 
 /// The `.app` bundle a binary is in (`X.app/Contents/MacOS/ytm-rs`).
@@ -924,7 +924,7 @@ fn replace_bundle(new: &Path, app: &Path, relaunch: bool) -> bool {
     let _ = std::fs::remove_dir_all(&old);
     log::info!("update: replaced {}", app.display());
     if relaunch {
-        start_after_exit(&app.join("Contents/MacOS/ytm-rs"));
+        start_after_exit(&app.join("Contents/MacOS/TiyaMusic"));
     }
     true
 }
@@ -936,9 +936,9 @@ fn open_dmg(dmg: &Path, dir: &Path) -> anyhow::Result<PathBuf> {
     std::fs::create_dir_all(&mnt)?;
     let attached = std::process::Command::new("hdiutil").args(["attach", "-nobrowse", "-readonly", "-noautoopen", "-quiet", "-mountpoint"]).arg(&mnt).arg(dmg).status()?;
     anyhow::ensure!(attached.success(), "couldn't open {}", dmg.display());
-    let copied = std::process::Command::new("ditto").arg(mnt.join("ytm-rs.app")).arg(dir.join("ytm-rs.app")).status();
+    let copied = std::process::Command::new("ditto").arg(mnt.join("TiyaMusic.app")).arg(dir.join("TiyaMusic.app")).status();
     let _ = std::process::Command::new("hdiutil").args(["detach", "-quiet"]).arg(&mnt).status();
-    let exe = dir.join("ytm-rs.app/Contents/MacOS/ytm-rs");
+    let exe = dir.join("TiyaMusic.app/Contents/MacOS/TiyaMusic");
     anyhow::ensure!(copied.is_ok_and(|s| s.success()) && exe.exists(), "couldn't copy the app out of {}", dmg.display());
     Ok(exe)
 }
@@ -969,7 +969,7 @@ fn unzip_exe(zip: &Path, dir: &Path) -> anyhow::Result<PathBuf> {
     #[cfg(not(windows))]
     let exe = std::fs::read_dir(dir)?
         .flatten()
-        .flat_map(|e| [e.path().join("TiyaMusic"), e.path().join("ytm-rs"), e.path().join("ytm-rs.app/Contents/MacOS/ytm-rs")])
+        .flat_map(|e| [e.path().join("TiyaMusic"), e.path().join("TiyaMusic.app/Contents/MacOS/TiyaMusic"), e.path().join("ytm-rs"), e.path().join("ytm-rs.app/Contents/MacOS/ytm-rs")])
         .find(|p| p.is_file())
         .unwrap_or_else(|| dir.join("TiyaMusic"));
     anyhow::ensure!(status.success() && exe.exists(), "couldn't unpack {}", zip.display());
@@ -1050,7 +1050,7 @@ fn rate_limit_wait(status: reqwest::StatusCode, headers: &reqwest::header::Heade
 }
 
 fn client() -> anyhow::Result<reqwest::Client> {
-    Ok(crate::proxy::apply(reqwest::Client::builder()).user_agent(concat!("ytm-rs/", env!("CARGO_PKG_VERSION"))).connect_timeout(std::time::Duration::from_secs(10)).read_timeout(std::time::Duration::from_secs(30)).build()?)
+    Ok(crate::proxy::apply(reqwest::Client::builder()).user_agent(concat!("TiyaMusic/", env!("CARGO_PKG_VERSION"))).connect_timeout(std::time::Duration::from_secs(10)).read_timeout(std::time::Duration::from_secs(30)).build()?)
 }
 
 #[cfg(test)]
@@ -1122,9 +1122,9 @@ name=io.github.grapedjuice.ytm-rs
     /// copies before 0.4.1 (the pkgver in it, `0.4.1nightly.*`, is arch.sh's).
     #[test]
     fn pacman_packages() {
-        assert_eq!(pacman_package("0.4.1", "x86_64"), "ytm-rs-0.4.1-1-x86_64.pkg.tar.zst");
-        assert_eq!(pacman_package("0.4.1-nightly.20261126", "x86_64"), "ytm-rs-0.4.1.nightly.20261126-1-x86_64.pkg.tar.zst");
-        assert_eq!(pacman_package("0.4.1-nightly.20261126.2", "x86_64"), "ytm-rs-0.4.1.nightly.20261126.2-1-x86_64.pkg.tar.zst");
+        assert_eq!(pacman_package("0.4.1", "x86_64"), "tiyamusic-0.4.1-1-x86_64.pkg.tar.zst");
+        assert_eq!(pacman_package("0.4.1-nightly.20261126", "x86_64"), "tiyamusic-0.4.1.nightly.20261126-1-x86_64.pkg.tar.zst");
+        assert_eq!(pacman_package("0.4.1-nightly.20261126.2", "x86_64"), "tiyamusic-0.4.1.nightly.20261126.2-1-x86_64.pkg.tar.zst");
     }
 
     #[test]

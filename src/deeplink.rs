@@ -47,7 +47,8 @@ pub fn parse(arg: &str) -> Option<String> {
         let (path, query) = rest.split_once('?')?;
         let lower = path.to_ascii_lowercase();
         let path = lower.trim_end_matches('/').trim_end_matches("/index.html");
-        if path != "tiyamusic.itsmadhav.in/jam"
+        if path != "tiyamusic.pages.dev/jam"
+            && path != "tiyamusic.itsmadhav.in/jam"
             && path != "jcksprwx.github.io/tiyamusic/jam"
             && path != "grapedjuice.github.io/ytm-rs/jam"
         {
