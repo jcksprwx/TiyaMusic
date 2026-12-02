@@ -1,21 +1,21 @@
 #!/bin/sh
-# Install ytm-rs for this user: the app in ~/.local/lib/ytm-rs, a `ytm-rs` command in
+# Install TiyaMusic for this user: the app in ~/.local/lib/tiyamusic, a `tiyamusic` command in
 # ~/.local/bin, and a menu entry with its icon. Installed this way, the app updates
 # itself. Libraries it needs that are missing get installed with the system's package
 # manager (that step asks for your password).
 #
 # Run it from the extracted download, or straight from the web, which fetches the
 # latest release first:
-#   curl -fsSL https://raw.githubusercontent.com/grapedjuice/ytm-rs/main/linux/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/jcksprwx/TiyaMusic/main/linux/install.sh | sh
 # `install.sh --uninstall` removes it again.
 set -e
 
-repo=grapedjuice/ytm-rs
+repo=jcksprwx/TiyaMusic
 data=${XDG_DATA_HOME:-$HOME/.local/share}
-lib=$HOME/.local/lib/ytm-rs
+lib=$HOME/.local/lib/tiyamusic
 bin=$HOME/.local/bin
-desktop=$data/applications/ytm-rs.desktop
-icon=$data/icons/hicolor/256x256/apps/ytm-rs.png
+desktop=$data/applications/tiyamusic.desktop
+icon=$data/icons/hicolor/256x256/apps/tiyamusic.png
 
 refresh() {
     update-desktop-database -q "$data/applications" 2>/dev/null || true
@@ -26,43 +26,43 @@ if [ "$1" = "--uninstall" ]; then
     rm -rf "$lib"
     rm -f "$desktop" "$icon"
     # Settings › General › Open when you sign in.
-    rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/ytm-rs.desktop"
-    [ -L "$bin/ytm-rs" ] && rm -f "$bin/ytm-rs"
+    rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/tiyamusic.desktop"
+    [ -L "$bin/tiyamusic" ] && rm -f "$bin/tiyamusic"
     refresh
-    echo "ytm-rs is uninstalled. Settings are still in $data/ytm-rs, and sign-ins in your keyring."
+    echo "TiyaMusic is uninstalled. Settings are still in $data/TiyaMusic, and sign-ins in your keyring."
     exit 0
 fi
 
 # The files to install: beside this script, or (run from the web) the latest release.
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
-if [ ! -f "$here/ytm-rs" ]; then
+if [ ! -f "$here/TiyaMusic" ]; then
     arch=$(uname -m)
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
-    url=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | grep -o "https://[^\"]*/ytm-rs-[0-9][^\"/]*-linux-$arch\.tar\.gz" | head -n 1)
+    url=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | grep -o "https://[^\"]*/TiyaMusic-[0-9][^\"/]*-linux-$arch\.tar\.gz" | head -n 1)
     [ -n "$url" ] || { echo "No Linux $arch download in the latest release."; exit 1; }
     echo "Downloading $(basename "$url")"
     curl -fL# "$url" | tar -xz -C "$tmp"
-    here=$(dirname "$(find "$tmp" -name ytm-rs -type f | head -n 1)")
+    here=$(dirname "$(find "$tmp" -name TiyaMusic -type f | head -n 1)")
 fi
 
 mkdir -p "$lib" "$bin" "$data/applications" "$(dirname "$icon")"
 # Put the new binary next to the old one and rename it over, so a copy that's
 # running keeps going.
-cp "$here/ytm-rs" "$lib/ytm-rs.new"
-chmod 755 "$lib/ytm-rs.new"
-mv -f "$lib/ytm-rs.new" "$lib/ytm-rs"
+cp "$here/TiyaMusic" "$lib/tiyamusic.new"
+chmod 755 "$lib/tiyamusic.new"
+mv -f "$lib/tiyamusic.new" "$lib/tiyamusic"
 cp "$here/install.sh" "$lib/install.sh"
 chmod 755 "$lib/install.sh"
-echo "Installed by install.sh. This file lets ytm-rs update itself." > "$lib/install.txt"
-ln -sf "$lib/ytm-rs" "$bin/ytm-rs"
-sed "s|^Exec=ytm-rs|Exec=$lib/ytm-rs|" "$here/ytm-rs.desktop" > "$desktop"
-cp "$here/ytm-rs.png" "$icon"
+echo "Installed by install.sh. This file lets TiyaMusic update itself." > "$lib/install.txt"
+ln -sf "$lib/tiyamusic" "$bin/tiyamusic"
+sed "s|^Exec=tiyamusic|Exec=$lib/tiyamusic|" "$here/tiyamusic.desktop" > "$desktop"
+cp "$here/tiyamusic.png" "$icon"
 refresh
 
 # Libraries: WebKitGTK (sign-in, lyrics), GTK, the tray's appindicator and ALSA. And
-# desktop-file-utils: browsers find the app for `ytm-rs://` links in its MIME cache.
-missing=$(ldd "$lib/ytm-rs" 2>/dev/null | awk '/not found/ { print $1 }' | tr '\n' ' ')
+# desktop-file-utils: browsers find the app for `tiyamusic://` links in its MIME cache.
+missing=$(ldd "$lib/tiyamusic" 2>/dev/null | awk '/not found/ { print $1 }' | tr '\n' ' ')
 command -v update-desktop-database >/dev/null || missing="${missing}desktop-file-utils "
 # (Loaded at run time, so ldd doesn't list it. ldconfig is in /sbin, off a user's PATH on Debian.)
 ldconfig=$(command -v ldconfig || echo /sbin/ldconfig)
@@ -73,7 +73,7 @@ fi
 if [ -n "$missing" ]; then
     sudo=""
     [ "$(id -u)" = 0 ] || sudo=sudo
-    echo "ytm-rs needs these, which aren't installed: $missing"
+    echo "TiyaMusic needs these, which aren't installed: $missing"
     installed=1
     if [ -e /run/ostree-booted ] && command -v rpm-ostree >/dev/null; then
         # Fedora Atomic (Silverblue, Kinoite, Bazzite...): dnf can't change the system,
@@ -93,11 +93,11 @@ if [ -n "$missing" ]; then
         installed=0
     fi
     if [ "$installed" = 0 ]; then
-        echo "Couldn't install them: install them with your package manager, then open ytm-rs."
+        echo "Couldn't install them: install them with your package manager, then open TiyaMusic."
     fi
     # The MIME cache, now that update-desktop-database may be there.
     refresh
 fi
 
-echo "ytm-rs is installed. Open YT Music from your app menu, or run ytm-rs."
+echo "TiyaMusic is installed. Open TiyaMusic from your app menu, or run tiyamusic."
 echo "To uninstall: $lib/install.sh --uninstall"

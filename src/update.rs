@@ -276,11 +276,11 @@ fn asset_name(version: &str) -> String {
         return pacman_package(version, arch);
     }
     if cfg!(target_os = "linux") && appimage() {
-        return format!("ytm-rs-{version}-linux-{arch}.AppImage");
+        return format!("tiyamusic-{version}-linux-{arch}.AppImage");
     }
     if cfg!(target_os = "linux") && deb() {
         let arch = if arch == "x86_64" { "amd64" } else if arch == "aarch64" { "arm64" } else { arch };
-        return format!("ytm-rs_{}_{arch}.deb", deb_version(version));
+        return format!("tiyamusic_{}_{arch}.deb", deb_version(version));
     }
     if cfg!(target_os = "linux") {
         let kind = if portable { "portable-" } else { "" };

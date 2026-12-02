@@ -259,8 +259,8 @@ jobs:
         run: |
           dir="TiyaMusic-$VERSION-linux-$ARCH"
           mkdir -p "out/$dir"
-          cp target/release/TiyaMusic linux/install.sh linux/ytm-rs.desktop README.md LICENSE linux/LICENSE-openssl.txt "out/$dir/"
-          cp assets/icon/icon.png "out/$dir/ytm-rs.png"
+          cp target/release/TiyaMusic linux/install.sh linux/tiyamusic.desktop README.md LICENSE linux/LICENSE-openssl.txt "out/$dir/"
+          cp assets/icon/icon.png "out/$dir/tiyamusic.png"
           chmod 755 "out/$dir/TiyaMusic" "out/$dir/install.sh"
           tar -czf "out/$dir.tar.gz" -C out "$dir"
 
@@ -301,8 +301,8 @@ jobs:
           path: |
             out/TiyaMusic-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
             out/TiyaMusic-portable-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
-            out/ytm-rs_*.deb
-            out/ytm-rs-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}.AppImage
+            out/tiyamusic_*.deb
+            out/tiyamusic-${{ steps.ver.outputs.version }}-linux-${{ matrix.arch }}.AppImage
           if-no-files-found: warn
 
   release:
