@@ -12,7 +12,7 @@
 
 "area: website":
   - changed-files:
-      - any-glob-to-any-file: [website/**, .github/workflows/pages.yml]
+      - any-glob-to-any-file: [website/**]
 
 "area: repo":
   - changed-files:
