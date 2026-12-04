@@ -1136,8 +1136,8 @@ impl App {
         let offline_playlists = offline_playlists::Snapshots::load(backend.data_dir(), offline_playlist_scope.as_ref());
         let wgpu_renderer = crate::renderer::load(backend.data_dir()) == crate::renderer::Renderer::Wgpu;
         let disable_rtss = crate::rtss::load(backend.data_dir());
-        // Updates reinstall the shortcuts with the classic icon.
-        if app_icon != crate::appicon::CLASSIC {
+        // Updates reinstall the shortcuts with the default icon.
+        if app_icon != crate::appicon::DEFAULT {
             crate::appicon::sync_shortcuts(app_icon, backend.data_dir());
         }
         crate::downloads::init(
@@ -1382,13 +1382,13 @@ impl App {
             updater: None,
             storage: Default::default(),
             auto_update: get("auto_update").is_none_or(|v| v == "1"),
-            // A nightly build stays on nightlies until told otherwise. In a Flatpak,
+            // A beta/nightly build stays on the beta channel until told otherwise. In a Flatpak,
             // Flatpak picks the version, so it's whichever this build is.
             update_nightly: get("update_channel")
                 .filter(|_| !crate::update::flatpak())
                 .map_or_else(
-                    || crate::update::is_nightly(&crate::update::build_version()),
-                    |v| v == "nightly",
+                    || crate::update::is_prerelease(&crate::update::build_version()),
+                    |v| v == "beta" || v == "nightly",
                 ),
             close_to_tray: get("close_to_tray").is_some_and(|v| v == "1"),
             autostart: crate::autostart::Start::from_key(&get("autostart").unwrap_or_default()),
@@ -3047,7 +3047,7 @@ impl eframe::App for App {
         storage.set_string(
             "update_channel",
             if self.update_nightly {
-                "nightly"
+                "beta"
             } else {
                 "stable"
             }

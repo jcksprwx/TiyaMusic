@@ -332,10 +332,15 @@ jobs:
           ls -lh files
           tag="$GITHUB_REF_NAME"
           ver="${tag#v}"
+          if [[ "$ver" == *-* ]]; then
+            release_flag="--prerelease"
+          else
+            release_flag="--latest"
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" files/* --clobber
-            gh release edit "$tag" --draft=false --latest
+            gh release edit "$tag" --draft=false "$release_flag"
           else
             gh release create "$tag" files/* --draft --title "TiyaMusic $ver" --generate-notes
-            gh release edit "$tag" --draft=false --latest
+            gh release edit "$tag" --draft=false "$release_flag"
           fi

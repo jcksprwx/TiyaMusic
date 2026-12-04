@@ -330,6 +330,7 @@ settings-preview = Preview
 settings-preview-desc = How it looks on the taskbar and in the tray.
 settings-app-icon-named = App icon: { $name }
 # The app icons' names. "YT Music" and "Fluent" stay as they are.
+settings-app-icon-default = Default
 settings-app-icon-classic = Classic
 settings-app-icon-smile-ring = Smile ring
 settings-app-icon-rust-gear = Rust gear
@@ -568,6 +569,7 @@ settings-automatic-updates-desc-packaged = Check for new versions and tell you w
 settings-automatic-updates-desc = Download new versions in the background and install them when you close the app.
 settings-automatic-updates = Automatic updates
 settings-update-channel = Update channel
+settings-beta = Beta
 settings-nightly = Nightly
 settings-stable = Stable
 settings-status = Status

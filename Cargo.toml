@@ -1,6 +1,6 @@
 [package]
 name = "tiyamusic"
-version = "1.3.2"
+version = "1.3.3-beta.1"
 edition = "2024"
 authors = ["Rituraj"]
 license = "GPL-3.0-only"

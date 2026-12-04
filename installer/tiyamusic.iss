@@ -6,7 +6,7 @@
 #define AppName "TiyaMusic"
 ; A nightly build passes its own: iscc /DAppVersion=0.4.1-nightly.20261110
 #ifndef AppVersion
-  #define AppVersion "1.3.2"
+  #define AppVersion "1.3.3-beta.1"
 #endif
 #define AppExe "TiyaMusic.exe"
 #ifdef Arm64
@@ -26,8 +26,8 @@ AppVersion={#AppVersion}
 AppPublisher=Rituraj
 AppPublisherURL=https://github.com/jcksprwx/TiyaMusic
 AppSupportURL=https://github.com/jcksprwx/TiyaMusic/issues
-DefaultDirName={autopf}\{#AppName}
-DefaultGroupName={#AppName}
+DefaultDirName={autopf}\TiyaApps\{#AppName}
+DefaultGroupName=TiyaApps\{#AppName}
 DisableProgramGroupPage=yes
 ; Per-user install by default (no UAC prompt); the user can pick all-users instead.
 PrivilegesRequired=lowest
@@ -69,8 +69,9 @@ Root: HKA; Subkey: "Software\Classes\tiyamusic\shell\open\command"; ValueType: s
 ; Installers downloaded by the in-app updater.
 Type: filesandordirs; Name: "{userappdata}\TiyaMusic\data\updates"
 ; The app's own Start menu shortcut on an all-users install, for a custom app icon.
-Type: files; Name: "{userprograms}\{#AppName}\{#AppName}.lnk"
-Type: dirifempty; Name: "{userprograms}\{#AppName}"
+Type: files; Name: "{userprograms}\TiyaApps\{#AppName}\{#AppName}.lnk"
+Type: dirifempty; Name: "{userprograms}\TiyaApps\{#AppName}"
+Type: dirifempty; Name: "{userprograms}\TiyaApps"
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent

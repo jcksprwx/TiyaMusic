@@ -30,15 +30,16 @@ macro_rules! variant {
     };
 }
 
-pub const CLASSIC: &str = "classic";
+pub const DEFAULT: &str = "default";
 
 pub static ALL: &[Variant] = &[
     Variant {
-        id: CLASSIC,
-        label: || crate::tr!("settings-app-icon-classic"),
+        id: DEFAULT,
+        label: || crate::tr!("settings-app-icon-default"),
         ico: include_bytes!("../assets/icon/icon.ico"),
-        badge: include_bytes!("../website/badge/classic.png"),
+        badge: include_bytes!("../website/badge/default.png"),
     },
+    variant!("classic", || crate::tr!("settings-app-icon-classic")),
     variant!("tiya", || "Tiya"),
     variant!("official", || "YT Music"),
     variant!("smilering", || crate::tr!("settings-app-icon-smile-ring")),
@@ -257,7 +258,7 @@ mod shortcuts {
     /// How many shortcuts were changed.
     pub fn sync(v: &Variant, data_dir: &Path) -> anyhow::Result<usize> {
         let exe = std::env::current_exe()?;
-        let icon = if v.id == super::CLASSIC {
+        let icon = if v.id == super::DEFAULT {
             exe.clone()
         } else {
             super::icon_file(v, data_dir)?
@@ -318,7 +319,7 @@ mod shortcuts {
         changed: &mut Vec<PathBuf>,
     ) {
         let mut shared = Vec::new();
-        collect(common, 2, &mut shared);
+        collect(common, 3, &mut shared);
         for lnk in shared {
             let Ok(rel) = lnk.strip_prefix(common) else {
                 continue;
@@ -408,7 +409,7 @@ mod shortcuts {
         ]
         .iter()
         .filter_map(known_folder)
-        .map(|d| (d, 2))
+        .map(|d| (d, 3))
         .collect();
         if let Some(appdata) = std::env::var_os("APPDATA") {
             let pinned = PathBuf::from(appdata)
@@ -591,7 +592,7 @@ mod desktop {
             .filter(|d| !d.is_empty())
             .map(|d| Path::new(d).join("applications"))
             .collect();
-        let icon = if v.id == super::CLASSIC {
+        let icon = if v.id == super::DEFAULT {
             None
         } else {
             Some(icon_png(v, data_dir)?)
@@ -878,6 +879,6 @@ mod tests {
         assert_eq!(w(v.png(16)), 16);
         assert_eq!(w(v.png(50)), 64);
         assert_eq!(w(v.png(300)), 256);
-        assert_eq!(get("nonsense").id, CLASSIC);
+        assert_eq!(get("nonsense").id, DEFAULT);
     }
 }

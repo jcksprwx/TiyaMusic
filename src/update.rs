@@ -104,8 +104,9 @@ pub struct Updater {
     nightly: Arc<AtomicBool>,
 }
 
-/// What a nightly's version has between the base version and its build number.
+/// What a nightly or beta version has between the base version and its build number.
 const NIGHTLY: &str = "-nightly.";
+const BETA: &str = "-beta.";
 
 /// The version this was built as: the release workflow's (`YTM_VERSION`), which for a
 /// nightly is the version it leads up to with its build number
@@ -121,6 +122,16 @@ pub fn current_version() -> String {
 /// Whether `version` is a nightly build's.
 pub fn is_nightly(version: &str) -> bool {
     version.contains(NIGHTLY)
+}
+
+/// Whether `version` is a beta build's.
+pub fn is_beta(version: &str) -> bool {
+    version.contains(BETA)
+}
+
+/// Whether `version` belongs to a prerelease update channel (beta or nightly).
+pub fn is_prerelease(version: &str) -> bool {
+    is_beta(version) || is_nightly(version)
 }
 
 /// Whether this copy was installed by the installer (which leaves its uninstaller
@@ -253,7 +264,7 @@ pub fn other_copy() -> Option<(&'static str, &'static str)> {
 /// `0.4.1+nightly.20261126`, the name copies before 0.4.1 look for. Inside, linux/deb.sh
 /// gives the package `0.4.1~nightly.20261126`, which dpkg puts before 0.4.1.
 pub fn deb_version(version: &str) -> String {
-    version.replacen(NIGHTLY, "+nightly.", 1)
+    version.replacen(NIGHTLY, "+nightly.", 1).replacen(BETA, "+beta.", 1)
 }
 
 /// The Arch package's file, as linux/arch.sh names it: a nightly
@@ -465,7 +476,7 @@ pub fn newer(a: &str, b: &str) -> bool {
     };
     let parse = |v: &str| {
         let v = v.trim_start_matches('v');
-        match v.split_once(NIGHTLY) {
+        match v.split_once(BETA).or_else(|| v.split_once(NIGHTLY)) {
             Some((b, build)) => (base(b), Some(nums(build))),
             None => (base(v), None),
         }
@@ -487,19 +498,19 @@ pub fn newer(a: &str, b: &str) -> bool {
 /// The release to update to from what the feed returned: a single release, or the
 /// list of them, from which the newest stable one, or on the nightly channel the newest
 /// stable or nightly one. Other prereleases (test builds) are never picked.
-fn pick_release(feed: serde_json::Value, nightly: bool) -> Option<serde_json::Value> {
+fn pick_release(feed: serde_json::Value, prerelease_channel: bool) -> Option<serde_json::Value> {
     let serde_json::Value::Array(list) = feed else { return Some(feed) };
     let tag = |r: &serde_json::Value| r["tag_name"].as_str().unwrap_or_default().to_owned();
     list.into_iter()
         .filter(|r| !r["draft"].as_bool().unwrap_or(false))
-        .filter(|r| if r["prerelease"].as_bool().unwrap_or(false) { nightly && is_nightly(&tag(r)) } else { true })
+        .filter(|r| if r["prerelease"].as_bool().unwrap_or(false) { prerelease_channel && is_prerelease(&tag(r)) } else { true })
         .reduce(|best, r| if newer(&tag(&r), &tag(&best)) { r } else { best })
 }
 
 /// Whether `tag` is the one to install over `current`: newer, or on the stable channel,
-/// the stable release in place of a nightly build.
-fn wanted(tag: &str, current: &str, nightly: bool) -> bool {
-    newer(tag, current) || (!nightly && is_nightly(current) && !is_nightly(tag) && !tag.is_empty() && tag.trim_start_matches('v') != current)
+/// the stable release in place of a beta/nightly build.
+fn wanted(tag: &str, current: &str, prerelease_channel: bool) -> bool {
+    newer(tag, current) || (!prerelease_channel && is_prerelease(current) && !is_prerelease(tag) && !tag.is_empty() && tag.trim_start_matches('v') != current)
 }
 
 impl Updater {
@@ -665,7 +676,7 @@ impl Updater {
         }
         let current = current_version();
         if !wanted(tag, &current, nightly) {
-            log::info!("update: {current} is current (latest {tag}, {} channel)", if nightly { "nightly" } else { "stable" });
+            log::info!("update: {current} is current (latest {tag}, {} channel)", if nightly { "beta" } else { "stable" });
             return Ok(State::UpToDate);
         }
         let version = tag.trim_start_matches('v').to_owned();
@@ -1345,5 +1356,21 @@ name=io.github.grapedjuice.ytm-rs
             let later = feed(&[release("v0.4.2-nightly.20261210", true), release("v0.4.1", false)]);
             assert_eq!(update(&later, "0.4.0-nightly.20261126", true).as_deref(), Some("v0.4.2-nightly.20261210"));
         }
+    }
+
+    #[test]
+    fn beta_order_and_channel() {
+        assert!(newer("v1.3.3-beta.1", "1.3.2"));
+        assert!(newer("v1.3.3-beta.2", "1.3.3-beta.1"));
+        assert!(newer("v1.3.3", "1.3.3-beta.1"));
+        assert!(!newer("v1.3.3-beta.1", "1.3.3"));
+
+        let f = feed(&[release("v1.3.3-beta.1", true), release("v1.3.2", false)]);
+        // Stable skips beta prereleases; Beta picks them.
+        assert_eq!(update(&f, "1.3.2", false), None);
+        assert_eq!(update(&f, "1.3.2", true).as_deref(), Some("v1.3.3-beta.1"));
+        assert_eq!(update(&f, "1.3.3-beta.1", true), None);
+        // Switching back to Stable from a beta build installs the latest stable release.
+        assert_eq!(update(&f, "1.3.3-beta.1", false).as_deref(), Some("v1.3.2"));
     }
 }

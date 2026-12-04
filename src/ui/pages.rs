@@ -3981,12 +3981,12 @@ fn settings_updates(app: &mut App, ui: &mut Ui) {
             let desc = tr!("extra-channel-release-desc");
             setting_row(ui, tr!("settings-update-channel"), Some(desc), |ui| {
                 ui.add_enabled_ui(installed, |ui| {
-                    let btn = dropdown_button(ui, if app.update_nightly { tr!("settings-nightly") } else { tr!("settings-stable") }, 140.0, tr!("settings-update-channel"));
+                    let btn = dropdown_button(ui, if app.update_nightly { tr!("settings-beta") } else { tr!("settings-stable") }, 140.0, tr!("settings-update-channel"));
                     widgets::menu_popup(&btn).show(|ui| {
                         widgets::menu_body(ui, 140.0);
-                        for (label, nightly) in [(tr!("settings-stable"), false), (tr!("settings-nightly"), true)] {
-                            if option_row(ui, label, nightly == app.update_nightly).clicked() {
-                                channel = Some(nightly);
+                        for (label, beta) in [(tr!("settings-stable"), false), (tr!("settings-beta"), true)] {
+                            if option_row(ui, label, beta == app.update_nightly).clicked() {
+                                channel = Some(beta);
                                 ui.close();
                             }
                         }
