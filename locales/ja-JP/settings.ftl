@@ -444,7 +444,6 @@ settings-automatic-updates-desc-packaged = 新しいバージョンを確認し�
 settings-automatic-updates-desc = 新しいバージョンをバックグラウンドでダウンロードし、アプリの終了時にインストールします。
 settings-automatic-updates = 自動アップデート
 settings-update-channel = アップデート チャンネル
-settings-nightly = ナイトリー
 settings-stable = 安定版
 settings-status = 状態
 settings-restart-to-update = 再起動してアップデート

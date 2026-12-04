@@ -528,7 +528,6 @@ settings-automatic-updates-desc-packaged = Periksa versi baru dan beri tahu Anda
 settings-automatic-updates-desc = Unduh versi baru di latar belakang dan pasang saat Anda menutup aplikasi.
 settings-automatic-updates = Pembaruan otomatis
 settings-update-channel = Jalur pembaruan
-settings-nightly = Nightly
 settings-stable = Stable
 settings-status = Status
 settings-restart-to-update = Mulai ulang untuk memperbarui

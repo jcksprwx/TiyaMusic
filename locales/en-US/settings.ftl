@@ -570,7 +570,6 @@ settings-automatic-updates-desc = Download new versions in the background and in
 settings-automatic-updates = Automatic updates
 settings-update-channel = Update channel
 settings-beta = Beta
-settings-nightly = Nightly
 settings-stable = Stable
 settings-status = Status
 settings-restart-to-update = Restart to update

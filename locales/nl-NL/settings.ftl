@@ -447,7 +447,6 @@ settings-automatic-updates-desc-packaged = Zoekt naar nieuwe versies en meldt wa
 settings-automatic-updates-desc = Downloadt nieuwe versies op de achtergrond en installeert ze als je de app sluit.
 settings-automatic-updates = Automatische updates
 settings-update-channel = Updatekanaal
-settings-nightly = Nachtelijke builds
 settings-stable = Stabiel
 settings-status = Status
 settings-restart-to-update = Herstarten om bij te werken

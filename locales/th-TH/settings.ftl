@@ -444,7 +444,6 @@ settings-automatic-updates-desc-packaged = ตรวจสอบเวอร์�
 settings-automatic-updates-desc = ดาวน์โหลดเวอร์ชันใหม่ในเบื้องหลังและติดตั้งเมื่อคุณปิดแอป
 settings-automatic-updates = อัปเดตอัตโนมัติ
 settings-update-channel = อัปเดตช่อง
-settings-nightly = ทุกคืน
 settings-stable = เสถียร
 settings-status = สถานะ
 settings-restart-to-update = เริ่มต้นใหม่เพื่ออัปเดต

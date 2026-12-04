@@ -447,7 +447,6 @@ settings-automatic-updates-desc-packaged = 檢查新版本並在新版本發佈�
 settings-automatic-updates-desc = 在背景下載新版本，並在關閉應用程式時安裝它們。
 settings-automatic-updates = 自動更新
 settings-update-channel = 更新頻道
-settings-nightly = 每晚
 settings-stable = 穩定
 settings-status = 狀態
 settings-restart-to-update = 重新啟動以更新

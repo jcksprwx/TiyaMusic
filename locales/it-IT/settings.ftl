@@ -447,7 +447,6 @@ settings-automatic-updates-desc-packaged = Cerca nuove versioni e ti avvisa quan
 settings-automatic-updates-desc = Scarica le nuove versioni in background e le installa alla chiusura dell’app.
 settings-automatic-updates = Aggiornamenti automatici
 settings-update-channel = Canale di aggiornamento
-settings-nightly = Build notturne
 settings-stable = Stabile
 settings-status = Stato
 settings-restart-to-update = Riavvia per aggiornare

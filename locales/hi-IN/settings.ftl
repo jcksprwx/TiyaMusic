@@ -447,7 +447,6 @@ settings-automatic-updates-desc-packaged = नए संस्करणों �
 settings-automatic-updates-desc = पृष्ठभूमि में नए संस्करण डाउनलोड करें और ऐप बंद करने पर उन्हें इंस्टॉल करें।
 settings-automatic-updates = स्वचालित अपडेट
 settings-update-channel = चैनल अपडेट करें
-settings-nightly = रात्रिकालीन
 settings-stable = स्थिर
 settings-status = स्थिति
 settings-restart-to-update = अद्यतन करने के लिए पुनः आरंभ करें

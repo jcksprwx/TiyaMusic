@@ -444,7 +444,6 @@ settings-automatic-updates-desc-packaged = Kiểm tra các phiên bản mới v�
 settings-automatic-updates-desc = Tải xuống các phiên bản mới ở chế độ nền và cài đặt chúng khi bạn đóng ứng dụng.
 settings-automatic-updates = Cập nhật tự động
 settings-update-channel = Cập nhật kênh
-settings-nightly = Hàng đêm
 settings-stable = Ổn định
 settings-status = Trạng thái
 settings-restart-to-update = Khởi động lại để cập nhật

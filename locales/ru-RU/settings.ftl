@@ -449,7 +449,6 @@ settings-automatic-updates-desc-packaged = Проверяет наличие н�
 settings-automatic-updates-desc = Загружает новые версии в фоновом режиме и устанавливает их при закрытии приложения.
 settings-automatic-updates = Автоматические обновления
 settings-update-channel = Канал обновлений
-settings-nightly = Ночные сборки
 settings-stable = Стабильный
 settings-status = Состояние
 settings-restart-to-update = Перезапустить для обновления
