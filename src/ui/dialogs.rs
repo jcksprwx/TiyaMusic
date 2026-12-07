@@ -1,6 +1,6 @@
 //! Dialogs: new and edited playlists, collaborators, confirmations, and their parts.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use egui::{Color32, Ui};
 
@@ -9,7 +9,9 @@ use crate::model::{Target, Track};
 use crate::theme;
 use crate::ytm::Duplicates;
 
-use super::{Action, App, BackupPrompt, Dialog, NewCover, Page, SongCredits, notes, pages, widgets};
+use super::{
+    Action, App, BackupPrompt, Dialog, NewCover, Page, SongCredits, notes, pages, widgets,
+};
 
 /// A large download asked about before it starts, even while another dialog is open.
 pub(super) struct DownloadConfirmation {
@@ -42,7 +44,10 @@ impl DownloadConfirmations {
         {
             // A manual download covers the whole playlist; a kept check can be for new songs only.
             if !queued.manual && prompt.manual {
-                *queued = DownloadConfirmation { kept: queued.kept || prompt.kept, ..prompt };
+                *queued = DownloadConfirmation {
+                    kept: queued.kept || prompt.kept,
+                    ..prompt
+                };
             } else {
                 queued.kept |= prompt.kept;
             }
@@ -75,7 +80,10 @@ impl DownloadConfirmations {
         });
     }
 
-    fn ask(&mut self, show: impl FnOnce(&DownloadConfirmation) -> Option<bool>) -> Option<(DownloadConfirmation, bool)> {
+    fn ask(
+        &mut self,
+        show: impl FnOnce(&DownloadConfirmation) -> Option<bool>,
+    ) -> Option<(DownloadConfirmation, bool)> {
         let accepted = show(self.0.front()?)?;
         self.0.pop_front().map(|prompt| (prompt, accepted))
     }
@@ -87,14 +95,14 @@ impl App {
             if !self.download_confirmations.is_empty() {
                 self.draw_download_confirmation(ctx);
             } else if self.backup_prompt == BackupPrompt::Open {
-            if self.backup_stream {
-                self.backup_prompt = BackupPrompt::Hidden;
-            } else {
-                self.backup_stream_dialog(ctx);
+                if self.backup_stream {
+                    self.backup_prompt = BackupPrompt::Hidden;
+                } else {
+                    self.backup_stream_dialog(ctx);
                 }
             }
-                return;
-            }
+            return;
+        }
         self.draw_active_dialog(ctx);
         if self.dialog.is_none() && !self.download_confirmations.is_empty() {
             ctx.request_repaint();
@@ -178,7 +186,9 @@ impl App {
             Dialog::ConfirmAddDuplicates { .. } => crate::tr!("dialog-add-duplicates-title"),
             Dialog::Collaborate { .. } => crate::tr!("ui-collaborate"),
             Dialog::SongInfo { .. } => crate::tr!("ui-song-info"),
-        };
+            Dialog::Description { title, .. } => title.as_str(),
+        }
+        .to_owned();
         // A distinct area id per dialog kind. egui keeps an area's previous size when its
         // content shrinks, so a small dialog opened after a big one (the duplicates
         // question after "Add to playlist") would otherwise get the stale, taller rect
@@ -188,6 +198,7 @@ impl App {
             "playlist-dialog",
             match &dialog {
                 Dialog::SongInfo { track, .. } => track.id.as_str(),
+                Dialog::Description { text, .. } => text.as_str(),
                 _ => "",
             },
             match &dialog {
@@ -196,12 +207,12 @@ impl App {
                 Dialog::EditPlaylist { .. } => 2,
                 Dialog::ConfirmAddDuplicates { .. } => 3,
                 Dialog::Collaborate { .. } => 5,
+                Dialog::SongInfo { .. } => 7,
+                Dialog::Description { .. } => 8,
+                Dialog::DownloadFormat { .. } | Dialog::ConfirmDownload { .. } => 9,
                 Dialog::ConfirmDelete { .. }
                 | Dialog::ConfirmDeleteUpload { .. }
                 | Dialog::ConfirmClearCache => 6,
-                Dialog::ConfirmDownload { .. }
-                | Dialog::DownloadFormat { .. }
-                | Dialog::SongInfo { .. } => 7,
             },
         ));
         // The same modal card as "Delete playlist?" and the update dialog.
@@ -227,12 +238,17 @@ impl App {
                         );
                         ui.add_space(18.0);
                         match &mut dialog {
-                            Dialog::PickPlaylist { tracks, query } => {
+                            Dialog::PickPlaylist {
+                                tracks,
+                                query,
+                                ticks,
+                            } => {
                                 if dialog_row(
                                     ui,
                                     None,
                                     Some(theme::icon::LIST_PLUS),
                                     crate::tr!("ui-new-playlist"),
+                                    None,
                                 ) {
                                     self.actions.push(Action::NewPlaylist(tracks.clone()));
                                     done = true;
@@ -240,40 +256,33 @@ impl App {
                                 ui.add_space(6.0);
                                 pages::divider(ui);
                                 ui.add_space(6.0);
-                                let cards = self
-                                    .library
-                                    .as_ref()
-                                    .map(|l| l.playlists.clone())
-                                    .unwrap_or_default();
-                                let order = super::collections::pinned_first(
-                                    &self.pinned,
-                                    &cards,
-                                    0..cards.len(),
-                                );
-                                let changed = search_field(ui, query);
+                                let changed = search_field(ui, query, 38.0);
+                                let cards = self.playlists_to_add_to(query);
                                 ui.add_space(6.0);
-                                let mut shown = 0;
-                                // As tall as the list, up to 340: the modal's last size caps the room
-                                // the list gets, so without a floor it stays one row high after a search.
+                                // A press that started before YouTube said which have the song was
+                                // on a box that wasn't ticked yet: its release doesn't untick.
+                                let down = ui.input(|i| i.pointer.any_down());
+                                if ticks.known == Membership::Asking {
+                                    ticks.held = down;
+                                }
+                                // As tall as the list, up to 340 and leaving room for the rest of the
+                                // dialog in a short window: the modal's last size caps the room the
+                                // list gets, so without a floor it stays one row high after a search.
+                                let tall =
+                                    (ctx.content_rect().height() - 300.0).clamp(120.0, 340.0);
                                 let mut list = egui::ScrollArea::vertical()
-                                    .max_height(340.0)
-                                    .min_scrolled_height(340.0)
+                                    .max_height(tall)
+                                    .min_scrolled_height(tall)
                                     .auto_shrink([false, true]);
                                 if changed {
                                     list = list.vertical_scroll_offset(0.0);
                                 }
                                 list.show(ui, |ui| {
-                                    for card in order.into_iter().map(|i| &cards[i]) {
+                                    for card in &cards {
                                         if let Target::Playlist(id) = &card.target {
-                                            if !id.starts_with("PL")
-                                                || !(query.trim().is_empty()
-                                                    || super::find::has_words(&card.title, query))
-                                            {
-                                                continue;
-                                            }
-                                            shown += 1;
                                             // Keyed by playlist, so a row the list shifts under a press
                                             // isn't clicked in its place.
+                                            let tick = ticks.tick(id);
                                             if ui
                                                 .push_id(id, |ui| {
                                                     dialog_row(
@@ -281,21 +290,43 @@ impl App {
                                                         Some(&card.thumbs),
                                                         None,
                                                         &card.title,
+                                                        Some(tick),
                                                     )
                                                 })
                                                 .inner
                                             {
-                                                self.add_to_playlist(
-                                                    id.clone(),
-                                                    tracks,
-                                                    Duplicates::Ask,
-                                                );
-                                                done = true;
+                                                match tick {
+                                                    Tick::Off | Tick::Unknown => {
+                                                        // Ticked again while its untick can be undone:
+                                                        // that's the Undo (an add would find it there
+                                                        // and the removal would still go).
+                                                        if tracks.len() == 1
+                                                            && self
+                                                                .removal_pending(id, &tracks[0].id)
+                                                        {
+                                                            self.undo();
+                                                        } else {
+                                                            self.add_to_playlist(
+                                                                id.clone(),
+                                                                tracks,
+                                                                Duplicates::Ask,
+                                                            );
+                                                        }
+                                                        ticks.on.insert(id.clone());
+                                                    }
+                                                    Tick::On if ticks.held => {}
+                                                    Tick::On => {
+                                                        ticks.on.remove(id);
+                                                        self.untick(id.clone(), &tracks[0]);
+                                                    }
+                                                    Tick::Stays => {}
+                                                }
                                             }
                                         }
                                     }
                                 });
-                                if shown == 0 && !query.trim().is_empty() {
+                                ticks.held &= down;
+                                if cards.is_empty() && !query.trim().is_empty() {
                                     ui.add_space(10.0);
                                     ui.label(
                                         egui::RichText::new(crate::tr!("nav-no-results"))
@@ -303,6 +334,9 @@ impl App {
                                             .color(theme::text_dim()),
                                     );
                                 }
+                                // Each tick applies right away, so there's nothing to cancel.
+                                ui.add_space(18.0);
+                                done |= done_button(ui);
                             }
                             Dialog::NewPlaylist { title, tracks } => {
                                 let name = text_field(
@@ -433,6 +467,64 @@ impl App {
                                 }
                                 done |= cancel;
                             }
+                            Dialog::ConfirmAddDuplicates {
+                                playlist_id,
+                                playlist_title,
+                                tracks,
+                                duplicates,
+                            } => {
+                                let body = duplicates_body(playlist_title, duplicates);
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(body)
+                                            .font(theme::regular(14.0))
+                                            .color(theme::text_dim()),
+                                    )
+                                    .wrap()
+                                    .selectable(true),
+                                );
+                                ui.add_space(22.0);
+                                // Of several songs, adding just the new ones is the likely answer.
+                                let (add, skip, cancel) = if tracks.len() > 1 {
+                                    let (skip, add, cancel) = dialog_buttons(
+                                        ui,
+                                        crate::tr!("dialog-skip-duplicates"),
+                                        Some(crate::tr!("dialog-add-anyway")),
+                                        true,
+                                        accent,
+                                    );
+                                    (add, skip, cancel)
+                                } else {
+                                    dialog_buttons(
+                                        ui,
+                                        crate::tr!("dialog-add-anyway"),
+                                        None,
+                                        true,
+                                        accent,
+                                    )
+                                };
+                                if add || skip {
+                                    let how = if add {
+                                        Duplicates::Add
+                                    } else {
+                                        Duplicates::Skip
+                                    };
+                                    self.add_to_playlist(playlist_id.clone(), tracks, how);
+                                }
+                                done = add || skip || cancel;
+                            }
+                            Dialog::Collaborate {
+                                info,
+                                busy,
+                                confirm_off,
+                                ..
+                            } => {
+                                done = self.collaborate_dialog(ui, info, busy, confirm_off, accent)
+                            }
+                            Dialog::SongInfo { track, credits } => {
+                                done = song_info_dialog(ui, track, credits)
+                            }
+                            Dialog::Description { text, .. } => done = description_dialog(ui, text),
                             Dialog::DownloadFormat { kind, spec } => {
                                 use crate::convert::{DownloadFormat, estimate_bytes, format_size};
                                 let (subject, total_secs, track_count) = match &*kind {
@@ -668,8 +760,9 @@ impl App {
                                             });
                                         }
                                     }
+                                    done = true;
                                 }
-                                done = ok || cancel;
+                                done |= cancel;
                             }
                             Dialog::ConfirmDownload {
                                 target,
@@ -678,97 +771,46 @@ impl App {
                                 count,
                                 spec,
                             } => {
-                                let body = if target.is_some() {
-                                    crate::tr!(
-                                        "dialog-download-collection-body",
-                                        title = title.as_str(),
-                                        count = *count
-                                    )
-                                } else {
-                                    crate::tr!("dialog-download-body", count = *count)
-                                };
                                 ui.add(
                                     egui::Label::new(
-                                        egui::RichText::new(body)
-                                            .font(theme::regular(14.0))
-                                            .color(theme::text_dim()),
+                                        egui::RichText::new(if title.is_empty() {
+                                            crate::tr!("dialog-download-body", count = *count)
+                                        } else {
+                                            crate::tr!(
+                                                "dialog-download-collection-body",
+                                                title = title.as_str(),
+                                                count = *count
+                                            )
+                                        })
+                                        .font(theme::regular(13.5))
+                                        .color(theme::text_dim()),
                                     )
                                     .wrap(),
                                 );
-                                ui.add_space(22.0);
+                                ui.add_space(20.0);
                                 let (ok, _, cancel) = dialog_buttons(
                                     ui,
-                                    &crate::tr!("dialog-download-count", count = *count),
+                                    crate::tr!("settings-download"),
                                     None,
                                     true,
                                     accent,
                                 );
                                 if ok {
-                                    let (target, title, tracks, spec) = (
-                                        target.clone(),
-                                        title.clone(),
-                                        Some(std::mem::take(tracks)),
-                                        *spec,
-                                    );
                                     self.backend.request(Req::DownloadMany {
-                                        target,
-                                        title,
-                                        tracks,
+                                        target: target.clone(),
+                                        title: title.clone(),
+                                        tracks: Some(tracks.clone()),
                                         confirmed: true,
                                         kept: None,
-                                        spec,
+                                        spec: *spec,
                                     });
+                                    done = true;
                                 }
-                                done = ok || cancel;
+                                done |= cancel;
                             }
-                            Dialog::ConfirmAddDuplicates {
-                                playlist_id,
-                                playlist_title,
-                                tracks,
-                                duplicates,
-                            } => {
-                                let body = duplicates_body(playlist_title, duplicates);
-                                ui.add(
-                                    egui::Label::new(
-                                        egui::RichText::new(body)
-                                            .font(theme::regular(14.0))
-                                            .color(theme::text_dim()),
-                                    )
-                                    .wrap(),
-                                );
-                                ui.add_space(22.0);
-                                // Of several songs, adding just the new ones is the likely answer.
-                                let (add, skip, cancel) = if tracks.len() > 1 {
-                                    let (skip, add, cancel) = dialog_buttons(
-                                        ui,
-                                        crate::tr!("dialog-skip-duplicates"),
-                                        Some(crate::tr!("dialog-add-anyway")),
-                                        true,
-                                        accent,
-                                    );
-                                    (add, skip, cancel)
-                                } else {
-                                    dialog_buttons(
-                                        ui,
-                                        crate::tr!("dialog-add-anyway"),
-                                        None,
-                                        true,
-                                        accent,
-                                    )
-                                };
-                                if add || skip {
-                                    let how = if add {
-                                        Duplicates::Add
-                                    } else {
-                                        Duplicates::Skip
-                                    };
-                                    self.add_to_playlist(playlist_id.clone(), tracks, how);
-                                }
-                                done = add || skip || cancel;
-                            }
-                    Dialog::Collaborate { info, busy, confirm_off, .. } => done = self.collaborate_dialog(ui, info, busy, confirm_off, accent),
-                    Dialog::SongInfo { track, credits } => done = song_info_dialog(ui, track, credits),
-                    Dialog::ConfirmDelete { .. } | Dialog::ConfirmDeleteUpload { .. } | Dialog::ConfirmClearCache => unreachable!("drawn by confirm"),
+                            Dialog::ConfirmDelete { .. }
+                            | Dialog::ConfirmDeleteUpload { .. }
+                            | Dialog::ConfirmClearCache => unreachable!("drawn by confirm"),
                         }
                     });
             });
@@ -786,8 +828,20 @@ impl App {
 
     fn draw_download_confirmation(&mut self, ctx: &egui::Context) {
         let accent = self.accent_color();
-        let Some((prompt, accepted)) = self.download_confirmations.ask(|prompt| download_confirmation(ctx, prompt, accent)) else { return };
-        let DownloadConfirmation { target, title, tracks, kept, spec, .. } = prompt;
+        let Some((prompt, accepted)) = self
+            .download_confirmations
+            .ask(|prompt| download_confirmation(ctx, prompt, accent))
+        else {
+            return;
+        };
+        let DownloadConfirmation {
+            target,
+            title,
+            tracks,
+            kept,
+            spec,
+            ..
+        } = prompt;
         if let (true, Some(Target::Playlist(id))) = (kept, &target) {
             if accepted {
                 self.request_kept_download(id, title, tracks, true);
@@ -795,7 +849,14 @@ impl App {
                 self.keep_downloaded(id, false);
             }
         } else if accepted {
-            self.backend.request(Req::DownloadMany { target, title, tracks: Some(tracks), confirmed: true, kept: None, spec });
+            self.backend.request(Req::DownloadMany {
+                target,
+                title,
+                tracks: Some(tracks),
+                confirmed: true,
+                kept: None,
+                spec,
+            });
         }
         ctx.request_repaint();
     }
@@ -829,7 +890,8 @@ impl App {
                                     .font(theme::regular(14.0))
                                     .color(theme::text_dim()),
                             )
-                            .wrap(),
+                            .wrap()
+                            .selectable(true),
                         );
                         ui.add_space(22.0);
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -999,10 +1061,13 @@ impl App {
                     );
                 }
                 for name in &c.collaborators {
-                    ui.label(
-                        egui::RichText::new(name)
-                            .font(theme::regular(14.0))
-                            .color(theme::text()),
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(name)
+                                .font(theme::regular(14.0))
+                                .color(theme::text()),
+                        )
+                        .selectable(true),
                     );
                     ui.add_space(4.0);
                 }
@@ -1055,7 +1120,7 @@ fn cover_picker(
     match change {
         Some(NewCover::Picked(uri, jpeg)) => {
             egui::Image::from_bytes(uri.clone(), egui::load::Bytes::Shared(jpeg.clone()))
-                .corner_radius(8)
+                .corner_radius(theme::corner(8.0))
                 .paint_at(ui, art);
         }
         // YouTube Music picks its own once Save is done; until then, no picture.
@@ -1090,10 +1155,11 @@ fn cover_picker(
 
 /// The playlist picker's search box, focused as it opens so typing narrows the list at once.
 /// Whether the query changed.
-fn search_field(ui: &mut Ui, query: &mut String) -> bool {
+pub(super) fn search_field(ui: &mut Ui, query: &mut String, height: f32) -> bool {
     use egui::{Sense, pos2, vec2};
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::hover());
-    ui.painter().rect_filled(rect, 19.0, theme::glass(0.08));
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
+    ui.painter()
+        .rect_filled(rect, height / 2.0, theme::glass(0.08));
     widgets::icon_at(
         ui,
         pos2(rect.left() + 18.0, rect.center().y),
@@ -1156,10 +1222,10 @@ pub(super) fn text_field(
     ui.painter().set(
         bg,
         egui::Shape::Vec(vec![
-            egui::Shape::rect_filled(rect, 10.0, theme::glass(0.08 + 0.03 * focus)),
+            egui::Shape::rect_filled(rect, theme::corner(10.0), theme::glass(0.08 + 0.03 * focus)),
             egui::Shape::rect_stroke(
                 rect,
-                10.0,
+                theme::corner(10.0),
                 egui::Stroke::new(1.0, theme::glass(0.06 + 0.18 * focus)),
                 egui::StrokeKind::Inside,
             ),
@@ -1172,7 +1238,8 @@ pub(super) fn text_field(
 fn privacy_picker(ui: &mut Ui, privacy: &mut Option<String>) {
     use egui::{Sense, vec2};
     let (track, _) = ui.allocate_exact_size(vec2(ui.available_width(), 38.0), Sense::hover());
-    ui.painter().rect_filled(track, 10.0, theme::glass(0.08));
+    ui.painter()
+        .rect_filled(track, theme::corner(10.0), theme::glass(0.08));
     let options = [
         ("PRIVATE", crate::tr!("dialog-private")),
         ("UNLISTED", crate::tr!("dialog-unlisted")),
@@ -1194,7 +1261,7 @@ fn privacy_picker(ui: &mut Ui, privacy: &mut Option<String>) {
         let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
         let fill = theme::lerp_color(theme::glass(0.06 * h), theme::text(), s);
         if fill.a() > 0 {
-            ui.painter().rect_filled(r, 8.0, fill);
+            ui.painter().rect_filled(r, theme::corner(8.0), fill);
         }
         let color = theme::lerp_color(
             theme::with_alpha(theme::text(), 0.7 + 0.3 * h),
@@ -1293,12 +1360,19 @@ fn dialog_buttons(
 
 /// Song info: the song, its length, then each credited role with its names, one per line.
 fn song_info_dialog(ui: &mut Ui, track: &Track, credits: &SongCredits) -> bool {
+    // All of it is read-only, so it can be selected and copied: names are hard to type.
+    ui.style_mut().interaction.selectable_labels = true;
     let line = |ui: &mut Ui, text: &str, font: egui::FontId, color: Color32| {
         ui.add(egui::Label::new(egui::RichText::new(text).font(font).color(color)).wrap());
     };
     line(ui, &track.title, theme::semibold(15.0), theme::text());
     ui.add_space(2.0);
-    line(ui, &track.artist_line(), theme::regular(13.0), theme::text_dim());
+    line(
+        ui,
+        &track.artist_line(),
+        theme::regular(13.0),
+        theme::text_dim(),
+    );
     ui.add_space(18.0);
     if let Some(d) = track.duration {
         field_label(ui, crate::tr!("ui-duration"));
@@ -1307,25 +1381,64 @@ fn song_info_dialog(ui: &mut Ui, track: &Track, credits: &SongCredits) -> bool {
     }
     match credits {
         SongCredits::None => {}
-        SongCredits::Loading => line(ui, crate::tr!("ui-loading"), theme::regular(14.0), theme::text_dim()),
-        SongCredits::Failed => line(ui, crate::tr!("dialog-credits-failed"), theme::regular(14.0), theme::text_dim()),
-        SongCredits::Loaded(credits) if credits.is_empty() => line(ui, crate::tr!("dialog-no-credits"), theme::regular(14.0), theme::text_dim()),
+        SongCredits::Loading => line(
+            ui,
+            crate::tr!("ui-loading"),
+            theme::regular(14.0),
+            theme::text_dim(),
+        ),
+        SongCredits::Failed => line(
+            ui,
+            crate::tr!("dialog-credits-failed"),
+            theme::regular(14.0),
+            theme::text_dim(),
+        ),
+        SongCredits::Loaded(credits) if credits.is_empty() => line(
+            ui,
+            crate::tr!("dialog-no-credits"),
+            theme::regular(14.0),
+            theme::text_dim(),
+        ),
         SongCredits::Loaded(credits) => {
-            egui::ScrollArea::vertical().max_height(360.0).auto_shrink([false, true]).show(ui, |ui| {
-                for (i, c) in credits.iter().enumerate() {
-                    if i > 0 {
-                        ui.add_space(14.0);
+            egui::ScrollArea::vertical()
+                .max_height(360.0)
+                .auto_shrink([false, true])
+                .show(ui, |ui| {
+                    for (i, c) in credits.iter().enumerate() {
+                        if i > 0 {
+                            ui.add_space(14.0);
+                        }
+                        field_label(ui, &c.role);
+                        for name in &c.names {
+                            line(ui, name, theme::regular(14.0), theme::text());
+                            ui.add_space(4.0);
+                        }
                     }
-                    field_label(ui, &c.role);
-                    for name in &c.names {
-                        line(ui, name, theme::regular(14.0), theme::text());
-                        ui.add_space(4.0);
-                    }
-                }
-            });
+                });
         }
     }
     ui.add_space(24.0);
+    done_button(ui)
+}
+
+/// A description in full, selectable so it can be copied, scrolling when it's long.
+fn description_dialog(ui: &mut Ui, text: &str) -> bool {
+    let tall = (ui.ctx().content_rect().height() - 260.0).clamp(120.0, 420.0);
+    egui::ScrollArea::vertical()
+        .max_height(tall)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            ui.add(
+                egui::Label::new(
+                    egui::RichText::new(text)
+                        .font(theme::regular(14.0))
+                        .color(theme::text_dim()),
+                )
+                .wrap()
+                .selectable(true),
+            );
+        });
+    ui.add_space(22.0);
     done_button(ui)
 }
 
@@ -1337,63 +1450,218 @@ fn done_button(ui: &mut Ui) -> bool {
     .inner
 }
 
-/// A playlist (or "New playlist") row in the Add to playlist dialog.
+/// Which playlists the Add to playlist dialog ticks: the ones the songs were added to
+/// here, and for one song, the ones YouTube Music says have it.
+pub(super) struct Ticks {
+    pub on: HashSet<String>,
+    known: Membership,
+    /// The pointer went down while YouTube was being asked, and hasn't come up.
+    held: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Membership {
+    /// YouTube Music is being asked which playlists have the song.
+    Asking,
+    /// `on` is every playlist that has the song: an untick takes it out.
+    Known,
+    /// `on` is only the ones ticked here (several songs, or YouTube Music didn't say),
+    /// which stay ticked.
+    AddOnly,
+}
+
+/// A playlist row's box.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tick {
+    Off,
+    On,
+    /// Ticked, and unticking can't take the songs out.
+    Stays,
+    /// Not known yet.
+    Unknown,
+}
+
+impl Ticks {
+    pub fn new(known: Membership) -> Self {
+        Ticks {
+            on: HashSet::new(),
+            known,
+            held: false,
+        }
+    }
+
+    /// Playlist `id` has the song after all (an untick undone or refused): ticked again.
+    /// Only where unticks take songs out, one song's, YouTube having said which have it.
+    pub fn put_back(&mut self, id: &str) {
+        if self.known == Membership::Known {
+            self.on.insert(id.to_owned());
+        }
+    }
+
+    /// YouTube Music's answer: the playlists that have the song, or `None` if it didn't
+    /// say. Ones ticked meanwhile stay.
+    pub fn answered(&mut self, ids: Option<HashSet<String>>) {
+        if self.known != Membership::Asking {
+            return;
+        }
+        match ids {
+            Some(ids) => {
+                self.on.extend(ids);
+                self.known = Membership::Known;
+            }
+            None => self.known = Membership::AddOnly,
+        }
+    }
+
+    fn tick(&self, id: &str) -> Tick {
+        match (self.on.contains(id), self.known) {
+            (true, Membership::Known) => Tick::On,
+            (true, _) => Tick::Stays,
+            (false, Membership::Asking) => Tick::Unknown,
+            (false, _) => Tick::Off,
+        }
+    }
+}
+
+/// A playlist (or "New playlist") row in the Add to playlist dialog, with its box
+/// (`tick`) for a playlist.
 fn dialog_row(
     ui: &mut Ui,
     thumbs: Option<&[crate::model::Thumb]>,
     glyph: Option<char>,
     label: &str,
+    tick: Option<Tick>,
 ) -> bool {
     use egui::{Sense, pos2, vec2};
     let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 52.0), Sense::click());
     let resp = widgets::named(resp, label).on_hover_cursor(egui::CursorIcon::PointingHand);
     let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
     if h > 0.0 {
-        ui.painter().rect_filled(rect, 10.0, theme::glass(0.08 * h));
+        ui.painter()
+            .rect_filled(rect, theme::corner(10.0), theme::glass(0.08 * h));
     }
     let art =
         egui::Rect::from_center_size(pos2(rect.left() + 28.0, rect.center().y), vec2(40.0, 40.0));
     match (thumbs, glyph) {
-        (Some(t), _) => widgets::paint_cover(ui, art, t, 6.0, 1.0),
+        (Some(t), _) => widgets::paint_cover(ui, art, t, theme::corner(6.0), 1.0),
         (None, Some(g)) => {
-            ui.painter().rect_filled(art, 6.0, theme::glass_panel(0.1));
+            ui.painter()
+                .rect_filled(art, theme::corner(6.0), theme::glass_panel(0.1));
             widgets::icon_at(ui, art.center(), g, 18.0, theme::text());
         }
         _ => {}
     }
     let x = art.right() + 14.0;
+    let right = match tick {
+        Some(tick) => {
+            let on = theme::anim_bool(
+                ui.ctx(),
+                resp.id.with("on"),
+                matches!(tick, Tick::On | Tick::Stays),
+                0.15,
+            );
+            let b = egui::Rect::from_center_size(
+                pos2(rect.right() - 22.0, rect.center().y),
+                vec2(20.0, 20.0),
+            );
+            // Faint while YouTube Music is asked which have the song.
+            let a = if tick == Tick::Unknown { 0.4 } else { 1.0 };
+            let edge = theme::with_alpha(theme::text_dim(), a * (1.0 - on));
+            ui.painter().rect_stroke(
+                b,
+                6.0,
+                egui::Stroke::new(1.5, edge),
+                egui::StrokeKind::Inside,
+            );
+            if on > 0.0 {
+                ui.painter()
+                    .rect_filled(b, 6.0, theme::with_alpha(theme::text(), on));
+                widgets::icon_at(
+                    ui,
+                    b.center(),
+                    theme::icon::CHECK,
+                    14.0,
+                    theme::with_alpha(theme::on_text(), on),
+                );
+            }
+            b.left() - 12.0
+        }
+        None => rect.right() - 10.0,
+    };
     widgets::text_at(
         ui,
         pos2(x, rect.center().y - 9.0),
         label,
         theme::semibold(14.0),
         theme::text(),
-        rect.right() - x - 10.0,
+        right - x,
     );
     resp.clicked()
 }
 
-fn download_confirmation(ctx: &egui::Context, prompt: &DownloadConfirmation, accent: Color32) -> Option<bool> {
-    let DownloadConfirmation { target, title, count, .. } = prompt;
+fn download_confirmation(
+    ctx: &egui::Context,
+    prompt: &DownloadConfirmation,
+    accent: Color32,
+) -> Option<bool> {
+    let DownloadConfirmation {
+        target,
+        title,
+        count,
+        ..
+    } = prompt;
     let body = if target.is_some() {
-        crate::tr!("dialog-download-collection-body", title = title.as_str(), count = *count)
+        crate::tr!(
+            "dialog-download-collection-body",
+            title = title.as_str(),
+            count = *count
+        )
     } else {
         crate::tr!("dialog-download-body", count = *count)
     };
     let id = egui::Id::unique("confirm-download");
     widgets::modal_extras(ctx, id);
-    let modal = egui::Modal::new(id).frame(notes::surface()).backdrop_color(theme::shade(0.55)).show(ctx, |ui| {
-        ui.set_width(440.0_f32.min(ctx.content_rect().width() - 48.0));
-        egui::Frame::new().inner_margin(egui::Margin { left: 26, right: 26, top: 24, bottom: 22 }).show(ui, |ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
-            ui.label(egui::RichText::new(crate::tr!("settings-download")).font(theme::bold(22.0)).color(theme::text()));
-            ui.add_space(18.0);
-            ui.add(egui::Label::new(egui::RichText::new(body).font(theme::regular(14.0)).color(theme::text_dim())).wrap());
-            ui.add_space(22.0);
-            let (ok, _, cancel) = dialog_buttons(ui, &crate::tr!("dialog-download-count", count = *count), None, true, accent);
-            (ok, cancel)
-        }).inner
-    });
+    let modal = egui::Modal::new(id)
+        .frame(notes::surface())
+        .backdrop_color(theme::shade(0.55))
+        .show(ctx, |ui| {
+            ui.set_width(440.0_f32.min(ctx.content_rect().width() - 48.0));
+            egui::Frame::new()
+                .inner_margin(egui::Margin {
+                    left: 26,
+                    right: 26,
+                    top: 24,
+                    bottom: 22,
+                })
+                .show(ui, |ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
+                    ui.label(
+                        egui::RichText::new(crate::tr!("settings-download"))
+                            .font(theme::bold(22.0))
+                            .color(theme::text()),
+                    );
+                    ui.add_space(18.0);
+                    ui.add(
+                        egui::Label::new(
+                            egui::RichText::new(body)
+                                .font(theme::regular(14.0))
+                                .color(theme::text_dim()),
+                        )
+                        .wrap()
+                        .selectable(true),
+                    );
+                    ui.add_space(22.0);
+                    let (ok, _, cancel) = dialog_buttons(
+                        ui,
+                        &crate::tr!("dialog-download-count", count = *count),
+                        None,
+                        true,
+                        accent,
+                    );
+                    (ok, cancel)
+                })
+                .inner
+        });
     let (ok, cancel) = modal.inner;
     if ok {
         Some(true)
@@ -1441,7 +1709,8 @@ fn confirm(
                                 .font(theme::regular(14.0))
                                 .color(theme::text_dim()),
                         )
-                        .wrap(),
+                        .wrap()
+                        .selectable(true),
                     );
                     ui.add_space(22.0);
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1491,7 +1760,15 @@ mod tests {
     use super::{DownloadConfirmation, DownloadConfirmations, Target};
 
     fn playlist(id: &str, kept: bool, count: usize) -> DownloadConfirmation {
-        DownloadConfirmation { target: Some(Target::Playlist(id.into())), title: id.into(), tracks: Vec::new(), count, kept, manual: !kept, spec: Default::default() }
+        DownloadConfirmation {
+            target: Some(Target::Playlist(id.into())),
+            title: id.into(),
+            tracks: Vec::new(),
+            count,
+            kept,
+            manual: !kept,
+            spec: Default::default(),
+        }
     }
 
     #[test]
@@ -1501,16 +1778,22 @@ mod tests {
         confirmations.push(playlist("B", true, 102));
         confirmations.push(playlist("A", true, 101));
         assert!(confirmations.contains_kept("A") && confirmations.contains_kept("B"));
-        assert!(confirmations.ask(|prompt| {
-            assert_eq!(prompt.kept_id(), Some("A"));
-            None
-        }).is_none());
+        assert!(
+            confirmations
+                .ask(|prompt| {
+                    assert_eq!(prompt.kept_id(), Some("A"));
+                    None
+                })
+                .is_none()
+        );
 
         for id in ["A", "B"] {
-            let (prompt, accepted) = confirmations.ask(|prompt| {
-                assert_eq!(prompt.kept_id(), Some(id));
-                Some(true)
-            }).unwrap();
+            let (prompt, accepted) = confirmations
+                .ask(|prompt| {
+                    assert_eq!(prompt.kept_id(), Some(id));
+                    Some(true)
+                })
+                .unwrap();
             assert!(accepted);
             assert_eq!(prompt.kept_id(), Some(id));
             assert!(!confirmations.contains_kept(id));

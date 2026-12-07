@@ -436,6 +436,10 @@ impl App {
                 // One deleted here, waiting on its Undo, stays out.
                 l.playlists
                     .retain(|c| !matches!(&c.target, Target::Playlist(p) if self.deleting_soon(p)));
+                super::saved::albums_in(l.albums.iter().filter_map(|c| match &c.target {
+                    Target::Album(id) => Some(id.as_str()),
+                    _ => None,
+                }));
                 self.library = Some(l);
                 for id in edited {
                     self.sync_card_count(&id);
@@ -477,6 +481,33 @@ impl App {
             }
             Resp::ActiveDownloads(items) => {
                 self.active_downloads = items;
+            }
+            Resp::Deleted { id, title, path } => {
+                if let Some(path) = &path {
+                    log::info!("deleted {}", path.display());
+                    self.toast(crate::tr!("status-deleted", title = title.as_str()));
+                }
+                self.all_downloaded.clear();
+                if let Some(list) = &mut self.downloads
+                    && let Some(i) = list.iter().position(|t| t.id == id)
+                {
+                    list.remove(i);
+                    if self.selection.page == Some(Page::Library(LibTab::Downloads)) {
+                        // Its row goes, so the picks below it move up a row with their songs.
+                        let shift = |r: usize| match r {
+                            r if r == i => None,
+                            r if r > i => Some(r - 1),
+                            r => Some(r),
+                        };
+                        self.selection.rows = self
+                            .selection
+                            .rows
+                            .iter()
+                            .filter_map(|&r| shift(r))
+                            .collect();
+                        self.selection.anchor = self.selection.anchor.and_then(shift);
+                    }
+                }
             }
             Resp::Downloads(runs) => self.on_download_runs(runs),
             Resp::KeptDownloadChecked(kept) => self.kept_download_checked(kept),
@@ -596,6 +627,10 @@ impl App {
                     return;
                 }
                 self.radio_pending = None;
+                // Autoplay's, and it was turned off meanwhile (#648).
+                if !self.autoplay && self.radio_top_up == Some(ask) {
+                    return;
+                }
                 // For a queue since replaced: the one playing now gets its own.
                 if !self.queue.entries.iter().any(|e| e.track.id == seed) {
                     self.top_up();
@@ -647,6 +682,7 @@ impl App {
                     // Someone else's jam takes just the song.
                     Ok(LinkTo::InList(_, mut tracks, i)) if self.jam.guest() => self.play_linked(tracks.swap_remove(i)),
                     Ok(LinkTo::InList(source, tracks, i)) => self.play_from_link(&link, |app| {
+                        app.queue_list = super::queue::QueueList::of(&source);
                         app.queue_source = Some(source);
                         app.play_list(tracks, i);
                     }),
@@ -660,6 +696,7 @@ impl App {
                 {
                     let shuffled = *shuffled;
                     self.played_title = Some((target.clone(), title));
+                    self.queue_list = super::queue::QueueList::of(&target);
                     self.queue_source = Some(target);
                     if shuffled {
                         self.play_shuffled(tracks, None);
@@ -844,8 +881,18 @@ impl App {
                 self.request_library();
                 self.toast(error);
             }
-            Resp::RemoveFailed { id, error } => {
-                // Its songs are still there: they come back with a reload.
+            Resp::RemoveFailed {
+                id,
+                video_ids,
+                error,
+            } => {
+                // Its songs are still there: they come back with a reload, and the song's
+                // tick in the Add to playlist dialog with them.
+                if let Some(Dialog::PickPlaylist { tracks, ticks, .. }) = &mut self.dialog
+                    && tracks.first().is_some_and(|t| video_ids.contains(&t.id))
+                {
+                    ticks.put_back(&id);
+                }
                 self.removal_failed(&id);
                 if self.lists.known(&id) {
                     self.load_list(&id, false, true);
@@ -861,18 +908,31 @@ impl App {
                 self.on_playlist_changed(id, PlaylistChange::Added);
             }
             Resp::AlreadyInPlaylist { id, tracks } => self.already_in_playlist(id, tracks),
+            Resp::PlaylistsWith { video_id, ids } => {
+                if let Some(Dialog::PickPlaylist { tracks, ticks, .. }) = &mut self.dialog
+                    && matches!(&tracks[..], [t] if t.id == video_id)
+                {
+                    ticks.answered(ids);
+                }
+            }
             Resp::AddedToPlaylist {
                 id,
                 video_ids,
                 error: Some(e),
             } => {
+                // Ticked in the Add to playlist dialog: not after all.
+                if let Some(Dialog::PickPlaylist { tracks, ticks, .. }) = &mut self.dialog
+                    && tracks.iter().any(|t| video_ids.contains(&t.id))
+                {
+                    ticks.on.remove(&id);
+                }
                 // Shown as added: out again, and a reload makes sure of the rest.
                 self.lists.add_failed(&id, &video_ids);
                 self.sync_card_count(&id);
                 if self.lists.get(&id).is_some() {
                     self.load_list(&id, false, true);
                 }
-                self.on_error(e);
+                self.on_error(e, None, false);
             }
             Resp::PlaylistMoved { id, move_id, ok } => {
                 // Not for moves of an account or channel left since.
@@ -993,16 +1053,15 @@ impl App {
                 }
             }
             Resp::LoggedIn(v) => self.on_logged_in(v, now),
-            // Only what the page was waiting for says why it failed, not some other request.
             Resp::Notice(msg) => {
                 self.toast(msg);
             }
-            Resp::Error(e) => {
-                if self.page_waiting() {
-                    self.offline = false;
-                }
-                self.on_error(e);
-            }
+            Resp::Error(e) => self.on_error(e, None, false),
+            Resp::LoadFailed { load, failed } => match *failed {
+                Resp::Offline => self.on_offline(Some(load)),
+                Resp::Error(e) => self.on_error(e, Some(load), false),
+                other => self.on_resp(other, now),
+            },
             // Back: the page that couldn't load loads, as Try again would. Should it still
             // fail, the checks go on as far apart as they'd got.
             Resp::Reachable(true) if self.offline && self.load_failed => {
@@ -1011,15 +1070,14 @@ impl App {
                 self.online_wait = wait;
             }
             Resp::Reachable(_) => {}
-            Resp::Offline => {
-                if self.page_waiting() {
-                    self.offline = true;
-                }
-                // On Downloads already, it doesn't point there.
-                let here = self.page == super::Page::Library(super::LibTab::Downloads);
-                self.on_error(super::offline_text(here).to_owned());
-            }
+            Resp::Offline => self.on_offline(None),
         }
+    }
+
+    fn on_offline(&mut self, load: Option<u64>) {
+        // On Downloads already, it doesn't point there.
+        let here = self.page == super::Page::Library(super::LibTab::Downloads);
+        self.on_error(super::offline_text(here).to_owned(), load, true);
     }
 
     /// A search's next page: only into the results it was asked for, and only if that
@@ -1382,6 +1440,7 @@ impl App {
         self.ratings.reset();
         self.related.sync_account(self.backend.api().epoch());
         self.logged_in = v;
+        super::saved::reset(v);
         self.switch_offline_playlists();
         self.channels = None;
         self.channels_asked = None;
@@ -1420,10 +1479,21 @@ impl App {
         // What the queue was started from was the last account's: its Liked Music isn't
         // this one's, which has the same id.
         self.queue_source = None;
+        self.queue_list = None;
         self.play_pending = None;
         self.queue_pending.clear();
         (self.link_pending, self.link_preview) = (None, None);
-        if self.page_list().is_some() || matches!(self.page, Page::Artist(_)) {
+        // History, Uploads and a search's Library or Uploads tab went above: asked for again
+        // with a new load, so the page waits for this account's and its failure shows.
+        let scoped =
+            matches!(&self.page, Page::Search(q) if self.scope_for(q) != Scope::Everywhere);
+        if self.page_list().is_some()
+            || scoped
+            || matches!(
+                self.page,
+                Page::Artist(_) | Page::Library(LibTab::History | LibTab::Uploads)
+            )
+        {
             self.refresh();
         }
         self.home = None;
@@ -1431,7 +1501,7 @@ impl App {
         self.home_mood = false;
         // The last account's: the next launch waits for this one's.
         super::HomeCache::store(self.backend.data_dir(), None);
-        self.backend.request(Req::Home(None));
+        self.request_home(None);
         if v {
             self.request_library();
             self.request_liked(false);
@@ -1444,13 +1514,15 @@ impl App {
         });
     }
 
-    /// A request failed: pages waiting for it stop waiting, and the error shows.
-    /// Whether the page is still waiting for its first data: an error now is its own.
+    /// Whether the page is still waiting for its first data.
     fn page_waiting(&self) -> bool {
         self.loading || (self.page == Page::Home && self.home_loading)
     }
 
-    fn on_error(&mut self, e: String) {
+    /// A request failed: what waited for it stops waiting, and the error shows. `load`: the
+    /// load it was for (`Backend::request_load`), if a page's: a slow one for a page left
+    /// meanwhile doesn't fail the page shown.
+    fn on_error(&mut self, e: String, load: Option<u64>, offline: bool) {
         if let Some(Dialog::Collaborate { info, busy, .. }) = &mut self.dialog {
             *busy = false;
             // Nothing to show if it never loaded.
@@ -1458,15 +1530,60 @@ impl App {
                 self.dialog = None;
             }
         }
+        let (page, home) = ends_waits(
+            load,
+            self.page_load,
+            self.home_load,
+            self.page == Page::Home,
+        );
         // A page still waiting for its first data shows a retry instead of loading forever.
-        self.load_failed |= self.page_waiting();
-        self.loading = false;
-        self.home_loading = false;
+        if page && self.page_waiting() {
+            self.load_failed = true;
+            self.offline = offline;
+        }
+        if page {
+            self.loading = false;
+        }
+        if home {
+            self.home_loading = false;
+        }
         if let Some(h) = &mut self.home {
             h.loading_more = None;
             h.picks_loading = false;
         }
         self.toast(e);
+    }
+}
+
+/// Which waits a failed request ends: the page shown's, and Home's. `load` is the page
+/// load it was asked for, `page` the page shown's load, `home` the last Home request's;
+/// that one is the page's too while Home is shown. One asked for without a load (a page
+/// asked for again on a sign-in or a setting, an action) ends both, as any error did.
+fn ends_waits(load: Option<u64>, page: u64, home: u64, on_home: bool) -> (bool, bool) {
+    let Some(load) = load else {
+        return (true, true);
+    };
+    let home = load == home;
+    (load == page || (home && on_home), home)
+}
+
+#[cfg(test)]
+mod ends_waits_tests {
+    use super::ends_waits;
+
+    #[test]
+    fn only_the_page_own_load_fails_it() {
+        // The page shown is load 5; Home was last asked for as load 3.
+        assert_eq!(ends_waits(Some(5), 5, 3, false), (true, false));
+        // A slow load for a page left meanwhile: the page shown keeps waiting for its own.
+        assert_eq!(ends_waits(Some(4), 5, 3, false), (false, false));
+        // Without a load (asked for again on a sign-in, say): it may be the page's own.
+        assert_eq!(ends_waits(None, 5, 3, false), (true, true));
+        // Home's own request stops Home's wait wherever you are, and fails Home if shown.
+        assert_eq!(ends_waits(Some(3), 5, 3, false), (false, true));
+        assert_eq!(ends_waits(Some(3), 5, 3, true), (true, true));
+        // An older Home request, since asked again (a mood chip): the newer one counts.
+        assert_eq!(ends_waits(Some(2), 5, 3, true), (false, false));
     }
 }
 

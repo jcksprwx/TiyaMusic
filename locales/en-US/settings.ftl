@@ -54,6 +54,10 @@ settings-switching = Switching…
 
 settings-autoplay = Autoplay
 settings-autoplay-desc = Keep playing similar songs when the queue ends.
+settings-pick-up-queue = Pick up the queue from other devices
+settings-pick-up-queue-desc = When nothing is playing here, bring in the queue you last played on your phone or elsewhere, paused. Needs Premium.
+settings-resume-on-open = Resume playback when the app opens
+settings-resume-on-open-desc = Play the last song on from where you left it, also when the app starts in the tray at sign-in.
 settings-smart-shuffle = Smart shuffle
 settings-smart-shuffle-desc = While shuffling, songs like the one playing are mixed in, one after every three. They go again when shuffle is switched off.
 settings-gapless-playback = Gapless playback
@@ -352,6 +356,8 @@ settings-lastfm-desc = Scrobble what you play to your Last.fm profile.
 settings-disconnect = Disconnect
 settings-connect = Connect
 settings-listenbrainz-connected = Sending what you play to { $name }'s profile.
+# When connected to a server other than listenbrainz.org. { $server } is its host name, such as "music.example.com".
+settings-listenbrainz-connected-server = Sending what you play to { $name }'s profile on { $server }.
 settings-listenbrainz-desc = Send what you play to your ListenBrainz profile.
 settings-user-token = User token
 settings-listenbrainz-token-hint = Paste your ListenBrainz user token
@@ -359,6 +365,12 @@ settings-listenbrainz-token-link = Get your token on listenbrainz.org
 # After "ListenBrainz: ", when Connect is pressed.
 settings-listenbrainz-token-missing = paste your user token first
 settings-listenbrainz-token-refused = ListenBrainz didn't accept that token
+settings-listenbrainz-server = Server
+settings-listenbrainz-server-hint = Leave empty for ListenBrainz, or paste another server's API address
+# After "ListenBrainz: ", when the Server field isn't a web address.
+settings-listenbrainz-server-invalid = the server should be a web address, such as https://music.example.com/apis/listenbrainz/1
+# After "ListenBrainz: ", when the Server address answers, but not as a ListenBrainz API.
+settings-listenbrainz-not-a-server = that server address doesn't answer like the ListenBrainz API
 
 ## Language
 
@@ -530,6 +542,7 @@ settings-next-previous-song = Next / previous song
 settings-ctrl = Ctrl
 settings-volume-up-down = Volume up / down
 settings-shortcut-seek = Back / forward 5 seconds in the song
+settings-shortcut-like = Like the song playing, or remove its like
 settings-shortcut-command-palette = Command palette: pages, settings, playlists and actions
 settings-search = Search
 settings-shortcut-find-in-list = Find in a song list

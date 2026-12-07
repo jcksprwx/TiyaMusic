@@ -1,10 +1,10 @@
 //! ListenBrainz: "playing now" when a song starts, and a listen once it has played half
 //! its length or 4 minutes (the same rule as Last.fm; songs under 30 s don't count).
 //!
-//! There's no browser sign-in: the user pastes the token from listenbrainz.org/settings,
-//! which is checked, then kept in Credential Manager. Listens that can't be sent
-//! (offline, ListenBrainz down) wait in `listenbrainz_queue.json` and go out with the
-//! next one.
+//! There's no browser sign-in: the user pastes the token from listenbrainz.org/settings
+//! (or from another server that speaks the ListenBrainz API, with its address), which is
+//! checked, then kept in Credential Manager. Listens that can't be sent (offline, the
+//! server down) wait in `listenbrainz_queue.json` and go out with the next one.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
@@ -35,6 +35,23 @@ pub struct Listen {
 struct Session {
     name: String,
     token: String,
+    /// Another server's API root, ending in '/'; `None` for listenbrainz.org.
+    root: Option<String>,
+}
+
+impl Session {
+    fn root(&self) -> &str {
+        self.root.as_deref().unwrap_or(ROOT)
+    }
+
+    /// The queue's owner. The server is part of it, so queued listens never go to a
+    /// same-named account on another server.
+    fn owner(&self) -> String {
+        match &self.root {
+            None => self.name.clone(),
+            Some(root) => format!("{} {root}", self.name),
+        }
+    }
 }
 
 struct State {
@@ -63,17 +80,20 @@ pub fn init(data_dir: &Path) {
 fn load_state(data_dir: &Path, credentials: Arc<dyn Credentials>) -> State {
     let session = credentials.get(VAULT, data_dir).and_then(|b| {
         let s = String::from_utf8(b).ok()?;
-        let (name, token) = s.split_once('\n')?;
+        // "name\ntoken", then "\nroot" for a server other than listenbrainz.org.
+        let mut parts = s.splitn(3, '\n');
+        let (name, token, root) = (parts.next()?, parts.next()?, parts.next());
         if name.trim().is_empty() || token.trim().is_empty() {
             return None;
         }
         Some(Arc::new(Session {
             name: name.to_owned(),
             token: token.to_owned(),
+            root: root.map(str::to_owned),
         }))
     });
     let queue = match QueueFile(data_dir.join("listenbrainz_queue.json"))
-        .restore(session.as_ref().map(|s| s.name.as_str()))
+        .restore(session.as_ref().map(|s| s.owner()).as_deref())
     {
         Ok(queue) => queue,
         Err(e) => {
@@ -99,6 +119,26 @@ pub fn user() -> Option<String> {
         .map(|s| s.name.clone())
 }
 
+/// The connected server's API address, when it isn't listenbrainz.org.
+pub fn server() -> Option<String> {
+    STATE
+        .lock()
+        .unwrap()
+        .session
+        .as_ref()?
+        .root
+        .as_ref()
+        .map(|r| r.trim_end_matches('/').to_owned())
+}
+
+/// The connected server's host name, when it isn't listenbrainz.org.
+pub fn server_host() -> Option<String> {
+    reqwest::Url::parse(&server()?)
+        .ok()?
+        .host_str()
+        .map(str::to_owned)
+}
+
 pub fn sign_out() {
     disconnect(&mut STATE.lock().unwrap());
 }
@@ -122,12 +162,13 @@ fn save_session(
         "listenbrainz: incomplete session"
     );
     // Drop any ownerless queue before startup could recover it with the new credentials.
-    let queue = QueueFile(data_dir.join("listenbrainz_queue.json")).prepare(&session.name)?;
-    credentials.set(
-        VAULT,
-        data_dir,
-        format!("{}\n{}", session.name, session.token).as_bytes(),
-    )?;
+    let queue = QueueFile(data_dir.join("listenbrainz_queue.json")).prepare(&session.owner())?;
+    let mut secret = format!("{}\n{}", session.name, session.token);
+    if let Some(root) = &session.root {
+        secret.push('\n');
+        secret.push_str(root);
+    }
+    credentials.set(VAULT, data_dir, secret.as_bytes())?;
     Ok(queue)
 }
 
@@ -136,7 +177,7 @@ fn use_session(st: &mut State, session: Session, queue: Vec<Listen>) {
     if st
         .session
         .as_ref()
-        .is_none_or(|old| old.name != session.name)
+        .is_none_or(|old| old.owner() != session.owner())
     {
         st.queue = queue;
     }
@@ -149,21 +190,53 @@ fn is_current(st: &State, session: &Arc<Session>) -> bool {
         .is_some_and(|current| Arc::ptr_eq(current, session))
 }
 
-/// Check the user token with ListenBrainz and keep it. Returns the account name.
-pub async fn connect(http: &reqwest::Client, token: &str) -> anyhow::Result<String> {
+/// The API root typed in Settings, as a URL ending in '/'. Empty, or listenbrainz.org's
+/// own, is `None`. A missing scheme means https.
+fn api_root(input: &str) -> anyhow::Result<Option<String>> {
+    let input = input.trim();
+    let scheme = input.contains("://");
+    let input = input.trim_end_matches('/');
+    if input.is_empty() {
+        return Ok(None);
+    }
+    let url = if scheme {
+        format!("{input}/")
+    } else {
+        format!("https://{input}/")
+    };
+    let url = reqwest::Url::parse(&url).ok().filter(|u| {
+        matches!(u.scheme(), "http" | "https")
+            && u.host().is_some()
+            && u.query().is_none()
+            && u.fragment().is_none()
+    });
+    let Some(url) = url else {
+        anyhow::bail!(crate::tr!("settings-listenbrainz-server-invalid"))
+    };
+    let root = url.to_string();
+    Ok((root != ROOT).then_some(root))
+}
+
+/// Check the user token with the server and keep both. Returns the account name.
+pub async fn connect(http: &reqwest::Client, server: &str, token: &str) -> anyhow::Result<String> {
     let token = token.trim();
     anyhow::ensure!(
         !token.is_empty(),
         crate::tr!("settings-listenbrainz-token-missing")
     );
-    let v: Value = http
-        .get(format!("{ROOT}validate-token"))
+    let root = api_root(server)?;
+    let resp = http
+        .get(format!("{}validate-token", root.as_deref().unwrap_or(ROOT)))
         .header("Authorization", format!("Token {token}"))
         .timeout(Duration::from_secs(20))
         .send()
-        .await?
-        .json()
         .await?;
+    // A wrong address usually answers 404 or a web page rather than the API's JSON.
+    let v: Value = match resp.status() {
+        reqwest::StatusCode::NOT_FOUND => None,
+        _ => resp.json().await.ok(),
+    }
+    .ok_or_else(|| anyhow::anyhow!(crate::tr!("settings-listenbrainz-not-a-server")))?;
     if !v["valid"].as_bool().unwrap_or(false) {
         anyhow::bail!(crate::tr!("settings-listenbrainz-token-refused"));
     }
@@ -171,6 +244,7 @@ pub async fn connect(http: &reqwest::Client, token: &str) -> anyhow::Result<Stri
     let session = Session {
         name: name.clone(),
         token: token.to_owned(),
+        root,
     };
     let (data_dir, credentials) = {
         let st = STATE.lock().unwrap();
@@ -217,7 +291,7 @@ async fn send_now_playing(
 ) -> anyhow::Result<()> {
     let body =
         json!({ "listen_type": "playing_now", "payload": [{ "track_metadata": metadata(s) }] });
-    submit(http, &session.token, &body).await
+    submit(http, session, &body).await
 }
 
 /// Submit `l`, along with any earlier listens still waiting.
@@ -225,7 +299,7 @@ pub fn listen(http: &reqwest::Client, l: Listen) -> impl Future<Output = ()> + S
     let http = http.clone();
     listen_with(&STATE, &SENDING, l, move |batch, session| {
         let http = http.clone();
-        async move { submit(&http, &session.token, &listens_body(&batch)).await }
+        async move { submit(&http, &session, &listens_body(&batch)).await }
     })
 }
 
@@ -299,7 +373,7 @@ fn listen_with<F: Future<Output = anyhow::Result<()>> + Send>(
 fn persist_queue(st: &State) {
     if let Some(session) = &st.session
         && let Err(e) =
-            QueueFile(st.data_dir.join("listenbrainz_queue.json")).save(&session.name, &st.queue)
+            QueueFile(st.data_dir.join("listenbrainz_queue.json")).save(&session.owner(), &st.queue)
     {
         log::warn!("listenbrainz: couldn't save queued plays: {e:#}");
     }
@@ -344,10 +418,10 @@ impl std::fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
-async fn submit(http: &reqwest::Client, token: &str, body: &Value) -> anyhow::Result<()> {
+async fn submit(http: &reqwest::Client, session: &Session, body: &Value) -> anyhow::Result<()> {
     let resp = http
-        .post(format!("{ROOT}submit-listens"))
-        .header("Authorization", format!("Token {token}"))
+        .post(format!("{}submit-listens", session.root()))
+        .header("Authorization", format!("Token {}", session.token))
         .json(body)
         .timeout(Duration::from_secs(20))
         .send()
@@ -378,7 +452,8 @@ mod race_tests {
         true,
         Listen {
             video_id: "test".into(),
-        }
+        },
+        Session { root: None }
     );
 }
 
@@ -424,5 +499,63 @@ mod tests {
         let m = metadata(&listen(None, None));
         assert!(m.get("release_name").is_none());
         assert!(m["additional_info"].get("duration_ms").is_none());
+    }
+
+    #[test]
+    fn server_addresses_become_api_roots() {
+        assert_eq!(api_root("  ").unwrap(), None);
+        assert_eq!(api_root("https://api.listenbrainz.org/1/").unwrap(), None);
+        assert_eq!(api_root("api.listenbrainz.org/1").unwrap(), None);
+        assert_eq!(
+            api_root("https://koito.example.com/apis/listenbrainz/1")
+                .unwrap()
+                .as_deref(),
+            Some("https://koito.example.com/apis/listenbrainz/1/")
+        );
+        assert_eq!(
+            api_root("http://192.168.1.5:4110/apis/listenbrainz/1//")
+                .unwrap()
+                .as_deref(),
+            Some("http://192.168.1.5:4110/apis/listenbrainz/1/")
+        );
+        for bad in [
+            "ftp://example.com/1",
+            "https://",
+            "https://example.com/1?x=1",
+        ] {
+            assert!(api_root(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_custom_server_is_kept_and_owns_its_queue() {
+        let profile = crate::scrobble_tests::Profile::new();
+        let credentials = Arc::new(crate::scrobble_tests::MemoryCredentials::default());
+        let root = Some("https://koito.example.com/apis/listenbrainz/1/".to_owned());
+        let mut st = load_state(&profile.0, credentials.clone());
+        let session = Session {
+            name: "alice".into(),
+            token: "secret".into(),
+            root: root.clone(),
+        };
+        let queue = save_session(&profile.0, credentials.as_ref(), &session).unwrap();
+        use_session(&mut st, session, queue);
+        st.queue.push(listen(None, None));
+        persist_queue(&st);
+        let restored = load_state(&profile.0, credentials.clone());
+        let session = restored.session.as_ref().unwrap();
+        assert_eq!((session.name.as_str(), &session.root), ("alice", &root));
+        assert_eq!(restored.queue, [listen(None, None)]);
+        // The same name on listenbrainz.org is another account.
+        let other = Session {
+            name: "alice".into(),
+            token: "secret".into(),
+            root: None,
+        };
+        assert!(
+            save_session(&profile.0, credentials.as_ref(), &other)
+                .unwrap()
+                .is_empty()
+        );
     }
 }

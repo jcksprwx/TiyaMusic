@@ -166,6 +166,11 @@ pub struct Shared {
     changed: tokio::sync::Notify,
     /// Set when the download fails, for lock-free checks on the audio callback thread.
     failed: Arc<std::sync::atomic::AtomicBool>,
+    /// Told once when the download fails on HTTP 403s that fresh URLs didn't get past. Held
+    /// while it runs: no other worker's failure is heard before it's done.
+    on_refused: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// `on_refused` was told.
+    refusal_told: std::sync::atomic::AtomicBool,
 }
 
 impl Shared {
@@ -268,6 +273,8 @@ impl Shared {
             done: tokio::sync::watch::Sender::new(false),
             changed: tokio::sync::Notify::new(),
             failed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            on_refused: Mutex::new(None),
+            refusal_told: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -373,6 +380,17 @@ impl Shared {
         self.inner.lock().unwrap().refused
     }
 
+    /// Runs `f` when the download fails on HTTP 403s that fresh URLs didn't get past, as
+    /// it fails: before a reader hears of it.
+    pub fn on_refused(&self, f: impl FnOnce() + Send + 'static) {
+        *self.on_refused.lock().unwrap() = Some(Box::new(f));
+    }
+
+    /// `on_refused` was told: this download's refusal is on record.
+    pub fn refusal_told(&self) -> bool {
+        self.refusal_told.load(std::sync::atomic::Ordering::Acquire)
+    }
+
     pub fn mark_after_bot_check(&self) {
         self.inner.lock().unwrap().after_bot_check = true;
     }
@@ -469,8 +487,18 @@ impl Shared {
         self.failed.clone()
     }
 
-    fn fail(&self, err: String, refused: bool) {
+    /// `for_good`: refused on every fresh URL too, which `on_refused` hears of.
+    fn fail(&self, err: String, refused: bool, for_good: bool) {
         log::error!("download failed: {err}");
+        // Told first, and any other worker's failure waits for it: the song may be reopened
+        // as soon as its reader hears.
+        let mut hook = self.on_refused.lock().unwrap();
+        if for_good && let Some(tell) = hook.take() {
+            tell();
+            self.refusal_told
+                .store(true, std::sync::atomic::Ordering::Release);
+        }
+        drop(hook);
         FAIL_FROM.store(usize::MAX, std::sync::atomic::Ordering::Relaxed);
         self.failed
             .store(true, std::sync::atomic::Ordering::Release);
@@ -775,7 +803,13 @@ pub async fn download_behind(
                             } else {
                                 String::new()
                             };
-                            shared.fail(format!("{what}: {e:#}{tail}"), refused);
+                            // Only a source whose every fresh URL was refused too goes on record:
+                            // a refresh that failed or came back different says nothing of it.
+                            shared.fail(
+                                format!("{what}: {e:#}{tail}"),
+                                refused,
+                                refused && refreshed >= MAX_REFRESHES,
+                            );
                             return;
                         }
                     }
@@ -1736,7 +1770,7 @@ mod tests {
                 .await
                 .is_err()
         );
-        shared.fail("test download failed".into(), true);
+        shared.fail("test download failed".into(), true, true);
         tokio::time::timeout(Duration::from_secs(1), download)
             .await
             .expect("workers slept through failure")
@@ -1747,13 +1781,98 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_download_refused_past_its_url_refreshes_tells_once() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        // Every request refused, fresh URLs too.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/audio?test=1", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move {
+            loop {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                tokio::spawn(async move {
+                    let mut request = Vec::new();
+                    while !request.ends_with(b"\r\n\r\n") {
+                        let mut chunk = [0; 1024];
+                        match socket.read(&mut chunk).await {
+                            Ok(0) | Err(_) => return,
+                            Ok(n) => request.extend_from_slice(&chunk[..n]),
+                        }
+                    }
+                    let _ = socket.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+                });
+            }
+        });
+        let refreshes = Arc::new(AtomicUsize::new(0));
+        let refresh: super::Refresh = Arc::new({
+            let (refreshes, url) = (refreshes.clone(), url.clone());
+            move || {
+                refreshes.fetch_add(1, Ordering::Relaxed);
+                let url = url.clone();
+                Box::pin(async move { Ok(super::Media::File(url)) })
+            }
+        });
+        let told = Arc::new(AtomicUsize::new(0));
+        let shared = super::Shared::new(1, 0, None, false, false);
+        shared.on_refused({
+            let told = told.clone();
+            move || {
+                told.fetch_add(1, Ordering::Relaxed);
+            }
+        });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let download = super::download(
+            client.clone(),
+            super::Media::File(url.clone()),
+            String::new(),
+            shared.clone(),
+            Some(refresh),
+        );
+        tokio::time::timeout(Duration::from_secs(10), download)
+            .await
+            .expect("the refused download didn't stop");
+        assert!(shared.refused() && shared.refusal_told());
+        assert_eq!(
+            refreshes.load(Ordering::Relaxed),
+            super::MAX_REFRESHES as usize
+        );
+        assert_eq!(told.load(Ordering::Relaxed), 1);
+
+        // A refresh that fails says nothing of the source: refused, but not on record.
+        let failing: super::Refresh =
+            Arc::new(|| Box::pin(async { Err(anyhow::anyhow!("resolver timed out")) }));
+        let shared = super::Shared::new(1, 0, None, false, false);
+        shared.on_refused({
+            let told = told.clone();
+            move || {
+                told.fetch_add(1, Ordering::Relaxed);
+            }
+        });
+        let download = super::download(
+            client,
+            super::Media::File(url),
+            String::new(),
+            shared.clone(),
+            Some(failing),
+        );
+        tokio::time::timeout(Duration::from_secs(10), download)
+            .await
+            .expect("the refused download didn't stop");
+        server.abort();
+        assert!(shared.refused() && !shared.refusal_told());
+        assert_eq!(told.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
     async fn stopping_before_download_starts_is_not_missed() {
         let playing = super::Shared::new(1, 0, None, false, false);
         let ahead: super::Ahead = std::sync::Arc::new(move || Some(playing.clone()));
         for fail in [false, true] {
             let shared = super::Shared::new(1, 0, None, false, true);
             if fail {
-                shared.fail("test download failed".into(), false);
+                shared.fail("test download failed".into(), false, false);
             } else {
                 shared.cancel();
             }
@@ -1835,18 +1954,18 @@ mod tests {
     fn backup_offer_requires_both_a_bot_check_and_a_refused_stream() {
         let shared = || super::Shared::new(1, 0, None, false, false);
         let ordinary = shared();
-        ordinary.fail("403".into(), true);
+        ordinary.fail("403".into(), true, true);
         assert!(!ordinary.failure().unwrap().offer_backup);
 
         let interrupted = shared();
         interrupted.mark_after_bot_check();
         assert!(interrupted.failure().is_none());
-        interrupted.fail("connection lost".into(), false);
+        interrupted.fail("connection lost".into(), false, false);
         assert!(!interrupted.failure().unwrap().offer_backup);
 
         let refused = shared();
         refused.mark_after_bot_check();
-        refused.fail("403".into(), true);
+        refused.fail("403".into(), true, true);
         assert!(refused.failure().unwrap().offer_backup);
     }
 

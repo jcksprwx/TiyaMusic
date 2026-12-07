@@ -30,6 +30,18 @@ pub struct Taken {
     below: Option<String>,
 }
 
+impl Taken {
+    /// A song taken out of a list that isn't kept here, by the song: put back, it goes last.
+    pub fn song(track: Track) -> Self {
+        Taken {
+            at: usize::MAX,
+            track,
+            set_id: None,
+            below: None,
+        }
+    }
+}
+
 /// Rows `rows` (sorted) of `c`, about to be taken out.
 pub fn taken(c: &Collection, rows: &[usize]) -> Vec<Taken> {
     rows.iter()
@@ -120,6 +132,8 @@ pub struct Page {
     /// The songs left after the edits made here: they go to the queue too when it's
     /// filling from this load.
     pub tracks: Vec<Track>,
+    /// Each one's playlist entry id (`setVideoId`), as `Collection::set_ids`.
+    pub set_ids: Vec<Option<String>>,
     /// They were added to the kept copy (one being replaced takes them when complete).
     pub kept: bool,
     pub done: Option<Done>,
@@ -364,11 +378,12 @@ impl Lists {
                         .unzip();
                 }
                 o.c.tracks.extend(tracks.iter().cloned());
-                o.c.set_ids.extend(set_ids);
+                o.c.set_ids.extend(set_ids.iter().cloned());
                 o.complete = !more;
                 if !more {
                     // They go to a queue filling from this load too.
                     tracks.extend(edits.complete_load(&mut o.c));
+                    set_ids.resize(tracks.len(), None);
                 }
                 log::debug!(
                     "list {id}: load {load} page, {sent} sent, {} added, {} total, more={more}",
@@ -385,7 +400,12 @@ impl Lists {
             }
         };
         let done = if more { None } else { self.done(id, keep) };
-        Some(Page { tracks, kept, done })
+        Some(Page {
+            tracks,
+            set_ids,
+            kept,
+            done,
+        })
     }
 
     /// A load failed partway: its copy isn't all of the playlist, even though it ended.
@@ -640,7 +660,13 @@ impl RecentEdits {
             .removals
             .entry(playlist.to_owned())
             .or_insert_with(|| (HashSet::new(), EditAge::new()));
-        set.extend(items.iter().map(|(_, s)| s.clone()));
+        // A song taken out by the song (no setVideoId) has no row to hide.
+        set.extend(
+            items
+                .iter()
+                .filter(|(_, s)| !s.is_empty())
+                .map(|(_, s)| s.clone()),
+        );
         *age = EditAge::new();
         if let Some(added) = self.adds.get_mut(playlist) {
             added.retain(|(t, ..)| !items.iter().any(|(v, _)| *v == t.id));

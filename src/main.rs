@@ -21,6 +21,8 @@ mod convert;
 mod deeplink;
 mod destination;
 mod discord;
+#[cfg(target_os = "macos")]
+mod dock_icon;
 mod downloads;
 mod fullscreen;
 mod hls;
@@ -35,12 +37,16 @@ mod listenbrainz;
 mod locale;
 mod login;
 mod lyrics;
+mod lyrics_cache;
 mod m4a;
+#[cfg(target_os = "macos")]
+mod macos;
 mod media;
 mod migrate;
 mod model;
 mod node;
 mod notify;
+mod open;
 mod opus;
 mod preset;
 mod proxy;
@@ -121,14 +127,14 @@ fn main() -> eframe::Result {
             return Ok(());
         }
     }
-    // A jam link (`ytm-rs://jam/CODE` or the https share link): hand it to the running
-    // instance if there is one, else join once this one is up. Before `init_logging`,
-    // which would truncate the running instance's log file.
-    if let Some(code) = deeplink::from_args() {
-        if deeplink::forward_to_running(&code) {
+    // A link (a jam's, or a song, album, artist or playlist on YouTube Music or YouTube):
+    // hand it to the running instance if there is one, else open it once this one is up.
+    // Before `init_logging`, which would truncate the running instance's log file.
+    if let Some((link, msg)) = deeplink::from_args() {
+        if deeplink::forward_to_running(&msg) {
             return Ok(());
         }
-        deeplink::push(code);
+        deeplink::push(link);
     } else if deeplink::forward_show() {
         return Ok(());
     }
@@ -247,7 +253,7 @@ fn main() -> eframe::Result {
                 }
             };
 
-            // Jam links from later launches arrive over a pipe (first instance only).
+            // Links from later launches arrive over a pipe (first instance only).
             deeplink::listen(wake);
             // Before the first frame, which then draws in the desktop's light or dark style.
             #[cfg(target_os = "linux")]
@@ -344,6 +350,9 @@ fn main() -> eframe::Result {
             {
                 ui::set_titlebar_view(h.ns_view.as_ptr());
             }
+            // Settings… (⌘,), Close (⌘W), Quit and the Dock icon (see `macos`).
+            #[cfg(target_os = "macos")]
+            macos::install(wake);
             let media =
                 media::Media::new(hwnd(cc), media_tx, media::Direct::new(audio.clone()), wake);
 
@@ -610,9 +619,18 @@ fn settle_window_system() {
         // SAFETY: as below, nothing else is running yet.
         unsafe {
             std::env::set_var("WAYLAND_DISPLAY", d);
-            std::env::set_var("XDG_SESSION_TYPE", "wayland");
-            std::env::remove_var("GDK_BACKEND");
+            // What the session was before the last run's switch, when it kept that.
+            match std::env::var_os(open::ORIG_XDG_SESSION_TYPE) {
+                Some(v) => std::env::set_var("XDG_SESSION_TYPE", v),
+                None => std::env::set_var("XDG_SESSION_TYPE", "wayland"),
+            }
+            match std::env::var_os(open::ORIG_GDK_BACKEND) {
+                Some(v) => std::env::set_var("GDK_BACKEND", v),
+                None => std::env::remove_var("GDK_BACKEND"),
+            }
             std::env::remove_var("YTM_WAYLAND_DISPLAY");
+            std::env::remove_var(open::ORIG_XDG_SESSION_TYPE);
+            std::env::remove_var(open::ORIG_GDK_BACKEND);
         }
     }
     let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
@@ -629,6 +647,17 @@ fn settle_window_system() {
         unsafe {
             if let Some(d) = std::env::var_os("WAYLAND_DISPLAY") {
                 std::env::set_var("YTM_WAYLAND_DISPLAY", d);
+            }
+            // Kept for what we start to open a link or a file: the opener (a Flatpak browser)
+            // needs the session as it was, not ours. Unset stays unset (nothing kept).
+            for (key, kept) in [
+                ("XDG_SESSION_TYPE", open::ORIG_XDG_SESSION_TYPE),
+                ("GDK_BACKEND", open::ORIG_GDK_BACKEND),
+            ] {
+                match std::env::var_os(key) {
+                    Some(v) => std::env::set_var(kept, v),
+                    None => std::env::remove_var(kept),
+                }
             }
             std::env::remove_var("WAYLAND_DISPLAY");
             std::env::remove_var("WAYLAND_SOCKET");
