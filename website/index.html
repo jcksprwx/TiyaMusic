@@ -607,6 +607,10 @@
     <img class="dl__icon" src="icon-512.png" alt="" width="96" height="96" loading="lazy">
     <h2 id="download-title">Get TiyaMusic</h2>
     <p class="dl__ver"><span data-version>v__VERSION__</span> · <span data-date>__DATE__</span> · Free and open source</p>
+    <p class="dl__small" id="tiya-live-stats" style="margin-top:8px;opacity:0.9">
+      <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:6px;vertical-align:middle"></span>
+      <strong id="tiya-online">—</strong> listening live (Windows <span id="tiya-win">0</span> · Android <span id="tiya-and">0</span> · Web <span id="tiya-web">0</span>) · <span id="tiya-sessions">—</span> total sessions
+    </p>
 
     <div class="platforms">
       <a class="platform" href="https://github.com/jcksprwx/TiyaMusic/releases/latest" data-os="windows" rel="noopener">
@@ -694,6 +698,30 @@
       `${API}/api/v1/session/end`,
       new Blob([JSON.stringify({ sessionId })], { type: "application/json" })
     );
+  });
+
+  async function refreshPublicStats() {
+    if (document.visibilityState === "hidden") return;
+    try {
+      const [live, ov] = await Promise.all([
+        fetch(`${API}/api/stats/live`).then((r) => (r.ok ? r.json() : null)),
+        fetch(`${API}/api/stats/overview`).then((r) => (r.ok ? r.json() : null)),
+      ]);
+      if (live) {
+        document.getElementById("tiya-online").textContent = String(live.online);
+        document.getElementById("tiya-win").textContent = String(live.windows);
+        document.getElementById("tiya-and").textContent = String(live.android);
+        document.getElementById("tiya-web").textContent = String(live.web);
+      }
+      if (ov) {
+        document.getElementById("tiya-sessions").textContent = String(ov.totalSessions);
+      }
+    } catch {}
+  }
+  refreshPublicStats();
+  setInterval(refreshPublicStats, 15000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshPublicStats();
   });
 </script>
 </body>

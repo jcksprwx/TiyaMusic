@@ -4142,6 +4142,23 @@ fn settings_about(app: &mut App, ui: &mut Ui) {
             app.toast(tr!("settings-version-copied"));
         }
         divider(ui);
+        let live_desc = match app.analytics.live_stats() {
+            Some(s) => format!(
+                "{} online now (Windows {} · Android {} · Web {}) · {} total sessions",
+                thousands(s.online),
+                thousands(s.windows),
+                thousands(s.android),
+                thousands(s.web),
+                thousands(s.total_sessions)
+            ),
+            None => "Connecting to live stats…".to_owned(),
+        };
+        setting_row(ui, "Live listeners", Some(&live_desc), |ui| {
+            if pill(ui, "Dashboard", Some(icon::SPARKLES), false).clicked() {
+                ui.ctx().open_url(egui::OpenUrl::new_tab("https://tiyamusic-analytics.pages.dev"));
+            }
+        });
+        divider(ui);
         setting_row(ui, tr!("settings-log-files"), Some(tr!("settings-log-files-desc")), |ui| {
             if pill(ui, tr!("settings-open"), Some(icon::FOLDER_OPEN), false).clicked() {
                 crate::downloads::open_dir(&crate::data_dir());
