@@ -672,5 +672,29 @@
 
 <script src="vendor/lenis.min.js?v=__V__" defer></script>
 <script src="main.js?v=20261202" defer></script>
+<script type="module">
+  const API = "https://tiyamusic-api.tiya.workers.dev";
+  const sessionId = crypto.randomUUID();
+  const base = { sessionId, platform: "web", appVersion: "1.3.3" };
+  fetch(`${API}/api/v1/session/register`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(base),
+  }).catch(() => {});
+  const timer = setInterval(() => {
+    fetch(`${API}/api/v1/session/heartbeat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(base),
+    }).catch(() => {});
+  }, 30000);
+  window.addEventListener("pagehide", () => {
+    clearInterval(timer);
+    navigator.sendBeacon(
+      `${API}/api/v1/session/end`,
+      new Blob([JSON.stringify({ sessionId })], { type: "application/json" })
+    );
+  });
+</script>
 </body>
 </html>

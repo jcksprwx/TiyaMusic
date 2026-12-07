@@ -4,6 +4,7 @@
 #[macro_use]
 mod i18n;
 mod airplay;
+mod analytics;
 mod appicon;
 mod autostart;
 mod chromecast;

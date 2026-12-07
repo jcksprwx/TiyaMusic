@@ -1,0 +1,74 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tiyamusic-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-02-14",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "ENVIRONMENT": "development",
+    "ALLOWED_ORIGINS": "https://tiyamusic.pages.dev,http://localhost:5173,http://127.0.0.1:5173",
+    "HEARTBEAT_INTERVAL_SECONDS": "30",
+    "SESSION_TIMEOUT_SECONDS": "90",
+    "CF_ACCESS_ENABLED": "false"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tiyamusic-analytics-db",
+      "database_id": "264673ae-22b5-405d-ada0-4de9992bd1ba",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "LIVE_SESSIONS",
+        "class_name": "LiveSessionHub"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["LiveSessionHub"]
+    }
+  ],
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  },
+  "env": {
+    "production": {
+      "name": "tiyamusic-api",
+      "vars": {
+        "ENVIRONMENT": "production",
+        "ALLOWED_ORIGINS": "https://tiyamusic.pages.dev,https://tiyamusic-analytics.pages.dev",
+        "HEARTBEAT_INTERVAL_SECONDS": "30",
+        "SESSION_TIMEOUT_SECONDS": "90",
+        "CF_ACCESS_ENABLED": "false"
+      },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "tiyamusic-analytics-db",
+          "database_id": "264673ae-22b5-405d-ada0-4de9992bd1ba",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "durable_objects": {
+        "bindings": [
+          {
+            "name": "LIVE_SESSIONS",
+            "class_name": "LiveSessionHub"
+          }
+        ]
+      },
+      "triggers": {
+        "crons": ["*/15 * * * *"]
+      }
+    }
+  }
+}

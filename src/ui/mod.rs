@@ -1002,6 +1002,7 @@ pub struct App {
     undo: Option<undo::Undo>,
 
     // updates
+    analytics: crate::analytics::TiyaAnalytics,
     updater: Option<crate::update::Updater>,
     /// The cache Settings › Storage measures and clears.
     storage: crate::cache::Storage,
@@ -1428,6 +1429,7 @@ impl App {
                 .then_some(current)
             },
             restart_for_update: false,
+            analytics: crate::analytics::TiyaAnalytics::start(crate::update::current_version()),
             proxy_saved: crate::proxy::active().clone(),
             proxy_mode: crate::proxy::active().clone(),
             proxy_url: match crate::proxy::active() {
@@ -3172,6 +3174,7 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
+        self.analytics.shutdown();
         self.settle_now();
         if let (Some(bg), Some(gl)) = (&self.bg, gl) {
             bg.destroy(gl);
