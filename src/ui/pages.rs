@@ -4668,11 +4668,26 @@ fn settings_sign_off(app: &mut App, ui: &mut Ui) {
         Some(n) => tr!("settings-downloads-and-counting", count = n, shown = thousands(n)),
         None => tr!("settings-counting-downloads").to_owned(),
     };
+    let live_text = match app.analytics.live_stats() {
+        Some(s) => format!(
+            "{} {} on Windows",
+            thousands(s.windows),
+            if s.windows == 1 { "live listener" } else { "live listeners" }
+        ),
+        None => "Counting live listeners…".to_owned(),
+    };
     ui.add_space(40.0);
-    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 96.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 118.0), Sense::hover());
     icon_at(ui, crate::appicon::get(crate::appicon::DEFAULT), Rect::from_center_size(pos2(rect.center().x, rect.top() + 22.0), vec2(44.0, 44.0)));
     ui.painter().text(pos2(rect.center().x, rect.top() + 58.0), Align2::CENTER_CENTER, "TiyaMusic", theme::bold(17.0), theme::text());
     ui.painter().text(pos2(rect.center().x, rect.top() + 82.0), Align2::CENTER_CENTER, text, theme::regular(13.0), theme::text_dim());
+    let live_font = theme::regular(12.5);
+    let live_galley = widgets::galley(ui, &live_text, live_font, theme::text_dim(), rect.width());
+    let dot_w = 14.0;
+    let start_x = rect.center().x - (live_galley.size().x + dot_w) / 2.0;
+    let cy = rect.top() + 104.0;
+    ui.painter().circle_filled(pos2(start_x + 4.0, cy), 3.5, Color32::from_rgb(16, 185, 129));
+    ui.painter().galley(pos2(start_x + dot_w, cy - live_galley.size().y / 2.0), live_galley, theme::text_dim());
 }
 
 /// Settings › Network: the stream fallback, proxy, and connection test.
