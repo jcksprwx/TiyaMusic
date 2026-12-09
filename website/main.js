@@ -530,42 +530,78 @@ void main(){
     $$("[data-os-label]").forEach((el) => (el.textContent = `Download for ${name}`));
     $$(`[data-os="${os}"]`).forEach((el) => el.classList.add("is-yours"));
   }
-  cached("tiyamusic-release", `https://api.github.com/repos/${REPO}/releases/latest`).then((rel) => {
+  let releases = { stable: null, beta: null };
+  let activeChannel = "stable";
+  let archHint = null;
+  const fallbackSizes = {
+    windows: "Setup .exe",
+    macos: "Disk image (.dmg)",
+    linux: ".tar.gz · .deb · AppImage",
+  };
+
+  const applyRelease = (rel) => {
     if (!rel || !rel.tag_name) return;
-    $$("[data-version]").forEach((el) => (el.textContent = rel.tag_name));
+    $$("[data-dl-version]").forEach((el) => (el.textContent = rel.tag_name));
     const assets = rel.assets || [];
     const find = (re) => assets.find((a) => re.test(a.name));
     const builds = {
       windows: {
-        x86: find(/^TiyaMusic-setup-[\d.]+\.exe$/i),
-        arm: find(/^TiyaMusic-setup-[\d.]+-arm64\.exe$/i),
+        x86: assets.find((a) => /^TiyaMusic-setup-.*\.exe$/i.test(a.name) && !/-arm64\.exe$/i.test(a.name)),
+        arm: find(/^TiyaMusic-setup-.*-arm64\.exe$/i),
       },
       macos: {
-        arm: find(/^TiyaMusic-setup-[\d.]+-macos-aarch64\.dmg$/i),
-        x86: find(/^TiyaMusic-setup-[\d.]+-macos-x86_64\.dmg$/i),
+        arm: find(/^TiyaMusic-setup-.*-macos-aarch64\.dmg$/i),
+        x86: find(/^TiyaMusic-setup-.*-macos-x86_64\.dmg$/i),
       },
       linux: {
-        x86: find(/^TiyaMusic-[\d.]+-linux-x86_64\.tar\.gz$/i),
-        arm: find(/^TiyaMusic-[\d.]+-linux-aarch64\.tar\.gz$/i),
+        x86: find(/^TiyaMusic-.*-linux-x86_64\.tar\.gz$/i),
+        arm: find(/^TiyaMusic-.*-linux-aarch64\.tar\.gz$/i),
       },
     };
     const show = (kind, file) => {
-      if (!file) return;
-      $$(`[data-os="${kind}"]`).forEach((a) => (a.href = file.browser_download_url));
-      $$(`[data-size="${kind}"]`).forEach((el) => (el.textContent = `${(file.size / 1048576).toFixed(1)} MB`));
+      $$(`[data-os="${kind}"]`).forEach((a) => (a.href = file ? file.browser_download_url : rel.html_url));
+      $$(`[data-size="${kind}"]`).forEach((el) => (el.textContent = file ? `${(file.size / 1048576).toFixed(1)} MB` : fallbackSizes[kind]));
     };
-    show("windows", builds.windows.x86);
-    show("macos", builds.macos.arm);
-    show("linux", builds.linux.x86);
-    navigator.userAgentData?.getHighEntropyValues?.(["architecture"]).then((h) => {
-      if (os === "windows" && h.architecture === "arm") show("windows", builds.windows.arm);
-      if (os === "macos" && h.architecture === "x86") show("macos", builds.macos.x86);
-      if (os === "linux" && h.architecture === "arm") show("linux", builds.linux.arm);
-    }).catch(() => {});
+    show("windows", os === "windows" && archHint === "arm" ? builds.windows.arm || builds.windows.x86 : builds.windows.x86);
+    show("macos", os === "macos" && archHint === "x86" ? builds.macos.x86 || builds.macos.arm : builds.macos.arm);
+    show("linux", os === "linux" && archHint === "arm" ? builds.linux.arm || builds.linux.x86 : builds.linux.x86);
     if (rel.published_at) {
       const d = new Date(rel.published_at);
       $$("[data-date]").forEach((el) => (el.textContent = d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })));
     }
+  };
+
+  $$("[data-channel]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const ch = btn.dataset.channel;
+      if (!releases[ch]) return;
+      activeChannel = ch;
+      $$("[data-channel]").forEach((b) => b.classList.toggle("is-active", b.dataset.channel === ch));
+      applyRelease(releases[ch]);
+    });
+  });
+
+  navigator.userAgentData?.getHighEntropyValues?.(["architecture"]).then((h) => {
+    archHint = h.architecture;
+    if (releases[activeChannel]) applyRelease(releases[activeChannel]);
+  }).catch(() => {});
+
+  cached("tiyamusic-releases", `https://api.github.com/repos/${REPO}/releases?per_page=15`).then((list) => {
+    if (!Array.isArray(list)) return;
+    releases.stable = list.find((r) => !r.draft && !r.prerelease) || null;
+    releases.beta = list.find((r) => !r.draft && r.prerelease) || null;
+    if (releases.stable) {
+      $$("[data-version]").forEach((el) => (el.textContent = releases.stable.tag_name));
+      $$("[data-stable-ver]").forEach((el) => (el.textContent = releases.stable.tag_name));
+      $$("[data-stable-link]").forEach((a) => (a.href = releases.stable.html_url));
+    }
+    if (releases.beta) {
+      $$("[data-beta-ver]").forEach((el) => (el.textContent = releases.beta.tag_name));
+      $$("[data-beta-link]").forEach((a) => (a.href = releases.beta.html_url));
+    } else {
+      $$('[data-channel="beta"]').forEach((b) => (b.hidden = true));
+    }
+    applyRelease(releases[activeChannel] || releases.stable || releases.beta);
   }).catch(() => {});
 })();
 
