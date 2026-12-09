@@ -599,15 +599,8 @@ impl App {
         });
         let enabled = self.logged_in && (settings.list_icons || settings.dim_disliked);
         let mut wanted = Vec::new();
-        let playing = self
-            .playing_id()
-            .filter(|id| self.logged_in && settings.player_button && !id.is_empty());
-        let changed = playing.map(|id| (id, self.generation))
-            != self
-                .ratings
-                .playing
-                .as_ref()
-                .map(|(id, g)| (id.as_str(), *g));
+        let playing = self.playing_id().filter(|id| self.logged_in && (settings.player_button || self.remote_enabled) && !id.is_empty());
+        let changed = playing.map(|id| (id, self.generation)) != self.ratings.playing.as_ref().map(|(id, g)| (id.as_str(), *g));
         if changed {
             self.ratings.playing = playing.map(|id| (id.to_owned(), self.generation));
             if let Some((id, _)) = &self.ratings.playing

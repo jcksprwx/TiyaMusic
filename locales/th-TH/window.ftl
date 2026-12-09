@@ -32,6 +32,8 @@ window-loading-notes = กำลังโหลดบันทึกประจ
 window-later = ต่อมา
 window-updated = อัปเดตเป็น { $version }
 window-what-changed = นี่คือสิ่งที่เปลี่ยนแปลงไป
+# Last in the card shown after updating, for the changes it leaves out.
+window-more-changes = + การเปลี่ยนแปลงเพิ่มเติม { $count } รายการ
 window-dismiss = ยกเลิก
 window-all-notes = ดูหมายเหตุทั้งหมด
 window-got-it = เข้าใจแล้ว
@@ -46,6 +48,7 @@ window-keyboard-volume-down = ลดระดับเสียง
 widget-pin-playlist = ปักหมุดเพลย์ลิสต์
 widget-unpin-playlist = เลิกปักหมุดเพลย์ลิสต์
 widget-show-in-folder = แสดงในโฟลเดอร์
+widget-delete-download = ลบจากโฟลเดอร์ดาวน์โหลด
 palette-pages = หน้า
 palette-actions = การดำเนินการ
 palette-title = ชุดคำสั่ง

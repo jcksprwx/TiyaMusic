@@ -32,6 +32,8 @@ window-loading-notes = 릴리스 노트 로드 중…
 window-later = 나중에
 window-updated = { $version }로 업데이트됨
 window-what-changed = 변경된 사항은 다음과 같습니다.
+# Last in the card shown after updating, for the changes it leaves out.
+window-more-changes = + { $count }개 변경 사항 더 있음
 window-dismiss = 닫기
 window-all-notes = 모든 노트 보기
 window-got-it = 알았어요
@@ -46,6 +48,7 @@ window-keyboard-volume-down = 볼륨 낮추기
 widget-pin-playlist = 재생목록 고정
 widget-unpin-playlist = 재생목록 고정 해제
 widget-show-in-folder = 폴더에 표시
+widget-delete-download = 다운로드 폴더에서 삭제
 palette-pages = 페이지
 palette-actions = 액션
 palette-title = 명령 팔레트

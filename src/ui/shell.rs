@@ -2241,12 +2241,8 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             let tip = pos2(p.x, line.top() - 16.0);
             let tip_text = crate::preset::hex(&chrome.tip_text).unwrap_or(Color32::WHITE);
             let g = widgets::time_galley(ui, &fmt_time(t as u32), theme::semibold(12.0), tip_text);
-            let bg = Rect::from_center_size(tip, g.size() + vec2(12.0, 6.0));
-            over.rect_filled(
-                bg,
-                theme::menu_radius() as f32,
-                crate::preset::hex(&chrome.tip_fill).unwrap_or(theme::shade(0.75)),
-            );
+            let bg = widgets::keep_in_window(ui, Rect::from_center_size(tip, g.size() + vec2(12.0, 6.0)));
+            over.rect_filled(bg, theme::menu_radius() as f32, crate::preset::hex(&chrome.tip_fill).unwrap_or(theme::shade(0.75)));
             over.galley(bg.min + vec2(6.0, 3.0), g, tip_text);
         }
     }
@@ -2835,8 +2831,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         // Scrolling over the icon still sets the volume.
         let scroll = if mresp.hovered() { super::autoscroll::wheel_y(ui) } else { 0.0 };
         if scroll != 0.0 {
-            app.audio
-                .set_volume((vol + scroll * super::volume_wheel::PER_PX).clamp(0.0, 1.0));
+            app.audio.set_volume((vol + scroll * app.volume_per_px()).clamp(0.0, 1.0));
         }
     }
     if mresp.clicked() {
@@ -2893,8 +2888,7 @@ pub(super) fn volume_slider(app: &mut App, ui: &mut Ui, slider: Rect, salt: &str
     if vresp.hovered() {
         let scroll = super::autoscroll::wheel_y(ui);
         if scroll != 0.0 {
-            app.audio
-                .set_volume((vol + scroll * super::volume_wheel::PER_PX).clamp(0.0, 1.0));
+            app.audio.set_volume((vol + scroll * app.volume_per_px()).clamp(0.0, 1.0));
         }
     }
     if vh > 0.0 {

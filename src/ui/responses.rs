@@ -31,11 +31,9 @@ impl App {
         }
         while let Ok(ev) = self.ch.audio_rx.try_recv() {
             match ev {
-                AudioEvent::Finished { generation }
-                    if generation == self.generation && self.jam.guest() => {}
-                AudioEvent::Finished { generation }
-                    if generation == self.generation && self.sleep == Some(Sleep::SongEnd) =>
-                {
+                AudioEvent::Started { generation } => self.queue.confirm_playback(generation),
+                AudioEvent::Finished { generation } if generation == self.generation && self.jam.guest() => {}
+                AudioEvent::Finished { generation } if generation == self.generation && self.sleep == Some(Sleep::SongEnd) => {
                     self.left_at_end();
                     self.sleep_at_song_end();
                 }
@@ -241,6 +239,16 @@ impl App {
                 // Asked for outright: holding the heart is for clicks that might slip.
                 if let Some(action) = self.heard_like_action(v.unwrap_or(!self.heard_liked())) {
                     self.apply(action);
+                }
+            }
+            Cmd::Dislike(v) => {
+                let Some(track) = self.playing_track().cloned() else { return };
+                let disliked = self.ratings.get(&track.id) == Some(crate::ytm::SongRating::Dislike);
+                let want = v.unwrap_or(!disliked);
+                if want && !disliked {
+                    self.apply(Action::Dislike(track));
+                } else if !want && disliked {
+                    self.apply(Action::RemoveDislike(track.id));
                 }
             }
             Cmd::Shuffle => self.toggle_shuffle(),

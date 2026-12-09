@@ -1766,51 +1766,30 @@ fn popup_extras(ctx: &egui::Context, id: egui::Id) {
     };
     // Set every frame, so the zoom's last frame leaves the menu at full size.
     let c = rect.center().to_vec2();
-    ctx.set_transform_layer(
-        egui::LayerId::new(egui::Order::Foreground, id),
-        egui::emath::TSTransform::from_translation(c)
-            * egui::emath::TSTransform::from_scaling(scale)
-            * egui::emath::TSTransform::from_translation(-c),
-    );
+    let layer = egui::LayerId::new(egui::Order::Foreground, id);
+    ctx.set_transform_layer(layer, egui::emath::TSTransform::from_translation(c) * egui::emath::TSTransform::from_scaling(scale) * egui::emath::TSTransform::from_translation(-c));
     if let Some(glass) = look.glass.menu {
-        // On a layer of its own just under the popups.
-        let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::unique("menu-frost"));
-        ctx.move_to_top(layer);
-        let painter = ctx.layer_painter(layer);
-        let r = Rect::from_center_size(rect.center(), rect.size() * scale);
+        // In the menu's own layer, before its frame, so it frosts all that's under the menu
+        // and zooms with it. A layer of its own fell under Settings' sheet once the menu had
+        // been closed, and the sheet's rows showed sharp through the menu (#727).
         let radius = ctx.global_style().visuals.menu_corner_radius.nw as f32;
-        crate::shader::frost(
-            &painter,
-            r,
-            crate::shader::Frost {
-                look: glass,
-                radius,
-                opacity: 1.0,
-                fade: 0.0,
-            },
-        );
+        crate::shader::frost(&ctx.layer_painter(layer), rect, crate::shader::Frost { look: glass, radius, opacity: 1.0, fade: 0.0 });
     }
 }
 
 /// Frost behind an open dialog, and the line along its bottom if the theme has only that.
+/// `id` is the dialog's `Order::Foreground` area, and this runs before the area is shown.
 pub fn modal_extras(ctx: &egui::Context, id: egui::Id) {
     let look = &crate::preset::active().app;
     let Some(rect) = ctx.memory(|m| m.area_rect(id)) else {
         return;
     };
     if let Some(glass) = look.glass.dialog {
-        let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::unique("dialog-frost"));
-        ctx.move_to_top(layer);
-        crate::shader::frost(
-            &ctx.layer_painter(layer),
-            rect,
-            crate::shader::Frost {
-                look: glass,
-                radius: theme::menu_radius() as f32,
-                opacity: 1.0,
-                fade: 0.0,
-            },
-        );
+        // In the dialog's own layer, before its frame, as a menu's. A layer of its own fell
+        // under Settings' sheet once the dialog had been closed, and the sheet's rows showed
+        // sharp through it (#727).
+        let layer = egui::LayerId::new(egui::Order::Foreground, id);
+        crate::shader::frost(&ctx.layer_painter(layer), rect, crate::shader::Frost { look: glass, radius: theme::menu_radius() as f32, opacity: 1.0, fade: 0.0 });
     }
     if look.dialog_bottom_line {
         let p = ctx.layer_painter(egui::LayerId::new(
@@ -3106,6 +3085,13 @@ pub fn time_toggle(
         .galley_with_override_text_color(at, g, if lit { hover } else { rest });
 }
 
+/// `rect` (a seek bar's time tip) moved as needed to stay 2 px inside the window.
+pub fn keep_in_window(ui: &Ui, rect: Rect) -> Rect {
+    let win = ui.ctx().content_rect().shrink(2.0);
+    let shift = (win.min - rect.min).max(egui::Vec2::ZERO) + (win.max - rect.max).min(egui::Vec2::ZERO);
+    rect.translate(shift)
+}
+
 /// [`time_galley`] painted with `align` at `pos`, as `Painter::text` would.
 pub fn time_at(
     ui: &Ui,
@@ -3228,13 +3214,13 @@ pub fn check(ui: &mut Ui, on: &mut bool, text: &str) -> Response {
 /// somewhere to go ([`shelf_arrows`]). One that doesn't is dimmed, so the other keeps its
 /// place under the pointer; with neither, both are hidden.
 /// Returns (scroll left, scroll right) clicks.
-pub fn shelf_header(
-    ui: &mut Ui,
-    title: &str,
-    strap: Option<&str>,
-    strap_thumb: Option<&str>,
-    arrows: Option<(bool, bool)>,
-) -> (bool, bool) {
+pub fn shelf_header(ui: &mut Ui, title: &str, strap: Option<&str>, strap_thumb: Option<&str>, arrows: Option<(bool, bool)>) -> (bool, bool) {
+    shelf_header_menu(ui, title, strap, strap_thumb, arrows, None)
+}
+
+/// [`shelf_header`] with a ⋮ at its end when `hide` is given, whose menu hides the section
+/// (sets `hide`).
+pub fn shelf_header_menu(ui: &mut Ui, title: &str, strap: Option<&str>, strap_thumb: Option<&str>, arrows: Option<(bool, bool)>, hide: Option<&mut bool>) -> (bool, bool) {
     let mut res = (false, false);
     let look = &crate::preset::active().app;
     ui.add_space(26.0);
@@ -3253,7 +3239,11 @@ pub fn shelf_header(
             );
             ui.add_space(4.0);
         }
+        // The buttons' room (each 34 wide) is kept free, so a long title wraps before it.
+        let buttons = 2 * usize::from(arrows.is_some()) + usize::from(hide.is_some());
+        let room = buttons as f32 * (34.0 + ui.spacing().item_spacing.x);
         ui.vertical(|ui| {
+            ui.set_max_width((ui.available_width() - room).max(40.0));
             if let Some(s) = strap {
                 ui.label(
                     egui::RichText::new(s.to_uppercase())
@@ -3268,30 +3258,33 @@ pub fn shelf_header(
                     .color(theme::text()),
             );
         });
-        if let Some((left, right)) = arrows {
+        if arrows.is_some() || hide.is_some() {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if !left && !right {
-                    // They keep their room, or the page would shift as they come and go.
-                    ui.set_invisible();
+                if let Some(hide) = hide {
+                    // Keyed by the title, so a menu left open closes when a refreshed Home puts
+                    // another section here, rather than hiding that one.
+                    ui.push_id(("shelf-menu", title), |ui| {
+                        let more = icon_button(ui, icon::ELLIPSIS_VERTICAL, 18.0, &crate::tr!("home-section-options", title = title), false);
+                        menu_popup(&more).show(|ui| {
+                            menu_body(ui, 200.0);
+                            if menu_action(ui, Some(icon::X), crate::tr!("home-hide-section")) {
+                                *hide = true;
+                                ui.close();
+                            }
+                        });
+                    });
                 }
-                let turn = crate::preset::active().app.controls.arrow_hover;
-                let mut arrow = |on, glyph, name: &str| {
-                    ui.add_enabled_ui(on, |ui| {
-                        icon_button_turning(ui, glyph, 18.0, name, false, turn)
-                    })
-                    .inner
-                    .clicked()
-                };
-                res.1 = arrow(
-                    right,
-                    icon::CHEVRON_RIGHT,
-                    &crate::tr!("ui-scroll-right", title = title),
-                );
-                res.0 = arrow(
-                    left,
-                    icon::CHEVRON_LEFT,
-                    &crate::tr!("ui-scroll-left", title = title),
-                );
+                let Some((left, right)) = arrows else { return };
+                ui.scope(|ui| {
+                    if !left && !right {
+                        // They keep their room, or the page would shift as they come and go.
+                        ui.set_invisible();
+                    }
+                    let turn = crate::preset::active().app.controls.arrow_hover;
+                    let mut arrow = |on, glyph, name: &str| ui.add_enabled_ui(on, |ui| icon_button_turning(ui, glyph, 18.0, name, false, turn)).inner.clicked();
+                    res.1 = arrow(right, icon::CHEVRON_RIGHT, &crate::tr!("ui-scroll-right", title = title));
+                    res.0 = arrow(left, icon::CHEVRON_LEFT, &crate::tr!("ui-scroll-left", title = title));
+                });
             });
         }
     });

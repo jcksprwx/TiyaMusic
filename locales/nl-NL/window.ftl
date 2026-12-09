@@ -32,6 +32,11 @@ window-loading-notes = Releaseopmerkingen laden…
 window-later = Later
 window-updated = Bijgewerkt naar { $version }
 window-what-changed = Dit is er veranderd.
+# Last in the card shown after updating, for the changes it leaves out.
+window-more-changes = { $count ->
+    [one] + { $count } andere wijziging
+   *[other] + { $count } andere wijzigingen
+}
 window-dismiss = Sluiten
 window-all-notes = Alle opmerkingen bekijken
 window-got-it = Begrepen
@@ -46,6 +51,7 @@ window-keyboard-volume-down = Volume verlagen
 widget-pin-playlist = Afspeellijst vastmaken
 widget-unpin-playlist = Afspeellijst losmaken
 widget-show-in-folder = Tonen in map
+widget-delete-download = Verwijderen uit de downloadmap
 palette-pages = Pagina’s
 palette-actions = Acties
 palette-title = Opdrachtenpalet

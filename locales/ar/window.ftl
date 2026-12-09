@@ -19,6 +19,10 @@ window-system-titlebar = شريط النظام
 window-app-titlebar = شريط TiyaMusic
 window-minimize = تصغير
 window-maximize = تكبير
+# macOS menu bar: the app menu's item that opens Settings, the Window menu and its Close.
+window-mac-settings = الإعدادات…
+window-mac-window = نافذة
+window-mac-close = إغلاق
 window-restore = استعادة
 window-tray-hide = إخفاء TiyaMusic
 window-tray-show = إظهار TiyaMusic
@@ -32,6 +36,15 @@ window-loading-notes = جارٍ تحميل ملاحظات الإصدار…
 window-later = لاحقاً
 window-updated = تم التحديث إلى { $version }
 window-what-changed = إليك ما تغيّر.
+# Last in the card shown after updating, for the changes it leaves out.
+window-more-changes = { $count ->
+    [zero] + { $count } تغيير إضافي
+    [one] + تغيير واحد إضافي
+    [two] + تغييران إضافيان
+    [few] + { $count } تغييرات إضافية
+    [many] + { $count } تغييراً إضافياً
+   *[other] + { $count } تغيير إضافي
+}
 window-dismiss = تجاهل
 window-all-notes = عرض كل الملاحظات
 window-got-it = حسناً
@@ -46,6 +59,7 @@ window-keyboard-volume-down = خفض مستوى الصوت
 widget-pin-playlist = تثبيت قائمة التشغيل
 widget-unpin-playlist = إلغاء تثبيت قائمة التشغيل
 widget-show-in-folder = إظهار في المجلد
+widget-delete-download = حذف من مجلد التنزيلات
 palette-pages = الصفحات
 palette-actions = الإجراءات
 palette-title = لوحة الأوامر

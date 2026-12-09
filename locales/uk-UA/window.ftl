@@ -32,6 +32,13 @@ window-loading-notes = Завантаження списку змін…
 window-later = Пізніше
 window-updated = Оновлено до { $version }
 window-what-changed = Що змінилося в цій версії.
+# Last in the card shown after updating, for the changes it leaves out.
+window-more-changes = { $count ->
+    [one] + ще { $count } зміна
+    [few] + ще { $count } зміни
+    [many] + ще { $count } змін
+   *[other] + ще { $count } зміни
+}
 window-dismiss = Закрити
 window-all-notes = Усі зміни
 window-got-it = Зрозуміло
@@ -46,6 +53,7 @@ window-keyboard-volume-down = Зменшити гучність
 widget-pin-playlist = Закріпити список відтворення
 widget-unpin-playlist = Відкріпити список відтворення
 widget-show-in-folder = Показати в папці
+widget-delete-download = Видалити з папки завантажень
 palette-pages = Сторінки
 palette-actions = Дії
 palette-title = Палітра команд

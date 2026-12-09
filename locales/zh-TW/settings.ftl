@@ -39,7 +39,11 @@ settings-switching = 切換…
 ## Playback
 
 settings-autoplay = 自動播放
-settings-autoplay-desc = 當佇列結束時繼續播放類似的歌曲。
+settings-autoplay-desc = 待播清單播完後，繼續播類似的歌。
+settings-pick-up-queue = 從其他裝置接續待播清單
+settings-pick-up-queue-desc = 這裡沒播東西時，將上次在其他裝置上播放的待播清單匯入並暫停。需要 Premium。
+settings-resume-on-open = 開啟應用程式時繼續播放
+settings-resume-on-open-desc = 從上次停下的地方繼續播放最後一首歌，應用程式在登入時從系統匣啟動時也一樣。
 settings-smart-shuffle = 智慧隨機播放
 settings-smart-shuffle-desc = 隨機播放時，會混入與目前歌曲相近的歌，每三首之後一首。關閉隨機播放後，這些歌會去掉。
 settings-gapless-playback = 無縫播放
@@ -284,17 +288,32 @@ settings-app-icon-named = 應用程式圖示：{ $name }
 ## Connections
 
 settings-stream-deck = Stream Deck
-settings-stream-deck-desc = 讓這台電腦上的 Stream Deck 插件控製播放。
-settings-lastfm-connected = 將您所玩的內容記錄到 { $name } 的個人資料中。
-settings-lastfm-allow = 允許在瀏覽器中開啟的 Last.fm 頁面上使用 TiyaMusic。
-settings-lastfm-desc = 將您播放的內容記錄到您的 Last.fm 個人資料中。
-settings-disconnect = 斷開連接
-settings-connect = 連接
-settings-listenbrainz-connected = 正在將您播放的內容傳送到 { $name } 的個人資料。
-settings-listenbrainz-desc = 將您玩的內容傳送到您的 ListenBrainz 個人資料。
-settings-user-token = 使用者令牌
-settings-listenbrainz-token-hint = 貼上您的 ListenBrainz 使用者令牌
-settings-listenbrainz-token-link = 在 Listenbrainz.org 上取得您的令牌
+settings-stream-deck-desc = 讓這部電腦上的 Stream Deck 外掛控制播放。
+settings-lastfm-connected = 正在把你聽的歌記錄到 { $name } 的個人檔案。
+settings-lastfm-allow = 在瀏覽器開啟的 Last.fm 頁面上允許 ytm-rs。
+# After "Last.fm: ", when signing in wasn't allowed on that page in time.
+settings-lastfm-not-allowed = 來不及在那頁允許
+settings-lastfm-desc = 把你聽的歌記錄到你的 Last.fm 個人檔案。
+# When this copy of ytm-rs was built without a Last.fm API key, as builds from source are.
+# A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
+settings-disconnect = 中斷連線
+settings-connect = 連線
+settings-listenbrainz-connected = 正在把你聽的歌傳到 { $name } 的個人檔案。
+# When connected to a server other than listenbrainz.org. { $server } is its host name, such as "music.example.com".
+settings-listenbrainz-connected-server = 正在將您播放的內容傳送到 { $server } 上 { $name } 的個人檔案。
+settings-listenbrainz-desc = 把你聽的歌傳到你的 ListenBrainz 個人檔案。
+settings-user-token = 使用者 token
+settings-listenbrainz-token-hint = 貼上你的 ListenBrainz 使用者 token
+settings-listenbrainz-token-link = 到 listenbrainz.org 拿你的 token
+# After "ListenBrainz: ", when Connect is pressed.
+settings-listenbrainz-token-missing = 請先貼上你的使用者 token
+settings-listenbrainz-token-refused = ListenBrainz 不接受這個 token
+settings-listenbrainz-server = 伺服器
+settings-listenbrainz-server-hint = ListenBrainz 可留空，或貼上其他伺服器的 API 位址
+# After "ListenBrainz: ", when the Server field isn't a web address.
+settings-listenbrainz-server-invalid = 伺服器應為網址，例如 https://music.example.com/apis/listenbrainz/1
+# After "ListenBrainz: ", when the Server address answers, but not as a ListenBrainz API.
+settings-listenbrainz-not-a-server = 該伺服器位址未以 ListenBrainz API 方式回應
 
 ## Language
 

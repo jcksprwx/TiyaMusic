@@ -32,6 +32,11 @@ window-loading-notes = Chargement des notes de version…
 window-later = Plus tard
 window-updated = Mise à jour vers { $version }
 window-what-changed = Voici les changements.
+# Last in the card shown after updating, for the changes it leaves out.
+window-more-changes = { $count ->
+    [one] + { $count } autre modification
+   *[other] + { $count } autres modifications
+}
 window-dismiss = Fermer
 window-all-notes = Afficher toutes les notes
 window-got-it = Compris
@@ -46,6 +51,7 @@ window-keyboard-volume-down = Baisser le volume
 widget-pin-playlist = Épingler la playlist
 widget-unpin-playlist = Désépingler la playlist
 widget-show-in-folder = Afficher dans le dossier
+widget-delete-download = Supprimer du dossier de téléchargements
 palette-pages = Pages
 palette-actions = Actions
 palette-title = Palette de commandes

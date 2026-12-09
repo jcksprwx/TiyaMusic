@@ -32,6 +32,8 @@ window-loading-notes = 正在加载发行说明...
 window-later = 稍后
 window-updated = 更新为{ $version }
 window-what-changed = 变化如下。
+# Last in the card shown after updating, for the changes it leaves out.
+window-more-changes = + 另外 { $count } 项更改
 window-dismiss = 驳回
 window-all-notes = 查看所有注释
 window-got-it = 明白了
@@ -46,6 +48,7 @@ window-keyboard-volume-down = 音量调低
 widget-pin-playlist = 固定播放列表
 widget-unpin-playlist = 取消固定播放列表
 widget-show-in-folder = 在文件夹中显示
+widget-delete-download = 从下载文件夹删除
 palette-pages = 页数
 palette-actions = 行动
 palette-title = 命令面板

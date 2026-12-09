@@ -6,7 +6,7 @@
 #define AppName "TiyaMusic"
 ; A nightly build passes its own: iscc /DAppVersion=0.4.1-nightly.20261110
 #ifndef AppVersion
-  #define AppVersion "1.3.3"
+  #define AppVersion "1.3.4-beta.1"
 #endif
 #define AppExe "TiyaMusic.exe"
 #ifdef Arm64

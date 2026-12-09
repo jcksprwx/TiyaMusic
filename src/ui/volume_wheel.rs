@@ -13,9 +13,16 @@ use egui::{Event, MouseWheelSource, MouseWheelUnit, Pos2, Rect, TouchPhase};
 use super::App;
 use super::wheel::{NOTCH_PX, PAUSE, TOUCHPAD_SCALE};
 
-/// How much a point of scroll moves the volume, here and over every volume control: 5% a
-/// notch, so the wheel can set it finely.
-pub(super) const PER_PX: f32 = 0.05 / NOTCH_PX;
+/// How far a notch of the wheel, or Volume up / down, can move the volume, in percent, for
+/// Settings › Sound. 5 by default, so the wheel can set it finely.
+pub(super) const STEPS: [u32; 5] = [1, 2, 3, 5, 10];
+pub(super) const DEFAULT_STEP: u32 = 5;
+
+/// How much a point of scroll moves the volume at `step` percent a notch, here and over every
+/// volume control.
+pub(super) const fn per_px(step: u32) -> f32 {
+    step as f32 / 100.0 / NOTCH_PX
+}
 
 /// A cover pointed at: its rect, and for a round one its centre and radius.
 #[derive(Clone, Copy)]
@@ -72,14 +79,9 @@ impl VolumeWheel {
     /// of one frame's `events`, at `time`, the pointer starting at `pointer`; a scroll starting
     /// on one of `bars` (the seek bars drawn last frame) isn't the cover's. Ctrl+wheel zoom
     /// and Shift+wheel stay, but never start one, nor take one from the cover. A button
-    /// pressed (a drag, or autoscroll) ends it. Returns how far to move the volume.
-    fn take(
-        &mut self,
-        events: &mut Vec<Event>,
-        time: f64,
-        mut pointer: Option<Pos2>,
-        bars: &[Rect],
-    ) -> f32 {
+    /// pressed (a drag, or autoscroll) ends it. Returns how far to move the volume, at
+    /// `per_px` a point.
+    fn take(&mut self, events: &mut Vec<Event>, time: f64, mut pointer: Option<Pos2>, bars: &[Rect], per_px: f32) -> f32 {
         let mut over = self.over.take();
         // A notch anywhere in the frame makes it the wheel's, whatever order its events are in.
         if events.iter().any(|e| matches!(e, Event::MouseWheel { unit: MouseWheelUnit::Line | MouseWheelUnit::Page, modifiers, .. } if !(modifiers.command || modifiers.ctrl || modifiers.shift))) {
@@ -128,7 +130,7 @@ impl VolumeWheel {
             if !self.ours {
                 return true;
             }
-            volume += PER_PX
+            volume += per_px
                 * match unit {
                     _ if coast => 0.0,
                     MouseWheelUnit::Line | MouseWheelUnit::Page => delta.y * NOTCH_PX,
@@ -147,6 +149,11 @@ impl VolumeWheel {
 }
 
 impl App {
+    /// How much a point of scroll moves the volume, at the step chosen in Settings › Sound.
+    pub(super) fn volume_per_px(&self) -> f32 {
+        per_px(self.volume_step)
+    }
+
     /// Before the frame, ahead of the seek bars: the wheel over a cover sets the volume.
     /// `bars`: the seek bars drawn last frame. While a button is held (a drag) it does nothing.
     pub(super) fn volume_by_wheel(
@@ -162,7 +169,7 @@ impl App {
             self.volume_wheel.ours = false;
         }
         let before = events.len();
-        let turned = self.volume_wheel.take(events, time, pointer, bars);
+        let turned = self.volume_wheel.take(events, time, pointer, bars, self.volume_per_px());
         if events.len() != before {
             // Nor does a page gliding or coasting under it scroll on.
             self.wheel.stop();
@@ -189,6 +196,7 @@ mod tests {
     };
     const IN: Option<Pos2> = Some(pos2(50.0, 50.0));
     const OUT: Pos2 = pos2(300.0, 50.0);
+    const PER_PX: f32 = per_px(DEFAULT_STEP);
     const NOTCH: f32 = NOTCH_PX * PER_PX;
 
     fn wheel(unit: MouseWheelUnit, phase: TouchPhase, source: MouseWheelSource, y: f32) -> Event {
@@ -224,7 +232,7 @@ mod tests {
     ) -> (f32, Vec<Event>) {
         w.pointed(COVER, None);
         let mut events = events;
-        let v = w.take(&mut events, time, pointer, &[]);
+        let v = w.take(&mut events, time, pointer, &[], PER_PX);
         (v, events)
     }
 
@@ -242,13 +250,24 @@ mod tests {
     }
 
     #[test]
+    fn a_notch_moves_the_volume_by_the_step_chosen() {
+        for step in STEPS {
+            let mut w = VolumeWheel::default();
+            w.pointed(COVER, None);
+            let mut events = vec![notch(1.0)];
+            let v = w.take(&mut events, 1.0, IN, &[], per_px(step));
+            assert!(close(v, step as f32 / 100.0), "{step}: {v}");
+        }
+    }
+
+    #[test]
     fn the_wheel_elsewhere_scrolls_on() {
         let mut w = VolumeWheel::default();
         let (v, left) = frame(&mut w, vec![notch(1.0)], 1.0, Some(OUT));
         assert_eq!((v, left.len()), (0.0, 1));
         // Nor with no cover pointed at last frame.
         let mut events = vec![notch(1.0)];
-        assert_eq!(w.take(&mut events, 5.0, IN, &[]), 0.0);
+        assert_eq!(w.take(&mut events, 5.0, IN, &[], PER_PX), 0.0);
         assert_eq!(events.len(), 1);
     }
 
@@ -259,7 +278,7 @@ mod tests {
         w.pointed(COVER, None);
         let bar = Rect::from_min_max(pos2(10.0, 80.0), pos2(90.0, 90.0));
         let mut events = vec![Event::PointerMoved(pos2(50.0, 85.0)), notch(1.0)];
-        assert_eq!(w.take(&mut events, 1.0, IN, &[bar]), 0.0);
+        assert_eq!(w.take(&mut events, 1.0, IN, &[bar], PER_PX), 0.0);
         assert_eq!(events.len(), 2);
     }
 
@@ -289,7 +308,7 @@ mod tests {
         frame(&mut w, vec![notch(1.0)], 1.0, IN);
         // Off the cover mid-spin: it neither scrolls nor seeks what's there.
         let mut events = vec![notch(1.0)];
-        let v = w.take(&mut events, 1.05, Some(OUT), &[COVER]);
+        let v = w.take(&mut events, 1.05, Some(OUT), &[COVER], PER_PX);
         assert!(close(v, NOTCH) && events.is_empty(), "{v} {events:?}");
     }
 
@@ -345,7 +364,7 @@ mod tests {
         let mut w = VolumeWheel::default();
         w.pointed(COVER, Some((COVER.center(), 50.0)));
         let mut events = vec![notch(1.0)];
-        assert_eq!(w.take(&mut events, 1.0, Some(pos2(3.0, 3.0)), &[]), 0.0);
+        assert_eq!(w.take(&mut events, 1.0, Some(pos2(3.0, 3.0)), &[], PER_PX), 0.0);
         assert_eq!(events.len(), 1);
     }
 
@@ -367,7 +386,7 @@ mod tests {
         let mut w = VolumeWheel::default();
         frame(&mut w, vec![notch(1.0)], 1.0, IN);
         let mut events = vec![shift(1.0)];
-        assert_eq!(w.take(&mut events, 1.05, Some(OUT), &[]), 0.0);
+        assert_eq!(w.take(&mut events, 1.05, Some(OUT), &[], PER_PX), 0.0);
         assert!(events.is_empty());
     }
 

@@ -2109,9 +2109,7 @@ fn cover_player(
     if vresp.hovered() || mute.hovered() {
         let scroll = super::autoscroll::wheel_y(ui);
         if scroll != 0.0 {
-            app.audio.set_volume(
-                (app.audio.volume() + scroll * super::volume_wheel::PER_PX).clamp(0.0, 1.0),
-            );
+            app.audio.set_volume((app.audio.volume() + scroll * app.volume_per_px()).clamp(0.0, 1.0));
         }
     }
 }
@@ -3198,17 +3196,10 @@ fn seek_line(
             .circle_filled(pos2(filled.right(), line_y), 6.5 * lit, fill);
         if let Some(p) = seek.hover_pos() {
             let t = ((p.x - track_r.left()) / track_r.width()).clamp(0.0, 1.0) * total;
-            let g = widgets::time_galley(
-                ui,
-                &super::fmt_time(t as u32),
-                theme::semibold(12.0),
-                Color32::WHITE,
-            );
-            let tip = Rect::from_center_size(pos2(p.x, line_y - 22.0), g.size() + vec2(12.0, 6.0));
-            ui.painter()
-                .rect_filled(tip, theme::menu_radius() as f32, theme::shade(0.75));
-            ui.painter()
-                .galley(tip.min + vec2(6.0, 3.0), g, Color32::WHITE);
+            let g = widgets::time_galley(ui, &super::fmt_time(t as u32), theme::semibold(12.0), Color32::WHITE);
+            let tip = widgets::keep_in_window(ui, Rect::from_center_size(pos2(p.x, line_y - 22.0), g.size() + vec2(12.0, 6.0)));
+            ui.painter().rect_filled(tip, theme::menu_radius() as f32, theme::shade(0.75));
+            ui.painter().galley(tip.min + vec2(6.0, 3.0), g, Color32::WHITE);
         }
     }
     if total > 0.0

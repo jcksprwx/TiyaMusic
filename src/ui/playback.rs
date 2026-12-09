@@ -281,16 +281,14 @@ impl App {
     ) {
         let tracks: Vec<Entry> = tracks.into_iter().map(Into::into).collect();
         // A song opened from a link, say: the next one that isn't explicit plays, if any.
-        let hidden = tracks
-            .get(start)
-            .is_some_and(|e| self.hide_explicit && e.track.explicit);
+        let hidden = tracks.get(start).is_some_and(|e| self.hide_explicit && e.track.explicit);
+        let queued = super::jam::to_come(self);
         // Shuffle stays on for the next list (#376), but not in someone else's jam, whose
         // shuffle is the host's.
-        let played = if self.jam.guest() {
-            self.queue.replace(tracks, start, fill)
-        } else {
-            self.queue.replace_keeping_shuffle(tracks, start, fill)
-        };
+        let played = if self.jam.guest() { self.queue.replace(tracks, start, fill) } else { self.queue.replace_keeping_shuffle(tracks, start, fill) };
+        if played {
+            super::jam::requeue(self, queued);
+        }
         if hidden {
             self.toast(if played {
                 crate::tr!("status-explicit-skipped")
@@ -306,7 +304,11 @@ impl App {
 
     /// A kept playlist starts in its saved order even if shuffle was on.
     pub(super) fn play_offline_list(&mut self, tracks: Vec<Track>, start: usize) {
+        let queued = super::jam::to_come(self);
         let played = self.queue.replace(tracks, start, None);
+        if played {
+            super::jam::requeue(self, queued);
+        }
         self.start_queue(played, Start::Kept);
     }
 
@@ -363,10 +365,11 @@ impl App {
     /// Play `tracks` shuffled, with shuffle on; `fill` as for `play_list_filling`.
     pub(super) fn play_shuffled(&mut self, tracks: Vec<impl Into<Entry>>, fill: Option<QueueFill>) {
         let tracks: Vec<Entry> = tracks.into_iter().map(Into::into).collect();
-        let hidden =
-            self.hide_explicit && !tracks.is_empty() && tracks.iter().all(|e| e.track.explicit);
+        let hidden = self.hide_explicit && !tracks.is_empty() && tracks.iter().all(|e| e.track.explicit);
+        let queued = super::jam::to_come(self);
         let played = self.queue.replace_shuffled(tracks, fill);
         if played {
+            super::jam::requeue(self, queued);
             super::jam::queue_came_back(self);
         }
         if hidden {
@@ -864,6 +867,7 @@ impl App {
         self.ended = false;
         let before = self.generation;
         self.generation = self.alloc_generation();
+        self.queue.expect_playback(self.generation);
         // The same play going on (a download that broke off, a video swapped for its song):
         // Last.fm and ListenBrainz have heard of it, and it may have been scrobbled.
         if !report
@@ -1179,6 +1183,8 @@ impl App {
             return;
         }
         self.queue.started();
+        self.queue.expect_playback(generation);
+        self.queue.confirm_playback(generation);
         self.left_at_end();
         self.left_from = self.current().map(|t| t.id.clone());
         self.generation = generation;
@@ -1497,7 +1503,8 @@ impl App {
         }
         // An order of the host's own, which By listener would undo.
         self.jam.order = super::jam::Order::Added;
-        self.queue.toggle_shuffle();
+        let unplayed_only = self.shuffle_unplayed_albums && matches!(&self.queue_source, Some(crate::model::Target::Album(_)));
+        self.queue.toggle_shuffle_with_history(unplayed_only);
         self.smart_mix();
         // Waiting at the end for a playlist's next page, with songs after this one now.
         if !self.queue.at_end()
