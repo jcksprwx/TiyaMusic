@@ -113,9 +113,11 @@ pub enum Req {
         spec: crate::convert::DownloadSpec,
     },
     /// Take one song's file out of the downloads folder, with its lyrics and its index entry.
-    Delete {
-        track: Track,
-    },
+    Delete { track: Track },
+    /// Every playlist kept downloaded is `kept`, and `lists` the songs each lists, loaded
+    /// whole and settled (see `downloads::relist`): with every one there, songs downloaded
+    /// for them alone that none lists any more go off disk.
+    KeptListed { kept: Vec<String>, lists: Vec<(String, Vec<String>)> },
     Lyrics(Track),
     /// SponsorBlock's parts of a video to skip.
     Segments {
@@ -271,14 +273,10 @@ pub enum Req {
         change: ytm::CollabChange,
     },
     /// A song (to Library › Songs), an album or someone else's playlist.
-    SaveToLibrary {
-        target: Target,
-        save: bool,
-    },
-    Subscribe {
-        channel_id: String,
-        on: bool,
-    },
+    SaveToLibrary { target: Target, save: bool },
+    /// Pin a Listen again item to the Speed dial (`pin`), or unpin it.
+    SpeedDial { target: Target, pin: bool },
+    Subscribe { channel_id: String, on: bool },
     SetCookie(String),
     Logout,
     /// Whether YouTube Music can be reached now, asked while a page says it can't (#366).
@@ -311,7 +309,7 @@ impl Req {
             Req::SongRating { .. } => crate::tr!("backend-rating"),
             Req::Upload(_) => crate::tr!("nav-upload-music"),
             Req::Download { .. } | Req::DownloadMany { .. } => crate::tr!("settings-download"),
-            Req::Delete { .. } => crate::tr!("widget-delete-download"),
+            Req::Delete { .. } | Req::KeptListed { .. } => crate::tr!("widget-delete-download"),
             Req::Lyrics(_) => crate::tr!("settings-lyrics"),
             Req::Segments { .. } => "SponsorBlock",
             Req::ArtistPicture { .. } => crate::tr!("discord-artist-photo"),
@@ -346,6 +344,8 @@ impl Req {
             Req::SetCollaboration { .. } => crate::tr!("ui-collaborate"),
             Req::SaveToLibrary { save: true, .. } => crate::tr!("ui-save-library"),
             Req::SaveToLibrary { save: false, .. } => crate::tr!("ui-remove-library"),
+            Req::SpeedDial { pin: true, .. } => crate::tr!("widget-pin-speed-dial"),
+            Req::SpeedDial { pin: false, .. } => crate::tr!("widget-unpin-speed-dial"),
             Req::Subscribe { .. } => crate::tr!("ui-subscribe"),
             Req::SetCookie(_) => crate::tr!("nav-sign-in"),
             Req::Logout => crate::tr!("settings-sign-out"),
@@ -355,7 +355,7 @@ impl Req {
 
     /// Background requests fail quietly (logged, no toast).
     fn quiet(&self) -> bool {
-        matches!(self, Req::Suggest { .. } | Req::Account | Req::Channels | Req::ServerQueue | Req::SongRating { .. } | Req::Art { .. } | Req::Radio { smart: true, .. } | Req::Prefetch { .. } | Req::StageNext { .. } | Req::GaplessStarted { .. } | Req::HomeMore(_) | Req::Lyrics(_) | Req::Segments { .. } | Req::ArtistPicture { .. } | Req::MusicVideo(_) | Req::LyricsExtras { .. } | Req::Comments { .. } | Req::CommentsPage { .. } | Req::CommentAction { .. } | Req::Related { .. } | Req::Reachable)
+        matches!(self, Req::Suggest { .. } | Req::Account | Req::Channels | Req::ServerQueue | Req::SongRating { .. } | Req::Art { .. } | Req::Radio { smart: true, .. } | Req::Prefetch { .. } | Req::StageNext { .. } | Req::GaplessStarted { .. } | Req::HomeMore(_) | Req::Lyrics(_) | Req::Segments { .. } | Req::ArtistPicture { .. } | Req::MusicVideo(_) | Req::LyricsExtras { .. } | Req::Comments { .. } | Req::CommentsPage { .. } | Req::CommentAction { .. } | Req::Related { .. } | Req::Reachable | Req::KeptListed { .. })
     }
 }
 
@@ -718,11 +718,9 @@ pub enum Resp {
     /// Active individual downloads (single-song or inside a run) with phase/progress/format.
     ActiveDownloads(Vec<ActiveDownload>),
     /// A song taken out of the downloads folder, with the path it had (`None`: it was already gone).
-    Deleted {
-        id: String,
-        title: String,
-        path: Option<PathBuf>,
-    },
+    Deleted { id: String, title: String, path: Option<PathBuf> },
+    /// Songs deleted as no playlist kept downloaded lists them any more.
+    KeptDeleted(Vec<String>),
     /// Every album, playlist or selection being downloaded, after one of them moved on.
     /// A finished one (`DownloadRun::finished`) is listed this once.
     Downloads(Vec<DownloadRun>),
@@ -898,6 +896,8 @@ pub enum Resp {
     LoggedIn(bool),
     /// A past search left the account's history; the list already shows it gone.
     SearchForgotten,
+    /// A Speed dial pin taken (true) or removed (false).
+    SpeedDialChanged { pinned: bool },
     Error(String),
     /// A request failed because YouTube Music can't be reached at all (no connection):
     /// one plain message for all of them, not each one's error (#353).
@@ -943,6 +943,7 @@ impl Resp {
                 | Resp::Link { .. }
                 | Resp::Subscribed { .. }
                 | Resp::Related { .. }
+                | Resp::SpeedDialChanged { .. }
         )
     }
 
@@ -1232,6 +1233,9 @@ pub struct DownloadRun {
     pub quiet: bool,
     /// The album's or playlist's own folder its songs go in (the setting's on).
     pub folder: Option<crate::downloads::ListFolder>,
+    /// For a playlist kept downloaded, what the songs saved for it alone are kept for (see
+    /// `Backend::kept_as`).
+    pub kept_as: Option<String>,
     /// Output format and quality chosen for this run.
     pub spec: crate::convert::DownloadSpec,
     /// Active track status inside this run when in flight.
@@ -1245,6 +1249,14 @@ impl DownloadRun {
     pub fn finished(&self) -> bool {
         self.done >= self.total
     }
+}
+
+/// A song a download run saved.
+struct Saved {
+    id: String,
+    path: PathBuf,
+    /// It had no entry before, so no file of the listener's is taken for a kept playlist's.
+    new: bool,
 }
 
 /// Songs waiting to download, one queue for every run, worked through by up to
@@ -1262,6 +1274,9 @@ struct DownloadQueue {
     saving: std::collections::HashSet<String>,
     /// Selections queued this session, for their keys.
     selections: usize,
+    /// Songs waiting or downloading for a playlist kept downloaded that the listener
+    /// downloaded meanwhile: theirs, whichever save lands last.
+    mine: std::collections::HashSet<String>,
     /// Active single/run song downloads indexed by video id.
     active: std::collections::HashMap<String, ActiveDownload>,
     /// Cooperative cancel tokens per active song id.
@@ -1299,19 +1314,12 @@ impl DownloadQueue {
     /// already downloads for this one too; one on its way for this run isn't queued
     /// twice. Queued again, a run takes on just the songs it didn't have, and tries again
     /// the ones that failed (they're its songs already: not counted twice). Returns the
-    /// run's key and how many songs were queued for it. `quiet`: for a playlist kept
-    /// downloaded catching up; a run the listener asked for too isn't.
+    /// run's key and how many songs were queued for it. `kept_as`: for a playlist kept
+    /// downloaded catching up, what its songs are kept for; a run the listener asked for
+    /// too isn't quiet.
     #[allow(clippy::too_many_arguments)]
-    fn add(
-        &mut self,
-        key: Option<String>,
-        title: String,
-        listed: usize,
-        todo: Vec<Track>,
-        folder: Option<crate::downloads::ListFolder>,
-        quiet: bool,
-        spec: crate::convert::DownloadSpec,
-    ) -> (String, usize) {
+    fn add(&mut self, key: Option<String>, title: String, listed: usize, todo: Vec<Track>, folder: Option<crate::downloads::ListFolder>, kept_as: Option<String>, spec: crate::convert::DownloadSpec) -> (String, usize) {
+        let quiet = kept_as.is_some();
         let skipped = listed.saturating_sub(todo.len());
         let key = key.unwrap_or_else(|| {
             self.selections += 1;
@@ -1352,17 +1360,7 @@ impl DownloadQueue {
                 run.spec = spec;
                 run.quiet &= quiet;
             }
-            None => self.runs.push(DownloadRun {
-                key: key.clone(),
-                title,
-                total: added + skipped,
-                done: skipped,
-                skipped,
-                folder,
-                quiet,
-                spec,
-                ..Default::default()
-            }),
+            None => self.runs.push(DownloadRun { key: key.clone(), title, total: added + skipped, done: skipped, skipped, folder, quiet, kept_as, spec, ..Default::default() }),
         }
         (key, queued)
     }
@@ -1404,11 +1402,28 @@ impl DownloadQueue {
         start
     }
 
+    /// What the playlists kept downloaded that alone want the song `id` keep it for, or
+    /// none when the listener asked for it too (an album, a selection, a playlist from its
+    /// page, or the song itself meanwhile).
+    fn kept_only(&self, id: &str) -> Option<Vec<String>> {
+        if self.mine.contains(id) {
+            return None;
+        }
+        let keys = self.wanted.get(id)?;
+        keys.iter().map(|k| self.runs.iter().find(|r| &r.key == k && r.quiet)?.kept_as.clone()).collect()
+    }
+
+    /// The listener downloaded the songs `ids` themselves: any on its way for a playlist
+    /// kept downloaded is theirs when it lands.
+    fn claim(&mut self, ids: &[String]) {
+        let on_way: Vec<String> = ids.iter().filter(|id| self.wanted.contains_key(*id)).cloned().collect();
+        self.mine.extend(on_way);
+    }
+
     /// A song is through, for every run that wanted it: `saved`, there already
     /// (`Ok(false)`), or failed.
     fn finish<E: std::fmt::Display>(&mut self, t: &Track, result: &Result<bool, E>) {
-        self.active.remove(&t.id);
-        self.cancels.remove(&t.id);
+        self.mine.remove(&t.id);
         for key in self.wanted.remove(&t.id).unwrap_or_default() {
             let Some(run) = self.runs.iter_mut().find(|r| r.key == key) else {
                 continue;
@@ -1701,24 +1716,23 @@ impl Backend {
     async fn check_session(&self) {
         // Several requests answered at once ask together; one check is enough.
         static CHECKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
-        let Ok(_one) = CHECKING.try_lock() else {
+        let Ok(_one) = CHECKING.try_lock() else { return };
+        let Some(first) = self.api.account() else {
             return;
         };
-        if self.api.account().is_none() {
-            return;
-        }
         // Signing out deletes the session, so only once youtube.com shows it signed out
         // twice, a minute apart (each after a rotation, which can bring it back). One
         // signed-out answer can be a hiccup (throttling, a consent or "unusual traffic"
         // page), and a refused rotation alone isn't proof either: the clients whose
         // sessions last never sign out on their own.
         for attempt in 0..2 {
+            if !self.api.account().is_some_and(|a| a.same_login(&first)) {
+                return;
+            }
             if let Err(e) = self.api.rotate().await {
                 log::info!("rotating cookies while checking the session: {e:#}");
             }
-            let Some(account) = self.api.account() else {
-                return;
-            };
+            let Some(account) = self.api.account().filter(|a| a.same_login(&first)) else { return };
             match self.api.session_from_cookie(&account.cookie).await {
                 Ok(_) => return,
                 Err(e) if e.is::<ytmapi::NotSignedIn>() => {
@@ -1741,13 +1755,19 @@ impl Backend {
                 }
             }
         }
+        // The user may have signed out and pasted new cookies while this check was sleeping:
+        // only this sign-in is signed out, checked under the session's lock.
+        if !self.api.sign_out_of(&first) {
+            return;
+        }
         log::warn!("signed-in session no longer valid");
-        self.forget_session().await;
+        // Said at once: the cleanup can take seconds, and a sign-in may land meanwhile.
         let _ = self.tx.send(Resp::LoggedIn(false));
         let _ = self.tx.send(Resp::Error(
             crate::tr!("backend-session-expired").to_owned(),
         ));
         self.wake();
+        self.forget_signed_in().await;
     }
 
     /// Act as another of the account's channels. Not while likes of a selection or a
@@ -1768,6 +1788,11 @@ impl Backend {
 
     async fn forget_session(&self) {
         self.api.sign_out();
+        self.forget_signed_in().await;
+    }
+
+    /// After a sign-out: the Premium check, and the sign-in window's copy of the session.
+    async fn forget_signed_in(&self) {
         *self.premium.lock().await = Err(None);
         let profile = self.login_profile();
         let _ = tokio::task::spawn_blocking(move || crate::login::forget(&profile)).await;
@@ -2346,14 +2371,21 @@ impl Backend {
                         path,
                     }
                 }
-                Req::Download {
-                    track: t,
-                    for_video,
-                    spec,
-                } => {
-                    let (path, _) = self
-                        .download(&t, for_video, false, None, spec, None)
-                        .await?;
+                Req::KeptListed { kept, lists } => {
+                    let kept: Vec<String> = kept.iter().map(|id| self.kept_as(id)).collect();
+                    let lists: Vec<(String, Vec<String>)> = lists.into_iter().map(|(id, songs)| (self.kept_as(&id), songs)).collect();
+                    let deleted = tokio::task::spawn_blocking(move || crate::downloads::relist(&kept, &lists)).await?;
+                    match deleted.is_empty() {
+                        true => return Ok(None),
+                        false => Resp::KeptDeleted(deleted.into_iter().map(|(id, _)| id).collect()),
+                    }
+                }
+                Req::Download { track: t, for_video, spec } => {
+                    let (path, _) = self.download(&t, for_video.clone(), false, None, spec, None).await?;
+                    // The listener's from now on, even if a playlist kept downloaded had it
+                    // already or is downloading it now.
+                    let ids: Vec<String> = std::iter::once(t.id.clone()).chain(for_video).collect();
+                    self.claim_downloads(ids).await?;
                     // Its lyrics too, for offline; the download is done without waiting for them.
                     let (this, song) = (self.clone(), t.clone());
                     tokio::spawn(async move {
@@ -2768,6 +2800,10 @@ impl Backend {
                         }
                         Target::Artist(_) => anyhow::bail!("an artist isn't saved to the library"),
                     }
+                }
+                Req::SpeedDial { target, pin } => {
+                    ytm::set_speed_dial(api, &target, pin).await?;
+                    Resp::SpeedDialChanged { pinned: pin }
                 }
                 Req::Subscribe { channel_id, on } => {
                     let result = ytm::set_subscribed(api, &channel_id, on).await;
@@ -4006,80 +4042,79 @@ impl Backend {
         if cancel.load(Ordering::Relaxed) {
             anyhow::bail!("cancelled");
         }
-        let (source, s) = self.resolve(&t.id, Want::Aac).await?;
-        log::info!(
-            "download {} ({}): {} bytes from {source:?}",
-            t.id,
-            spec.format.label(),
-            s.size
-        );
-        anyhow::ensure!(s.starts.is_none(), "downloads need the file stream");
-        anyhow::ensure!(
-            !matches!(s.media, stream::Media::Feed(_)),
-            "episodes of podcasts added by RSS can't be downloaded"
-        );
-        let shared = s.buffer(false);
-        self.note_refusal(&shared, source, &t.id);
+        let opus = spec.format == crate::convert::DownloadFormat::Opus;
         let ahead: Option<stream::Ahead> = behind_player.then(|| {
             let current = self.current.clone();
             Arc::new(move || current.lock().unwrap().as_ref().map(|(_, s)| s.clone()))
                 as stream::Ahead
         });
-        let refresh = Some(self.refresher(source, &t.id, &s));
+        let mut tries = 0;
+        let shared = loop {
+            tries += 1;
+            let (source, s) = self.resolve(&t.id, if opus { Want::Opus } else { Want::Aac }).await?;
+            log::info!("download {} ({}): {} bytes from {source:?}", t.id, spec.format.label(), s.size);
+            anyhow::ensure!(s.starts.is_none(), "downloads need the file stream");
+            anyhow::ensure!(
+                !matches!(s.media, stream::Media::Feed(_)),
+                "episodes of podcasts added by RSS can't be downloaded"
+            );
+            let shared = s.buffer(false);
+            self.note_refusal(&shared, source, &t.id);
+            let refresh = Some(self.refresher(source, &t.id, &s));
 
-        // Watch progress & cooperative cancellation while streaming HTTP ranges.
-        let watcher = {
-            let batch = self.batch.clone();
-            let tx = self.tx.clone();
-            let wake = self.wake.clone();
-            let shared_w = shared.clone();
-            let cancel_w = cancel.clone();
-            let song_id = t.id.clone();
-            tokio::spawn(async move {
-                let mut last_pct = -1i32;
-                while !shared_w.is_complete() && shared_w.error().is_none() {
-                    if cancel_w.load(Ordering::Relaxed) {
-                        shared_w.cancel();
-                        break;
-                    }
-                    let p = shared_w.progress();
-                    let pct = (p * 100.0) as i32;
-                    if (pct - last_pct).abs() >= 3 {
-                        last_pct = pct;
-                        let mut q = batch.lock().unwrap();
-                        let in_run = q.wanted.contains_key(&song_id);
-                        if let Some(a) = q.active.get_mut(&song_id) {
-                            a.phase = DownloadPhase::Downloading;
-                            a.progress = p;
+            let watcher = {
+                let batch = self.batch.clone();
+                let tx = self.tx.clone();
+                let wake = self.wake.clone();
+                let shared_w = shared.clone();
+                let cancel_w = cancel.clone();
+                let song_id = t.id.clone();
+                tokio::spawn(async move {
+                    let mut last_pct = -1i32;
+                    while !shared_w.is_complete() && shared_w.error().is_none() {
+                        if cancel_w.load(Ordering::Relaxed) {
+                            shared_w.cancel();
+                            break;
                         }
-                        let _ = tx.send(q.active_snapshot());
-                        if in_run {
-                            let _ = tx.send(q.snapshot());
+                        let p = shared_w.progress();
+                        let pct = (p * 100.0) as i32;
+                        if (pct - last_pct).abs() >= 3 {
+                            last_pct = pct;
+                            let mut q = batch.lock().unwrap();
+                            let in_run = q.wanted.contains_key(&song_id);
+                            if let Some(a) = q.active.get_mut(&song_id) {
+                                a.phase = DownloadPhase::Downloading;
+                                a.progress = p;
+                            }
+                            let _ = tx.send(q.active_snapshot());
+                            if in_run {
+                                let _ = tx.send(q.snapshot());
+                            }
+                            drop(q);
+                            wake();
                         }
-                        drop(q);
-                        wake();
+                        tokio::time::sleep(std::time::Duration::from_millis(120)).await;
                     }
-                    tokio::time::sleep(std::time::Duration::from_millis(120)).await;
-                }
-            })
+                })
+            };
+
+            stream::download_behind(
+                self.http(),
+                s.media,
+                s.user_agent,
+                shared.clone(),
+                refresh,
+                ahead.clone(),
+            )
+            .await;
+            watcher.abort();
+            if cancel.load(Ordering::Relaxed) {
+                anyhow::bail!("cancelled");
+            }
+            if let Some(done) = download_ended(&t.id, shared, tries)? {
+                break done;
+            }
         };
-
-        stream::download_behind(
-            self.http(),
-            s.media,
-            s.user_agent,
-            shared.clone(),
-            refresh,
-            ahead,
-        )
-        .await;
-        watcher.abort();
-        if cancel.load(Ordering::Relaxed) {
-            anyhow::bail!("cancelled");
-        }
-        if let Some(e) = shared.error() {
-            anyhow::bail!("{e}");
-        }
         let audio = shared
             .bytes()
             .ok_or_else(|| anyhow::anyhow!("the download stopped early"))?;
@@ -4102,7 +4137,6 @@ impl Backend {
             anyhow::bail!("cancelled");
         }
         let (mut t, duration_ms, loudness) = (t.clone(), shared.duration_ms, shared.loudness_db);
-        // Not every list gives a song's plays (album pages often don't): keep them with the download.
         if t.plays.is_none() {
             match ytm::song_plays(&self.api, &t).await {
                 Ok(plays) => t.plays = plays,
@@ -4164,8 +4198,7 @@ impl Backend {
     }
 
     /// Queue the songs of an album, playlist or selection that aren't downloaded yet (see
-    /// `Req::DownloadMany`) and start downloading them. Every run as it stands goes to the
-    /// UI from here, in order with the workers' updates; a large one is asked about first.
+    /// `Req::DownloadMany`) and start downloading them.
     #[allow(clippy::too_many_arguments)]
     async fn queue_downloads(
         &self,
@@ -4187,7 +4220,6 @@ impl Backend {
                 .map(|c| (c.title, c.tracks))?,
             (None, _) => anyhow::bail!("nothing to download"),
         };
-        // An empty playlist (from its card, which can't tell): nothing to run.
         if tracks.is_empty() {
             let _ = self.tx.send(Resp::Error(crate::tr!(
                 "backend-empty-download",
@@ -4199,7 +4231,6 @@ impl Backend {
             Some(Target::Album(id) | Target::Playlist(id)) => Some(id.clone()),
             _ => None,
         };
-        // Each song once. Looking for their files is disk work.
         let (listed, todo) = tokio::task::spawn_blocking(move || {
             let mut seen = std::collections::HashSet::new();
             let listed: Vec<Track> = tracks
@@ -4217,49 +4248,38 @@ impl Backend {
         })
         .await?;
         let skipped = listed.len() - todo.len();
-        // An album or playlist of its own, not a selection, with the setting on.
-        let folder = key
-            .as_ref()
-            .filter(|_| crate::downloads::per_list())
-            .map(|id| crate::downloads::ListFolder {
-                id: id.clone(),
-                name: crate::downloads::list_name(
-                    &title,
-                    matches!(target, Some(Target::Album(_))),
-                    &listed,
-                ),
-            });
-        let mut q = self.batch.lock().unwrap();
-        if kept.as_ref().is_some_and(KeptDownload::cancelled) {
-            return Ok(None);
+        let folder = key.as_ref().filter(|_| crate::downloads::per_list()).map(|id| crate::downloads::ListFolder {
+            id: id.clone(),
+            name: crate::downloads::list_name(&title, matches!(target, Some(Target::Album(_))), &listed),
+        });
+        let kept_as = kept.as_ref().map(|k| self.kept_as(&k.id));
+        let theirs = {
+            let mut q = self.batch.lock().unwrap();
+            if kept.as_ref().is_some_and(KeptDownload::cancelled) {
+                return Ok(None);
+            }
+            let new = q.count_new(key.as_deref(), &todo);
+            if kept.is_some() && new == 0 {
+                return Ok(None);
+            }
+            if !confirmed && new > LARGE_DOWNLOAD {
+                return Ok(Some(Resp::ConfirmDownload { target, title, count: new, tracks: listed, kept, spec }));
+            }
+            let (key, queued) = q.add(key, title, listed.len(), todo, folder, kept_as, spec);
+            log::info!("download {key} ({}): {queued} songs queued, {skipped} downloaded already", spec.format.label());
+            for _ in 0..q.more_workers() {
+                let this = self.clone();
+                tokio::spawn(async move { this.download_worker().await });
+            }
+            let _ = self.tx.send(q.snapshot());
+            match kept {
+                None => listed.into_iter().map(|t| t.id).collect(),
+                Some(_) => Vec::new(),
+            }
+        };
+        if !theirs.is_empty() {
+            self.claim_downloads(theirs).await?;
         }
-        // The queue owns deduplication. Refreshes can retry failures while sharing
-        // any in-flight job with the other playlists that still want it.
-        let new = q.count_new(key.as_deref(), &todo);
-        if kept.is_some() && new == 0 {
-            return Ok(None);
-        }
-        if !confirmed && new > LARGE_DOWNLOAD {
-            return Ok(Some(Resp::ConfirmDownload {
-                target,
-                title,
-                count: new,
-                tracks: listed,
-                kept,
-                spec,
-            }));
-        }
-        let (key, queued) = q.add(key, title, listed.len(), todo, folder, kept.is_some(), spec);
-        log::info!(
-            "download {key} ({}): {queued} songs queued, {skipped} downloaded already",
-            spec.format.label()
-        );
-        for _ in 0..q.more_workers() {
-            let this = self.clone();
-            tokio::spawn(async move { this.download_worker().await });
-        }
-        let _ = self.tx.send(q.snapshot());
-        drop(q);
         self.wake();
         Ok(None)
     }
@@ -4289,24 +4309,38 @@ impl Backend {
             if let Err(e) = &result {
                 log::warn!("download {}: {e:#}", t.id);
             }
-            {
-                let mut q = self.batch.lock().unwrap();
-                q.finish(&t, &result);
-                let _ = self.tx.send(q.snapshot());
-            }
+            // Saved new for playlists kept downloaded alone, it goes when they let it go (with
+            // that setting on); there already, it stays as it was; for the listener, it's
+            // theirs. With the queue held, so a download of theirs can't land between.
+            let this = self.clone();
+            let _ = tokio::task::spawn_blocking(move || {
+                let mut q = this.batch.lock().unwrap();
+                let kept_only = q.kept_only(&t.id);
+                q.finish(&t, &result.as_ref().map(Option::is_some));
+                let _ = this.tx.send(q.snapshot());
+                match (result, kept_only) {
+                    (Ok(Some(saved)), Some(lists)) if saved.new => crate::downloads::tag_kept(&saved.id, &saved.path, &lists),
+                    (Ok(_), None) => crate::downloads::clear_kept(&[t.id]),
+                    _ => {}
+                }
+            })
+            .await;
             self.wake();
         }
     }
 
-    /// One song of a run, behind the playing song, unless it's downloaded in `spec.format` by now.
-    /// A music video saves its song version, or its own sound when it has none.
+    /// One song of a run, behind the playing song, unless it's downloaded by now. A music
+    /// video saves its song version, or its own sound when it has none, as its Download
+    /// button does. A lookup that fails or runs out of time fails the song, so the next
+    /// catch-up asks again. The file once saved here, none when it was there already.
+    /// `folder`: its album's or playlist's own, to save it in.
     async fn download_listed(
         &self,
         t: &Track,
         folder: Option<crate::downloads::ListFolder>,
         spec: crate::convert::DownloadSpec,
         run_key: Option<String>,
-    ) -> anyhow::Result<bool> {
+    ) -> anyhow::Result<Option<Saved>> {
         let (song, for_video) = match t.music_video {
             true => match self.find_song_version(&t.id, Some(t), PREFETCH_SONG_WAIT).await.map_err(|e| e.context("its song version"))? {
                 Some(song) => (song, Some(t.id.clone())),
@@ -4314,24 +4348,45 @@ impl Backend {
             },
             false => (t.clone(), None),
         };
-        // Its song is downloaded already in the requested format: the video plays that file too.
+        // Its song is downloaded already: the video plays that file too.
         if crate::downloads::entry_format(&song.id) == Some(spec.format)
             && reuse_download(&song.id, for_video.clone()).await.is_some()
         {
-            return Ok(false);
+            return Ok(None);
         }
-        if !self
-            .download(&song, for_video, true, folder, spec, run_key)
-            .await?
-            .1
-        {
+        // Saves are one at a time per song (see `download`), so no other lands between.
+        let new = !crate::downloads::indexed(&song.id);
+        let (path, saved) = self.download(&song, for_video, true, folder, spec, run_key).await?;
+        if !saved {
             // Saved meanwhile by another download, lyrics and all.
-            return Ok(false);
+            return Ok(None);
         }
         // Its lyrics too, for offline: before the next song, so a long run doesn't pile them up.
         let found = self.lyrics_for(&song).await.sources.len();
         log::info!("download {}: lyrics from {found} source(s) kept", song.id);
-        Ok(true)
+        Ok(Some(Saved { id: song.id, path, new }))
+    }
+
+    /// The songs `ids` are the listener's: downloaded by hand, even if a playlist kept
+    /// downloaded had them already or is downloading them now.
+    async fn claim_downloads(&self, ids: Vec<String>) -> anyhow::Result<()> {
+        let batch = self.batch.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut q = batch.lock().unwrap();
+            q.claim(&ids);
+            crate::downloads::clear_kept(&ids);
+        })
+        .await?;
+        Ok(())
+    }
+
+    /// What songs saved for the playlist kept downloaded `id` alone are kept for: its id,
+    /// and for Liked Music the account's and channel's too, as each has its own.
+    fn kept_as(&self, id: &str) -> String {
+        match (id, self.playlist_cache_scope()) {
+            ("LM", Some((account, channel))) => format!("LM {account} {channel}"),
+            _ => id.to_owned(),
+        }
     }
 
     /// Stop downloading the run `key`: its waiting songs are dropped (unless another run
@@ -4382,6 +4437,7 @@ impl Backend {
             log::info!("{video_id}: solver not ready yet, standard quality for now");
             self.warm_signed_in();
         }
+        let visionos_out = || visionos_file_out(best, self.visionos_hls.load(Ordering::Relaxed), || self.refused(video_id, Source::VisionOs));
         // The signed-in web player refused already: it isn't asked again below.
         let mut web_refused = false;
         if hq
@@ -4392,17 +4448,11 @@ impl Backend {
         {
             match self.resolve_from(Source::WebMusic, video_id, want).await {
                 // No Opus for an .opus download: visionOS's 251, else this 256 kbps AAC.
-                Ok(aac)
-                    if want == Want::Opus
-                        && !aac.opus
-                        && !self.refused(video_id, Source::VisionOs) =>
-                {
-                    return Ok(
-                        match self.resolve_from(Source::VisionOs, video_id, want).await {
-                            Ok(s) if s.opus => (Source::VisionOs, s),
-                            _ => (Source::WebMusic, aac),
-                        },
-                    );
+                Ok(aac) if want == Want::Opus && !aac.opus && !visionos_out() => {
+                    return Ok(match self.resolve_from(Source::VisionOs, video_id, want).await {
+                        Ok(s) if s.opus => (Source::VisionOs, s),
+                        _ => (Source::WebMusic, aac),
+                    });
                 }
                 Ok(s) => return Ok((Source::WebMusic, s)),
                 // Not fatal: the usual 128 kbps stream still plays.
@@ -4431,8 +4481,9 @@ impl Backend {
                 }
             }
         }
-        // visionOS refused this song's stream lately: the players after it take it.
-        if self.refused(video_id, Source::VisionOs) {
+        // visionOS refused this song's stream lately, or its files here for a download: the
+        // players after it take it.
+        if visionos_out() {
             if let Some(session) = self.api.account() {
                 match self.signed_in(&session, video_id, want, false).await {
                     Ok(found) => return Ok(found),
@@ -4553,18 +4604,7 @@ impl Backend {
             {
                 return Ok((Source::Feed, s));
             }
-            match self
-                .resolve_from(
-                    source,
-                    video_id,
-                    if source == Source::WebMusic {
-                        want
-                    } else {
-                        Want::Aac
-                    },
-                )
-                .await
-            {
+            match self.resolve_from(source, video_id, want).await {
                 Ok(s) => return Ok((source, s)),
                 Err(e) => {
                     log::warn!("{source:?} failed for {video_id} ({e:#})");
@@ -4599,8 +4639,8 @@ impl Backend {
         }
     }
 
-    /// The stream `want` takes from `source`: Opus can come from visionOS (251) or the
-    /// web player (Premium's 774 too); yt-dlp and HLS are AAC.
+    /// The stream `want` takes from `source`: Opus can come from visionOS (251), the web
+    /// player (Premium's 774 too) or, for a download, yt-dlp (251); HLS is AAC.
     async fn resolve_from(&self, source: Source, video_id: &str, want: Want) -> anyhow::Result<ResolvedStream> {
         let plain = |s: innertube::Stream, ua: &str| ResolvedStream {
             media: stream::Media::File(s.url),
@@ -4649,23 +4689,13 @@ impl Backend {
                 self.feed_stream(feed).await?
             }
             Source::YtDlp | Source::YtDlpAfterBotCheck | Source::SafariHls => {
-                let session = self
-                    .api
-                    .account()
-                    .ok_or_else(|| anyhow::anyhow!("sign in to play this song"))?;
-                let format = if source == Source::SafariHls {
-                    ytdlp::Format::SafariHls
-                } else {
-                    ytdlp::Format::File
+                let session = self.api.account().ok_or_else(|| anyhow::anyhow!("sign in to play this song"))?;
+                let format = match (source, want) {
+                    (Source::SafariHls, _) => ytdlp::Format::SafariHls,
+                    (_, Want::Opus) => ytdlp::Format::Opus,
+                    _ => ytdlp::Format::File,
                 };
-                let s = ytdlp::resolve(
-                    &self.http(),
-                    &self.data_dir,
-                    &session.cookie,
-                    video_id,
-                    format,
-                )
-                .await?;
+                let s = ytdlp::resolve(&self.http(), &self.data_dir, &session.cookie, video_id, format).await?;
                 // Cookies Google replaced while yt-dlp used the session.
                 self.api
                     .keep(&session, s.replaced.iter().map(String::as_str));
@@ -4684,15 +4714,7 @@ impl Backend {
                     }
                 } else {
                     // yt-dlp's JSON doesn't carry YouTube's loudness figure.
-                    ResolvedStream {
-                        media: stream::Media::File(s.url),
-                        starts: None,
-                        size: s.size,
-                        duration_ms: s.duration_ms,
-                        user_agent: s.user_agent,
-                        loudness_db: None,
-                        opus: false,
-                    }
+                    ResolvedStream { media: stream::Media::File(s.url), starts: None, size: s.size, duration_ms: s.duration_ms, user_agent: s.user_agent, loudness_db: None, opus: s.opus }
                 }
             }
         })
@@ -4959,6 +4981,30 @@ fn signed_in_order(
     .flatten()
     .filter(|&s| !refused(s))
     .collect()
+}
+
+/// Whether visionOS's file is out for a song: it refused the song's stream lately
+/// (`refused`), or, for a download (`best`), its files are refused past 1 MiB here
+/// (`hls_only`). A download takes the whole file, so it would stop there too.
+fn visionos_file_out(best: bool, hls_only: bool, refused: impl FnOnce() -> bool) -> bool {
+    (best && hls_only) || refused()
+}
+
+/// The most sources a download tries, one after another as each refuses its stream.
+const DOWNLOAD_SOURCES: usize = 4;
+
+/// How a download from one source ended (`shared`, its `tries`th): `Some` when it's
+/// done, `None` to try again when its source refused the stream for good. That refusal is
+/// on record by then (`note_refusal`), so the next resolve takes the next source in line,
+/// as a song that's playing does. Any other failure, or a refusal that isn't on record,
+/// is the download's error.
+fn download_ended(video_id: &str, shared: Arc<Shared>, tries: usize) -> anyhow::Result<Option<Arc<Shared>>> {
+    let Some(e) = shared.error() else { return Ok(Some(shared)) };
+    if !shared.refusal_told() || tries >= DOWNLOAD_SOURCES {
+        anyhow::bail!("{e}");
+    }
+    log::warn!("download {video_id}: {e}; trying the next source");
+    Ok(None)
 }
 
 /// How long a source that refused a song's stream is passed over for it.
@@ -5439,9 +5485,8 @@ mod download_queue_tests {
         assert!(declined.cancelled() && !retry.cancelled() && !retry.same(&declined));
         assert_eq!(q.count_new(Some("A"), &tracks), 2);
 
-        let spec = crate::convert::DownloadSpec::default();
-        q.add(Some("A".into()), "A".into(), 2, tracks.clone(), None, false, spec);
-        q.add(Some("B".into()), "B".into(), 1, songs(&["2"]), None, false, spec);
+        q.add(Some("A".into()), "A".into(), 2, tracks.clone(), None, None, Default::default());
+        q.add(Some("B".into()), "B".into(), 1, songs(&["2"]), None, None, Default::default());
         assert_eq!(q.count_new(Some("A"), &tracks), 0);
         let (first, _) = q.next().unwrap();
         q.finish(&first, &Err::<bool, _>("failed"));
@@ -5451,7 +5496,7 @@ mod download_queue_tests {
         assert_eq!(q.count_new(Some("B"), &songs(&["2"])), 0);
         assert_eq!(waiting(&q), ["2"]);
 
-        assert_eq!(q.add(Some("A".into()), "A".into(), 2, tracks, None, false, spec).1, 2);
+        assert_eq!(q.add(Some("A".into()), "A".into(), 2, tracks, None, None, Default::default()).1, 2);
         assert_eq!(waiting(&q), ["2", "1"]);
         assert_eq!(q.wanted["2"], ["B", "A"]);
     }
@@ -5459,9 +5504,8 @@ mod download_queue_tests {
     #[test]
     fn a_song_two_runs_want_downloads_once_for_both() {
         let mut q = DownloadQueue::default();
-        let spec = crate::convert::DownloadSpec::default();
-        assert_eq!(q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2"]), None, false, spec), ("A".to_owned(), 2));
-        assert_eq!(q.add(Some("B".into()), "B".into(), 2, songs(&["2", "3"]), None, false, spec), ("B".to_owned(), 2));
+        assert_eq!(q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2"]), None, None, Default::default()), ("A".to_owned(), 2));
+        assert_eq!(q.add(Some("B".into()), "B".into(), 2, songs(&["2", "3"]), None, None, Default::default()), ("B".to_owned(), 2));
         assert_eq!(waiting(&q), ["1", "2", "3"]);
         let (a, b) = (run(&q, "A"), run(&q, "B"));
         assert_eq!((a.total, a.done, a.skipped), (3, 1, 1));
@@ -5476,9 +5520,8 @@ mod download_queue_tests {
     #[test]
     fn queued_again_a_run_takes_on_only_what_it_lacks() {
         let mut q = DownloadQueue::default();
-        let spec = crate::convert::DownloadSpec::default();
-        q.add(Some("A".into()), "A".into(), 2, songs(&["1", "2"]), None, false, spec);
-        assert_eq!(q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, false, spec).1, 1);
+        q.add(Some("A".into()), "A".into(), 2, songs(&["1", "2"]), None, None, Default::default());
+        assert_eq!(q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, None, Default::default()).1, 1);
         assert_eq!(waiting(&q), ["1", "2", "3"]);
         assert_eq!(run(&q, "A").total, 3);
     }
@@ -5486,15 +5529,14 @@ mod download_queue_tests {
     #[test]
     fn queued_again_a_failed_song_is_retried_not_counted_twice() {
         let mut q = DownloadQueue::default();
-        let spec = crate::convert::DownloadSpec::default();
-        q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, false, spec);
+        q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, None, Default::default());
         let (one, _) = q.next().unwrap();
-        q.finish(&one, &Err::<bool, _>("failed"));
+        q.finish(&one, &Err::<bool, _>("err"));
         assert_eq!((run(&q, "A").done, run(&q, "A").failed.clone()), (1, vec!["1".to_owned()]));
 
         // Queued again from the card's menu while 2 and 3 are still to go: 1 failed, so
         // it isn't downloaded and comes back; 2 and 3 are on their way already.
-        assert_eq!(q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, false, spec).1, 1);
+        assert_eq!(q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, None, Default::default()).1, 1);
         let a = run(&q, "A");
         assert_eq!((a.total, a.done), (3, 0));
         assert!(a.failed.is_empty() && a.failed_ids.is_empty());
@@ -5515,9 +5557,8 @@ mod download_queue_tests {
     #[test]
     fn cancelling_drops_only_the_songs_no_other_run_wants() {
         let mut q = DownloadQueue::default();
-        let spec = crate::convert::DownloadSpec::default();
-        q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, false, spec);
-        q.add(Some("B".into()), "B".into(), 1, songs(&["3"]), None, false, spec);
+        q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, None, Default::default());
+        q.add(Some("B".into()), "B".into(), 1, songs(&["3"]), None, None, Default::default());
         // 1 is on its way: it finishes.
         let (one, _) = q.next().unwrap();
         assert!(q.cancel("A"));
@@ -5543,9 +5584,8 @@ mod download_queue_tests {
     #[test]
     fn selections_get_keys_of_their_own_and_workers_are_capped() {
         let mut q = DownloadQueue::default();
-        let spec = crate::convert::DownloadSpec::default();
-        assert_eq!(q.add(None, String::new(), 1, songs(&["1"]), None, false, spec).0, "selection-1");
-        assert_eq!(q.add(None, String::new(), 2, songs(&["2", "3"]), None, false, spec).0, "selection-2");
+        assert_eq!(q.add(None, String::new(), 1, songs(&["1"]), None, None, Default::default()).0, "selection-1");
+        assert_eq!(q.add(None, String::new(), 2, songs(&["2", "3"]), None, None, Default::default()).0, "selection-2");
         assert_eq!(q.more_workers(), DOWNLOADS_AT_ONCE.min(3));
         assert_eq!(q.more_workers(), 0);
         while q.next().is_some() {}
@@ -5555,11 +5595,11 @@ mod download_queue_tests {
     #[test]
     fn a_song_goes_in_the_folder_of_the_first_run_that_wants_it() {
         let mut q = DownloadQueue::default();
-        let spec = crate::convert::DownloadSpec::default();
+        let _spec = crate::convert::DownloadSpec::default();
         let folder = |id: &str| Some(crate::downloads::ListFolder { id: id.into(), name: id.into() });
-        q.add(Some("A".into()), "A".into(), 2, songs(&["1", "2"]), folder("A"), false, spec);
-        q.add(Some("B".into()), "B".into(), 2, songs(&["2", "3"]), folder("B"), false, spec);
-        q.add(None, String::new(), 1, songs(&["4"]), None, false, spec);
+        q.add(Some("A".into()), "A".into(), 2, songs(&["1", "2"]), folder("A"), None, Default::default());
+        q.add(Some("B".into()), "B".into(), 2, songs(&["2", "3"]), folder("B"), None, Default::default());
+        q.add(None, String::new(), 1, songs(&["4"]), None, None, Default::default());
         assert_eq!(q.folder_for("2"), folder("A"));
         assert_eq!(q.folder_for("3"), folder("B"));
         assert_eq!(q.folder_for("4"), None);
@@ -5571,16 +5611,37 @@ mod download_queue_tests {
     #[test]
     fn a_kept_run_is_quiet_until_the_listener_asks_for_it_too() {
         let mut q = DownloadQueue::default();
-        let spec = crate::convert::DownloadSpec::default();
-        q.add(Some("A".into()), "A".into(), 2, songs(&["1"]), None, true, spec);
+        q.add(Some("A".into()), "A".into(), 2, songs(&["1"]), None, Some("A".into()), Default::default());
         assert!(run(&q, "A").quiet);
         // Caught up again: still nobody's asked.
-        q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2"]), None, true, spec);
+        q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2"]), None, Some("A".into()), Default::default());
         assert!(run(&q, "A").quiet);
-        q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, false, spec);
+        q.add(Some("A".into()), "A".into(), 3, songs(&["1", "2", "3"]), None, None, Default::default());
         assert!(!run(&q, "A").quiet);
-        q.add(Some("A".into()), "A".into(), 3, songs(&["3"]), None, true, spec);
+        q.add(Some("A".into()), "A".into(), 3, songs(&["3"]), None, Some("A".into()), Default::default());
         assert!(!run(&q, "A").quiet);
+    }
+
+    #[test]
+    fn a_song_is_kept_downloaded_only_when_no_run_the_listener_asked_for_wants_it() {
+        let mut q = DownloadQueue::default();
+        q.add(Some("A".into()), "A".into(), 2, songs(&["1", "2"]), None, Some("A".into()), Default::default());
+        q.add(Some("B".into()), "B".into(), 2, songs(&["2", "3"]), None, Some("B".into()), Default::default());
+        q.add(None, String::new(), 1, songs(&["3"]), None, None, Default::default());
+        assert_eq!(q.kept_only("1"), Some(vec!["A".to_owned()]));
+        assert_eq!(q.kept_only("2"), Some(vec!["A".to_owned(), "B".to_owned()]));
+        // A selection wants it too: it's the listener's.
+        assert_eq!(q.kept_only("3"), None);
+        assert_eq!(q.kept_only("4"), None);
+        // Downloaded by the listener while on its way for B alone: theirs, until it's through.
+        q.claim(&["2".to_owned(), "9".to_owned()]);
+        assert_eq!(q.kept_only("2"), None);
+        assert!(!q.mine.contains("9"), "not on its way: nothing to claim");
+        q.finish(&songs(&["2"])[0], &Ok::<_, &str>(true));
+        assert!(q.mine.is_empty());
+        // Asked for from A's page as well, A's songs are the listener's.
+        q.add(Some("A".into()), "A".into(), 2, songs(&["1"]), None, None, Default::default());
+        assert_eq!(q.kept_only("1"), None);
     }
 }
 
@@ -5843,5 +5904,71 @@ mod song_lookup_tests {
         let stopped = tokio::spawn(std::future::pending::<anyhow::Result<Option<u8>>>());
         stopped.abort();
         assert!(within(wait, stopped).await.is_err());
+    }
+}
+
+#[cfg(test)]
+mod download_source_tests {
+    use super::*;
+
+    /// A download's buffer as it ended: done, refused for good (on record), refused with
+    /// nothing on record, or failed otherwise.
+    fn ended(how: &str) -> Arc<Shared> {
+        let shared = Shared::new(1, 0, None, false, false);
+        shared.on_refused(|| {});
+        match how {
+            "done" => {}
+            "refused" => shared.fail_for_test("range 0-0: 403 Forbidden", true, true),
+            "refused once" => shared.fail_for_test("range 0-0: 403 Forbidden", true, false),
+            _ => shared.fail_for_test("range 0-0: connection reset", false, false),
+        }
+        shared
+    }
+
+    /// The tries a download makes as each ends `ends[i]`, and how it ends.
+    fn run(ends: &[&str]) -> (anyhow::Result<Arc<Shared>>, usize) {
+        for (i, end) in ends.iter().enumerate() {
+            match download_ended("id", ended(end), i + 1) {
+                Ok(None) => continue,
+                Ok(Some(shared)) => return (Ok(shared), i + 1),
+                Err(e) => return (Err(e), i + 1),
+            }
+        }
+        panic!("tried past the ends given")
+    }
+
+    #[test]
+    fn a_refusal_on_record_asks_for_another_try() {
+        let (result, tries) = run(&["refused", "done"]);
+        assert!(result.unwrap().error().is_none());
+        assert_eq!(tries, 2);
+    }
+
+    #[test]
+    fn other_failures_and_unrecorded_refusals_end_it() {
+        for end in ["reset", "refused once"] {
+            let (result, tries) = run(&[end, "done"]);
+            assert!(result.is_err(), "{end}");
+            assert_eq!(tries, 1, "{end}");
+        }
+    }
+
+    #[test]
+    fn every_source_refusing_stops_after_each_was_tried() {
+        let (result, tries) = run(&["refused"; DOWNLOAD_SOURCES + 1]);
+        assert!(result.err().unwrap().to_string().contains("403"));
+        assert_eq!(tries, DOWNLOAD_SOURCES);
+    }
+
+    #[test]
+    fn a_download_passes_visionos_files_over_once_they_are_cut_off_here() {
+        // Downloads (best), once its files are cut off past 1 MiB here.
+        assert!(visionos_file_out(true, true, || false));
+        // Playback takes its HLS then, and its file is still in line after it.
+        assert!(!visionos_file_out(false, true, || false));
+        assert!(!visionos_file_out(true, false, || false));
+        // Refused for this song lately: out for both.
+        assert!(visionos_file_out(false, false, || true));
+        assert!(visionos_file_out(true, false, || true));
     }
 }

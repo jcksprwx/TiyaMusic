@@ -59,7 +59,10 @@ const QJS_MAX_AGE: Duration = Duration::from_secs(30 * 24 * 3600);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Format {
+    /// The AAC file (140).
     File,
+    /// The Opus file (251), for a download saved as .opus; the AAC file where there's none.
+    Opus,
     SafariHls,
 }
 
@@ -74,6 +77,8 @@ pub struct Stream {
     /// the length of the ad before the song, and googlevideo refuses them (403) until
     /// it would have played.
     pub available_at: Option<f64>,
+    /// Opus in WebM, not AAC in MP4.
+    pub opus: bool,
 }
 
 /// The longest wait for a stream's `available_at` (a 30 s ad, and some): one asking
@@ -307,7 +312,7 @@ pub async fn resolve(
         tokio::time::sleep(wait).await;
     }
     // The range downloader needs the exact size; yt-dlp sometimes only estimates it.
-    if format == Format::File && s.size == 0 {
+    if format != Format::SafariHls && s.size == 0 {
         // Errors leave the URL out: it carries the client's IP address and signatures (logs).
         let head = http
             .head(&s.url)
@@ -355,10 +360,8 @@ fn extractor_args(format: Format, version: Option<&str>) -> String {
         ""
     };
     match format {
-        Format::File => format!("youtube:player_js_variant={variant}"),
-        Format::SafariHls => {
-            format!("youtube:player_client=web_safari;player_js_variant={variant}")
-        }
+        Format::File | Format::Opus => format!("youtube:player_js_variant={variant}"),
+        Format::SafariHls => format!("youtube:player_client=web_safari;player_js_variant={variant}"),
     }
 }
 
@@ -413,18 +416,7 @@ fn run(
     written?;
 
     let mut cmd = Command::new(bin);
-    let selector = match format {
-        // A video with dubbed audio has no plain "140" (it's 140-0, 140-1, …), and
-        // `bestaudio` puts its original track first.
-        Format::File => "140/bestaudio[ext=m4a]".to_owned(),
-        Format::SafariHls => {
-            // The smallest video rendition with AAC-LC. Lower ones use HE-AAC. `worst` would
-            // also take the least wanted language, a dub: the original track (10) or the
-            // default one (5) first.
-            let hls = "worst[protocol^=m3u8][acodec=mp4a.40.2]";
-            format!("{hls}[language_preference>=10]/{hls}[language_preference>0]/{hls}")
-        }
-    };
+    let selector = selector(format);
     cmd.args(["--extractor-args", &extractor_args(format, version)]);
     // No colours, even if its own config asks for them: `warnings` reads its stderr.
     cmd.args([
@@ -545,7 +537,32 @@ fn run(
             .unwrap_or_default()
             .to_owned(),
         available_at: v["available_at"].as_f64(),
+        opus: is_opus(&v),
     })
+}
+
+/// yt-dlp's `-f` for `format`.
+fn selector(format: Format) -> String {
+    // A video with dubbed audio has no plain "140" or "251" (it's 140-0, 140-1, …), and
+    // `bestaudio` puts its original track first.
+    const AAC: &str = "140/bestaudio[ext=m4a]";
+    match format {
+        Format::File => AAC.to_owned(),
+        Format::Opus => format!("251/bestaudio[acodec=opus]/{AAC}"),
+        Format::SafariHls => {
+            // The smallest video rendition with AAC-LC. Lower ones use HE-AAC. `worst` would
+            // also take the least wanted language, a dub: the original track (10) or the
+            // default one (5) first.
+            let hls = "worst[protocol^=m3u8][acodec=mp4a.40.2]";
+            format!("{hls}[language_preference>=10]/{hls}[language_preference>0]/{hls}")
+        }
+    }
+}
+
+/// Whether the format yt-dlp picked (its `-j` output) is Opus: `Format::Opus` falls back
+/// to AAC for a song without it.
+fn is_opus(v: &Value) -> bool {
+    v["acodec"].as_str() == Some("opus")
 }
 
 /// yt-dlp's last error line in its stderr, without its "ERROR: " prefix. Only its own:
@@ -652,6 +669,23 @@ mod tests {
                 "youtube:player_client=web_safari;player_js_variant="
             );
         }
+    }
+
+    #[test]
+    fn opus_is_asked_for_first_only_for_an_opus_download() {
+        assert_eq!(selector(Format::File), "140/bestaudio[ext=m4a]");
+        // Dubbed songs' 251-0, 251-1… are only `bestaudio`, which puts the original first.
+        assert_eq!(selector(Format::Opus), "251/bestaudio[acodec=opus]/140/bestaudio[ext=m4a]");
+        assert!(selector(Format::SafariHls).starts_with("worst[protocol^=m3u8][acodec=mp4a.40.2][language_preference>=10]/"));
+    }
+
+    #[test]
+    fn the_format_it_picked_says_if_its_opus() {
+        let opus = serde_json::json!({ "format_id": "251-1", "acodec": "opus", "ext": "webm", "url": "https://example.invalid/a" });
+        let aac = serde_json::json!({ "format_id": "140", "acodec": "mp4a.40.2", "ext": "m4a", "url": "https://example.invalid/a" });
+        assert!(is_opus(&opus));
+        assert!(!is_opus(&aac));
+        assert!(!is_opus(&serde_json::json!({ "url": "https://example.invalid/a" })));
     }
 
     #[test]

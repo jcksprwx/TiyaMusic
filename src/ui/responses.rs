@@ -346,12 +346,15 @@ impl App {
                     self.suggest_due = Some(now);
                 }
             }
-            Resp::Suggest {
-                query,
-                round,
-                terms,
-                mut hits,
-            } => {
+            Resp::SpeedDialChanged { pinned } => {
+                self.toast(if pinned { crate::tr!("status-speed-dial-pinned") } else { crate::tr!("status-speed-dial-unpinned") });
+                // The shelf is YouTube Music's to fill: ask for it again so a pinned item
+                // shows where it now belongs, and one unpinned that isn't played anymore goes.
+                if self.page == Page::Home && !self.home_mood {
+                    self.request_home(None);
+                }
+            }
+            Resp::Suggest { query, round, terms, mut hits } => {
                 if round == self.suggest_round && self.search_text.trim() == query {
                     // Explicit songs stay out while those are hidden. (Episodes come only
                     // with podcasts shown: see `ytm::suggestions`.)
@@ -459,11 +462,11 @@ impl App {
                 self.loading = false;
             }
             Resp::UploadDeleted(t) => {
-                self.uploads = Some(t);
+                self.set_uploads(t);
                 self.toast(crate::tr!("status-upload-deleted"));
             }
             Resp::Uploads(t) => {
-                self.uploads = Some(t);
+                self.set_uploads(t);
                 if self.page == Page::Library(LibTab::Uploads) {
                     self.loading = false;
                 }
@@ -496,25 +499,13 @@ impl App {
                     self.toast(crate::tr!("status-deleted", title = title.as_str()));
                 }
                 self.all_downloaded.clear();
-                if let Some(list) = &mut self.downloads
-                    && let Some(i) = list.iter().position(|t| t.id == id)
-                {
-                    list.remove(i);
-                    if self.selection.page == Some(Page::Library(LibTab::Downloads)) {
-                        // Its row goes, so the picks below it move up a row with their songs.
-                        let shift = |r: usize| match r {
-                            r if r == i => None,
-                            r if r > i => Some(r - 1),
-                            r => Some(r),
-                        };
-                        self.selection.rows = self
-                            .selection
-                            .rows
-                            .iter()
-                            .filter_map(|&r| shift(r))
-                            .collect();
-                        self.selection.anchor = self.selection.anchor.and_then(shift);
-                    }
+                self.drop_download_row(&id);
+            }
+            Resp::KeptDeleted(ids) => {
+                self.toast(crate::tr!("status-kept-cleaned-up", count = ids.len()));
+                self.all_downloaded.clear();
+                for id in &ids {
+                    self.drop_download_row(id);
                 }
             }
             Resp::Downloads(runs) => self.on_download_runs(runs),
@@ -1082,6 +1073,15 @@ impl App {
         }
     }
 
+    /// A new Uploads list. Picks are row numbers, so they go when the rows change.
+    fn set_uploads(&mut self, t: Vec<Track>) {
+        let ids = |t: &[Track]| t.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
+        if self.selection.page == Some(Page::Library(LibTab::Uploads)) && self.uploads.as_deref().map(ids) != Some(ids(&t)) {
+            self.selection.clear();
+        }
+        self.uploads = Some(t);
+    }
+
     fn on_offline(&mut self, load: Option<u64>) {
         // On Downloads already, it doesn't point there.
         let here = self.page == super::Page::Library(super::LibTab::Downloads);
@@ -1171,6 +1171,23 @@ impl App {
                     .edits
                     .confirm_likes(std::slice::from_ref(&id), &[]);
             }
+        }
+    }
+
+    /// A deleted song's row goes from Library › Downloads.
+    fn drop_download_row(&mut self, id: &str) {
+        let Some(list) = &mut self.downloads else { return };
+        let Some(i) = list.iter().position(|t| t.id == id) else { return };
+        list.remove(i);
+        if self.selection.page == Some(Page::Library(LibTab::Downloads)) {
+            // Its row goes, so the picks below it move up a row with their songs.
+            let shift = |r: usize| match r {
+                r if r == i => None,
+                r if r > i => Some(r - 1),
+                r => Some(r),
+            };
+            self.selection.rows = self.selection.rows.iter().filter_map(|&r| shift(r)).collect();
+            self.selection.anchor = self.selection.anchor.and_then(shift);
         }
     }
 
