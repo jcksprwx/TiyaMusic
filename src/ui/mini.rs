@@ -1675,7 +1675,11 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
         }
     }
     // The wheel over the cover sets the volume.
+    if !app.mini.swipe_to_corner && !egui::Popup::is_any_open(ui.ctx()) {
+        app.volume_wheel.cover(ui, r, false);
+    } else {
     app.volume_wheel.cover(ui, art, false);
+    }
 
     // Leave the title the full row until the window controls appear.
     let scope = ui.scope_id();
@@ -2245,7 +2249,11 @@ fn pill_row(
             icon_at(ui, c, icon::MUSIC, 15.0, theme::text_faint());
         }
     }
+    if !app.mini.swipe_to_corner && !egui::Popup::is_any_open(ui.ctx()) {
+        app.volume_wheel.cover(ui, rect, false);
+    } else {
     app.volume_wheel.cover(ui, art, true);
+    }
 
     // Title and artists, making room for the buttons as they slide out. The collapsed
     // pill's mic takes one more button's room there (the card's capsule has its own).
@@ -3149,7 +3157,11 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
             icon_at(ui, art.center(), icon::MUSIC, 26.0, theme::text_faint());
         }
     }
+    if !app.mini.swipe_to_corner && !egui::Popup::is_any_open(ui.ctx()) {
+        app.volume_wheel.cover(ui, cr, false);
+    } else {
     app.volume_wheel.cover(ui, art, false);
+    }
     // The cover is the card's play/pause: a click there, and again to carry on.
     let art_hit = ui.interact(art, ui.scope_id().with("card-art"), Sense::click());
     let art_hit = named(
