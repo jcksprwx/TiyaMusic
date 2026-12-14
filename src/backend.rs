@@ -4296,6 +4296,26 @@ impl Backend {
             anyhow::bail!("cancelled");
         }
         let (mut t, duration_ms, loudness) = (t.clone(), shared.duration_ms, shared.loudness_db);
+        if t.album.as_ref().is_none_or(|a| a.name.trim().is_empty()) {
+            match ytm::song(&self.api, &t.id, self.api.account().is_some()).await {
+                Ok(Some(info)) => {
+                    if info.album.as_ref().is_some_and(|a| !a.name.trim().is_empty()) {
+                        t.album = info.album;
+                    }
+                    if t.year.is_none() {
+                        t.year = info.year;
+                    }
+                    if t.track_nr.is_none() {
+                        t.track_nr = info.track_nr;
+                    }
+                    if t.genre.is_none() {
+                        t.genre = info.genre;
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => log::debug!("download {}: no song album metadata: {e:#}", t.id),
+            }
+        }
         if t.plays.is_none() {
             match ytm::song_plays(&self.api, &t).await {
                 Ok(plays) => t.plays = plays,
