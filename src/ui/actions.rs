@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use crate::backend::{LinkUse, Req, UnlikeVersions};
 use crate::link::Link;
 use crate::model::{Target, Track};
+use crate::ytm::SongRating;
 
 use super::lists::{self, LIBRARY_SONGS, LIKED_MUSIC};
 use super::queue::{QueueFill, QueueList};
@@ -29,6 +30,10 @@ impl App {
             return;
         }
         match unlike {
+            // Its music video, disliked since, keeps its dislike: the song goes on its own.
+            Unlike::Track(track) if track.stands_for.as_deref().is_some_and(|id| self.ratings.get(id) == Some(SongRating::Dislike)) => {
+                self.set_many_likes(vec![track], false);
+            }
             Unlike::Track(track) => {
                 if let Some(id) = track.stands_for.clone() {
                     let video = Track {
@@ -75,27 +80,10 @@ impl App {
         if like && tracks.iter().any(|t| self.unliking_soon(&t.id)) {
             self.undo();
         }
-        let tracks: Vec<Track> = tracks
-            .into_iter()
-            .filter(|t| self.liked.contains(&t.id) != like)
-            .collect();
-        if tracks.is_empty() {
-            return;
-        }
-        let stand_ins = tracks
-            .iter()
-            .filter(|_| !like)
-            .filter_map(|t| Some((t.id.clone(), t.stands_for.clone()?)))
-            .collect();
-        let versions = UnlikeVersions {
-            stand_ins,
-            ..Default::default()
-        };
-        let send = Req::LikeMany {
-            video_ids: tracks.iter().map(|t| t.id.clone()).collect(),
-            like,
-            versions,
-        };
+        let tracks: Vec<Track> = tracks.into_iter().filter(|t| self.ratings.is_liked(&t.id, &self.liked) != like).collect();
+        if tracks.is_empty() { return; }
+        let versions = if like { UnlikeVersions::default() } else { unlike_versions(&tracks, |id| self.ratings.get(id) == Some(SongRating::Dislike)) };
+        let send = Req::LikeMany { video_ids: tracks.iter().map(|t| t.id.clone()).collect(), like, versions };
         if !like {
             return self.unlike_soon(tracks, send);
         }
@@ -135,6 +123,13 @@ impl App {
                 self.queue_source = None;
                 self.queue_list = self.page_queue_list();
                 self.play_offline_list(tracks, i);
+            }
+            Action::PlayAll(tracks) => {
+                self.queue_source = None;
+                self.queue_list = None;
+                // A radio still on its way was for the queue this replaces, even if its song is in it.
+                self.radio_pending = None;
+                self.play_list(tracks, 0);
             }
             Action::Play(tracks, i) => {
                 self.queue_source = self.page_source();
@@ -390,7 +385,8 @@ impl App {
                 {
                     return self.undo();
                 }
-                match video.filter(|_| !like) {
+                // Its music video, disliked, keeps its dislike: the song goes on its own.
+                match video.filter(|v| !like && self.ratings.get(&v.id) != Some(SongRating::Dislike)) {
                     Some(video) => self.request_unlike(Unlike::Versions(heard, video)),
                     _ => self.apply(Action::Like(heard, like)),
                 }
@@ -407,6 +403,7 @@ impl App {
                     && (self.current_id() == id || self.playing_id() == id))
                     .then_some(self.generation);
                 self.rating(|id| id == t.id);
+                self.ratings.confirm(&t.id, crate::ytm::SongRating::Dislike);
                 self.set_liked(std::slice::from_ref(&t), false);
                 self.backend.request(Req::Dislike {
                     video_id: t.id,
@@ -419,12 +416,19 @@ impl App {
                     return;
                 }
                 self.rating(|id| id == video_id);
-                self.backend.request(Req::RemoveRating {
-                    video_id,
-                    was_disliked: true,
-                });
+                self.ratings.confirm(&video_id, crate::ytm::SongRating::Indifferent);
+                self.backend.request(Req::RemoveRating { video_id, was_disliked: true });
             }
             Action::RemoveLike(track) => self.request_unlike(Unlike::Rating(track)),
+            Action::Hide(id, hide) => {
+                // A hidden song staged to follow gapless is dropped (`sync_staged`).
+                let hidden = std::sync::Arc::make_mut(&mut self.hidden_tracks);
+                if hide {
+                    hidden.insert(id);
+                } else {
+                    hidden.remove(&id);
+                }
+            }
             Action::Share(target) => {
                 self.share_pending = Some(share_url(&target, self.youtube_links));
                 self.toast(crate::tr!("status-link-copied"));
@@ -462,15 +466,24 @@ impl App {
                 });
             }
             Action::DownloadMany(target, title, tracks) => {
-                self.dialog = Some(Dialog::DownloadFormat {
-                    kind: super::DownloadDialogKind::Collection {
-                        target,
-                        title,
-                        tracks,
-                    },
-                    spec: crate::downloads::default_spec(),
-                });
+                if self.keep_downloaded_playlists
+                    && self.logged_in
+                    && let Some(Target::Playlist(id)) = &target
+                    && !self.wants_downloaded(id)
+                {
+                    self.keep_downloaded(id, true);
+                } else {
+                    self.dialog = Some(Dialog::DownloadFormat {
+                        kind: super::DownloadDialogKind::Collection {
+                            target,
+                            title,
+                            tracks,
+                        },
+                        spec: crate::downloads::default_spec(),
+                    });
+                }
             }
+            Action::ExportPlaylist { id, title, format } => self.backend.request(Req::ExportPlaylist { id, title, format }),
             Action::DeleteDownload(t) => self.backend.request(Req::Delete { track: t }),
             Action::CancelDownload(key) => {
                 // Kept downloaded, it would start again at the next launch.
@@ -772,11 +785,8 @@ impl App {
     }
 
     fn open_link(&mut self, link: Link, queue: bool) {
-        let known = self
-            .link_preview
-            .take()
-            .filter(|(l, _)| *l == link)
-            .and_then(|(_, song)| song.ok());
+        let Some(link) = ask_song_artist(self.link_pending.as_ref(), link, &mut self.link_asks) else { return };
+        let known = self.link_preview.take().filter(|(l, _)| *l == link).and_then(|(_, song)| song.ok());
         if crate::link::parse(&self.search_text).is_some() {
             self.reset_search();
         }
@@ -805,7 +815,7 @@ impl App {
                 }
                 self.drop_pending_play();
             }
-            (Link::Resolve(_), _) => {}
+            (Link::Resolve(_) | Link::SongArtist { .. }, _) => {}
         }
         self.link_pending = Some(link.clone());
         self.backend.request(Req::Link {
@@ -1163,6 +1173,16 @@ impl App {
     }
 }
 
+/// The song a song row's click would play, for choosing a transfer match with it instead
+/// (`Rows::play`). Only rows ask: a page's Play, Resume and Radio pills, a menu's Start
+/// radio and the like still play while a match is being chosen.
+pub(super) fn picked_track(a: &Action) -> Option<Track> {
+    match a {
+        Action::Play(tracks, i) | Action::PlayFound(tracks, i) => tracks.get(*i).cloned(),
+        _ => None,
+    }
+}
+
 /// Whether a link to it opens for others: an uploaded album's or artist's page opens
 /// only for the account that uploaded it.
 pub(super) fn shareable(target: &Target) -> bool {
@@ -1231,6 +1251,22 @@ impl Subscriptions {
     }
 }
 
+/// What an unlike of `tracks` takes away with them: the music videos Liked Music lists as
+/// them. One disliked since is left as it is, by the unlike and by its Undo.
+fn unlike_versions(tracks: &[Track], disliked: impl Fn(&str) -> bool) -> UnlikeVersions {
+    let mut versions = UnlikeVersions::default();
+    for t in tracks {
+        if let Some(video) = &t.stands_for {
+            if disliked(video) {
+                versions.keep.insert(video.clone());
+            } else {
+                versions.stand_ins.insert(t.id.clone(), video.clone());
+            }
+        }
+    }
+    versions
+}
+
 #[cfg(test)]
 mod subscription_tests {
     use super::*;
@@ -1286,6 +1322,45 @@ mod subscription_tests {
     }
 }
 
+/// `link`, a click on an unlinked artist credit numbered as a new ask: an answer to an
+/// earlier click on it (before going elsewhere and back) then isn't this one's. `None`:
+/// that credit is being looked up already. Other links as they are.
+fn ask_song_artist(pending: Option<&Link>, link: Link, asks: &mut u64) -> Option<Link> {
+    let Link::SongArtist { video_id, name, .. } = link else { return Some(link) };
+    if let Some(Link::SongArtist { video_id: v, name: n, .. }) = pending
+        && (v, n) == (&video_id, &name)
+    {
+        return None;
+    }
+    *asks += 1;
+    Some(Link::SongArtist { video_id, name, ask: *asks })
+}
+
+#[cfg(test)]
+mod song_artist_ask_tests {
+    use super::*;
+
+    /// Gone elsewhere and back, a second click on the same credit isn't answered by the
+    /// first one's lookup; a click while it's looked up asks nothing more.
+    #[test]
+    fn an_earlier_clicks_answer_is_not_taken_for_a_later_ones() {
+        let credit = || Link::SongArtist { video_id: "v".into(), name: "21 Savage".into(), ask: 0 };
+        let mut asks = 0;
+        let first = ask_song_artist(None, credit(), &mut asks).unwrap();
+        let mut pending = Some(first.clone());
+        assert!(ask_song_artist(pending.as_ref(), credit(), &mut asks).is_none(), "the same click again waits for its answer");
+        // Another page: the lookup is no longer wanted (`App::go`).
+        pending.take_if(|l| matches!(l, Link::SongArtist { .. }));
+        let second = ask_song_artist(pending.as_ref(), credit(), &mut asks).unwrap();
+        pending = Some(second.clone());
+        // The first lookup's answer arrives: not the one waited for (`Resp::Link`).
+        assert!(pending.take_if(|l| *l == first).is_none());
+        assert_eq!(pending.take_if(|l| *l == second), Some(second));
+        let other = Link::Song { id: "x".into(), list: None, start: None };
+        assert_eq!(ask_song_artist(None, other.clone(), &mut asks), Some(other));
+    }
+}
+
 #[cfg(test)]
 mod share_tests {
     use super::*;
@@ -1332,5 +1407,39 @@ mod share_tests {
         )));
         assert!(shareable(&Target::Artist("UC123".into())));
         assert!(shareable(&Target::Album("MPRE123".into())));
+    }
+}
+
+#[cfg(test)]
+mod unlike_tests {
+    use super::*;
+
+    #[test]
+    fn an_unlike_leaves_a_disliked_stand_in_alone() {
+        let track = |id: &str, video: Option<&str>| Track { id: id.into(), stands_for: video.map(Into::into), ..Track::default() };
+        let tracks = [track("audio", Some("video")), track("other", Some("disliked")), track("plain", None)];
+        let versions = unlike_versions(&tracks, |id| id == "disliked");
+        assert_eq!(versions.stand_ins, HashMap::from([("audio".to_owned(), "video".to_owned())]));
+        assert_eq!(versions.keep, ["disliked".to_owned()].into());
+    }
+}
+
+#[cfg(test)]
+mod transfer_pick_tests {
+    use super::*;
+
+    #[test]
+    fn a_click_that_plays_a_song_names_it_for_the_match() {
+        let track = |id: &str| Track { id: id.into(), ..Track::default() };
+        let t = track("abc123");
+        assert_eq!(picked_track(&Action::Play(vec![track("x"), t.clone()], 1)).unwrap().id, "abc123");
+        assert_eq!(picked_track(&Action::PlayFound(vec![t.clone()], 0)).unwrap().id, "abc123");
+        // No one song: a radio, Shuffle, a whole album, a card opened, a page, no song.
+        assert_eq!(picked_track(&Action::Radio(t.clone())), None);
+        assert_eq!(picked_track(&Action::Play(vec![], 0)), None);
+        assert_eq!(picked_track(&Action::Shuffle(vec![t.clone()])), None);
+        assert_eq!(picked_track(&Action::PlayCollection(Target::Album("MPRE123".into()), false)), None);
+        assert_eq!(picked_track(&Action::Open(Target::Song(t))), None);
+        assert_eq!(picked_track(&Action::Go(Page::Transfer)), None);
     }
 }

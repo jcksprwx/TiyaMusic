@@ -1977,9 +1977,7 @@ mod live {
 
         let before = listed(&api).await.len();
         let t = Instant::now();
-        let (done, failed, _) =
-            crate::backend::like_many(&api, ids.clone(), true, &Default::default(), |_, _| {})
-                .await;
+        let (done, failed, _) = crate::backend::like_many(&api, ids.clone(), true, api.epoch(), &Default::default(), |_, _| {}).await;
         let now = listed(&api).await;
         let have = ids.iter().filter(|id| now.contains(*id)).count();
         println!(
@@ -1994,9 +1992,7 @@ mod live {
         );
 
         let t = Instant::now();
-        let (done, failed, _) =
-            crate::backend::like_many(&api, ids.clone(), false, &Default::default(), |_, _| {})
-                .await;
+        let (done, failed, _) = crate::backend::like_many(&api, ids.clone(), false, api.epoch(), &Default::default(), |_, _| {}).await;
         let now = listed(&api).await;
         let left = ids.iter().filter(|id| now.contains(*id)).count();
         println!(
@@ -2025,20 +2021,9 @@ mod live {
             .map(|t| t.id)
             .collect();
         let t = std::time::Instant::now();
-        let (done, failed, _) =
-            crate::backend::like_many(&api, ids.clone(), false, &Default::default(), |_, _| {})
-                .await;
-        let left = crate::ytm::playlist(&api, "LM", true, None)
-            .await
-            .map(|p| p.tracks.len())
-            .unwrap_or(usize::MAX);
-        println!(
-            "unlike all: {} listed, {} taken, {} refused in {:.1}s; Liked Music now lists {left}",
-            ids.len(),
-            done.len(),
-            failed.len(),
-            t.elapsed().as_secs_f32()
-        );
+        let (done, failed, _) = crate::backend::like_many(&api, ids.clone(), false, api.epoch(), &Default::default(), |_, _| {}).await;
+        let left = crate::ytm::playlist(&api, "LM", true, None).await.map(|p| p.tracks.len()).unwrap_or(usize::MAX);
+        println!("unlike all: {} listed, {} taken, {} refused in {:.1}s; Liked Music now lists {left}", ids.len(), done.len(), failed.len(), t.elapsed().as_secs_f32());
     }
 
     /// Read-only, signed out: how often YouTube Music refuses searches sent as the app sends
