@@ -15,6 +15,7 @@ mod awake;
 mod backdrop;
 mod backend;
 mod bidi;
+mod audio_cache;
 mod cache;
 mod canvas;
 mod convert;
