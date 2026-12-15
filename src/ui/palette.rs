@@ -243,13 +243,7 @@ fn entries(app: &App) -> Vec<Entry> {
     );
     let song = app.current().is_some();
     if song {
-        add(
-            Group::Pages,
-            Command::NowPlaying,
-            crate::tr!("ui-now-playing"),
-            "",
-            icon::MUSIC,
-        );
+        add(Group::Pages, Command::NowPlaying, crate::tr!("ui-now-playing"), "N", icon::MUSIC);
     }
     for (name, tab) in sections() {
         add(
