@@ -1,6 +1,6 @@
-//! Links the app is launched with: jam links (`tiyamusic://jam/CODE`,
-//! `https://jcksprwx.github.io/TiyaMusic/jam/?c=CODE`, and legacy `ytm-rs://` links)
-//! and YouTube Music or YouTube links (`link::parse`).
+//! Links the app is launched with: jam links (`ytm-rs://jam/CODE`,
+//! `https://grapedjuice.github.io/ytm-rs/jam/?c=CODE`) and YouTube Music or YouTube
+//! links (`link::parse`), which take a shared theme's link too (`ytm-rs://theme/ID`).
 //!
 //! Clicking a link launches a new process with the URL as its argument. If another
 //! instance is already running, the new one hands the link over a named pipe (a Unix
@@ -635,16 +635,11 @@ mod tests {
                 start: Some(90)
             })
         );
-        assert_eq!(
-            received("https://www.youtube.com/playlist?list=PL0123456789"),
-            Some(crate::link::playlist("PL0123456789"))
-        );
-        for other in [
-            "",
-            SHOW_MSG,
-            "--autostart",
-            "https://example.com/watch?v=dQw4w9WgXcQ",
-        ] {
+        assert_eq!(received("https://www.youtube.com/playlist?list=PL0123456789"), Some(crate::link::playlist("PL0123456789")));
+        // A shared theme, by the app's own link or its page's.
+        assert_eq!(received("ytm-rs://theme/midnight-drive\n"), Some(Link::Theme("midnight-drive".into())));
+        assert_eq!(received("https://themes.example/theme/midnight-drive"), Some(Link::Theme("midnight-drive".into())));
+        for other in ["", SHOW_MSG, "--autostart", "https://example.com/watch?v=dQw4w9WgXcQ", "ytm-rs://theme/..", "ytm-rs://room/ABC234"] {
             assert_eq!(received(other), None, "{other}");
         }
     }
