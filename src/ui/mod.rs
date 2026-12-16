@@ -203,6 +203,31 @@ fn start_page(choice: &Page, logged_in: bool, podcasts: bool) -> Page {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ProgressBarStyle {
+    WaveCrest,
+    Wavy,
+    Classic,
+}
+
+impl ProgressBarStyle {
+    pub(super) fn from_key(s: &str) -> Self {
+        match s {
+            "wavy" => Self::Wavy,
+            "classic" => Self::Classic,
+            _ => Self::WaveCrest,
+        }
+    }
+
+    pub(super) fn key(self) -> &'static str {
+        match self {
+            Self::WaveCrest => "wave_crest",
+            Self::Wavy => "wavy",
+            Self::Classic => "classic",
+        }
+    }
+}
+
 /// Where the accent colour comes from (Settings › Appearance › Accent colour).
 #[derive(Clone, Copy, PartialEq)]
 pub enum AccentSource {
@@ -963,6 +988,7 @@ pub struct App {
     accent_source: AccentSource,
     /// The play button and volume slider in the accent colour, like the progress line.
     accent_controls: bool,
+    progress_bar_style: ProgressBarStyle,
     anim_bg: bool,
     /// The animated background's speed and brightness, as multiples of the theme's.
     bg_speed: f32,
@@ -1709,6 +1735,7 @@ impl App {
             ),
             accent_source: AccentSource::from_key(&get("custom_accent").unwrap_or_default()),
             accent_controls: get("accent_controls").is_some_and(|v| v == "1"),
+            progress_bar_style: ProgressBarStyle::from_key(&get("progress_bar_style").unwrap_or_default()),
             anim_bg: get("anim_bg").is_none_or(|v| v == "1"),
             bg_speed: shell::load_factor(get("bg_speed"), shell::BG_SPEED),
             bg_brightness: shell::load_factor(get("bg_brightness"), shell::BG_BRIGHTNESS),
@@ -2286,6 +2313,20 @@ impl App {
     fn accent_color(&self) -> Color32 {
         let c = self.base_accent();
         // A pale cover colour would barely show on light pages: deepen it.
+        if theme::light() {
+            theme::deepen(c, theme::bg(), 3.0)
+        } else {
+            c
+        }
+    }
+
+    /// Dynamic accent derived from the playing track's album art (deepened on light pages).
+    pub(super) fn art_accent_color(&self) -> Color32 {
+        let c = if self.current().is_some() {
+            self.accent
+        } else {
+            self.base_accent()
+        };
         if theme::light() {
             theme::deepen(c, theme::bg(), 3.0)
         } else {
@@ -3723,6 +3764,7 @@ impl App {
         }
         storage.set_string("lyric_font", theme::lyric_font_choice());
         storage.set_string("accent_controls", b(self.accent_controls));
+        storage.set_string("progress_bar_style", self.progress_bar_style.key().to_owned());
         storage.set_string("anim_bg", b(self.anim_bg));
         // The drawer comes back the way the app was left, like its width does.
         storage.set_string("queue_open", b(self.queue_open));

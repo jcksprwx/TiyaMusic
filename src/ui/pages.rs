@@ -4158,6 +4158,18 @@ fn settings_themes(app: &mut App, ui: &mut Ui) {
         setting_row(ui, tr!("settings-accent-coloured-controls"), Some(tr!("settings-accent-coloured-controls-desc")), |ui| {
             toggle(ui, &mut app.accent_controls, tr!("settings-accent-coloured-controls"));
         });
+        divider(ui);
+        setting_row(ui, "Progress bar style", Some("Choose how the playback seek bar animates while playing"), |ui| {
+            for (style, label) in [
+                (super::ProgressBarStyle::WaveCrest, "Wave Crest"),
+                (super::ProgressBarStyle::Wavy, "Wavy"),
+                (super::ProgressBarStyle::Classic, "Classic"),
+            ] {
+                if pill(ui, label, None, app.progress_bar_style == style).clicked() {
+                    app.progress_bar_style = style;
+                }
+            }
+        });
     });
 
     let current = crate::preset::get(&app.theme_id).name.clone();

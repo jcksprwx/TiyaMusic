@@ -4998,3 +4998,79 @@ pub fn paint_wavy_progress(
     ));
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
 }
+
+/// Paints a layered translucent wave-crest progress bar with a glowing white-ringed thumb knob.
+#[allow(clippy::too_many_arguments)]
+pub fn paint_wave_crest_progress(
+    ui: &Ui,
+    crest_painter: &egui::Painter,
+    line: Rect,
+    frac: f32,
+    track_color: Color32,
+    fill_color: Color32,
+    radius: f32,
+    wave_t: f32,
+    now: f64,
+    show_knob: bool,
+) {
+    let frac = frac.clamp(0.0, 1.0);
+    let fill_w = (line.width() * frac).max(0.0);
+    let split_x = line.left() + fill_w;
+
+    ui.painter().rect_filled(line, radius, track_color);
+    if fill_w > 0.0 {
+        let filled = Rect::from_min_size(line.min, vec2(fill_w, line.height()));
+        ui.painter().rect_filled(filled, radius, fill_color);
+    }
+
+    if wave_t > 0.01 && fill_w > 12.0 {
+        let base_y = line.top() + 0.5;
+        let steps = ((fill_w / 3.0).ceil() as usize).clamp(16, 140);
+        let phase = now as f32 * 2.8;
+
+        // Two overlapping translucent wave hills rising above the played bar.
+        let layers = [
+            (11.0_f32 * wave_t, 0.34_f32, 0.0_f32, 1.35_f32),
+            (8.5_f32 * wave_t, 0.54_f32, 1.8_f32, 1.85_f32),
+        ];
+        for (max_h, layer_a, phase_off, freq) in layers {
+            let mut mesh = egui::Mesh::default();
+            let col = theme::with_alpha(fill_color, layer_a);
+            for i in 0..=steps {
+                let u = i as f32 / steps as f32;
+                let x = line.left() + fill_w * u;
+                // Smooth envelope tapering to 0 at both ends of the played segment.
+                let env = (u * std::f32::consts::PI).sin().powf(1.3);
+                let ripple = 0.55 + 0.45 * ((u * std::f32::consts::TAU * freq) - phase + phase_off).sin();
+                let h = (max_h * env * ripple).max(0.0);
+                let top_idx = mesh.vertices.len() as u32;
+                mesh.vertices.push(egui::epaint::Vertex {
+                    pos: pos2(x, base_y - h),
+                    uv: egui::epaint::WHITE_UV,
+                    color: col,
+                });
+                mesh.vertices.push(egui::epaint::Vertex {
+                    pos: pos2(x, base_y + 1.0),
+                    uv: egui::epaint::WHITE_UV,
+                    color: col,
+                });
+                if i > 0 {
+                    let prev_top = top_idx - 2;
+                    let prev_bot = top_idx - 1;
+                    let cur_bot = top_idx + 1;
+                    mesh.add_triangle(prev_top, prev_bot, cur_bot);
+                    mesh.add_triangle(prev_top, cur_bot, top_idx);
+                }
+            }
+            crest_painter.add(egui::Shape::mesh(mesh));
+        }
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+    }
+
+    if show_knob && fill_w >= 0.0 {
+        let knob = pos2(split_x, line.center().y);
+        crest_painter.circle_filled(knob, 10.5, theme::with_alpha(fill_color, 0.34));
+        crest_painter.circle_filled(knob, 7.0, Color32::WHITE);
+        crest_painter.circle_filled(knob, 5.0, fill_color);
+    }
+}

@@ -3192,17 +3192,41 @@ fn seek_line(
     let playing = app.playing() || app.buffering;
     let wave_t = theme::anim_bool(ui.ctx(), id.with("wave"), playing, 0.28);
     let now = ui.input(|i| i.time);
-    widgets::paint_wavy_progress(
-        ui,
-        track_r,
-        frac,
-        theme::with_alpha(Color32::WHITE, 0.25),
-        fill,
-        thick / 2.0,
-        wave_t,
-        now,
-        2.8,
-    );
+    match app.progress_bar_style {
+        super::ProgressBarStyle::WaveCrest => {
+            widgets::paint_wave_crest_progress(
+                ui,
+                ui.painter(),
+                track_r,
+                frac,
+                theme::with_alpha(Color32::WHITE, 0.25),
+                fill,
+                thick / 2.0,
+                wave_t,
+                now,
+                total > 0.0,
+            );
+        }
+        super::ProgressBarStyle::Wavy => {
+            widgets::paint_wavy_progress(
+                ui,
+                track_r,
+                frac,
+                theme::with_alpha(Color32::WHITE, 0.25),
+                fill,
+                thick / 2.0,
+                wave_t,
+                now,
+                2.8,
+            );
+        }
+        super::ProgressBarStyle::Classic => {
+            ui.painter().rect_filled(track_r, thick / 2.0, theme::with_alpha(Color32::WHITE, 0.25));
+            if filled.width() > 0.0 {
+                ui.painter().rect_filled(filled, thick / 2.0, fill);
+            }
+        }
+    }
     super::ab_loop::paint_loop(app, ui, track_r, total, pos, thick / 2.0, Color32::WHITE);
     super::ab_loop::loop_menu(app, ui, &seek, track_r, total, pos);
     if lit > 0.0 && total > 0.0 {
@@ -3371,7 +3395,7 @@ fn video_fullscreen(app: &mut App, ui: &mut Ui, rect: Rect, track: &crate::model
         pos2(rect.left() + 20.0, line_y - 8.0),
         pos2(rect.right() - 20.0, line_y + 8.0),
     );
-    let accent = app.accent_color();
+    let accent = app.art_accent_color();
     seek_line(
         app,
         ui,
@@ -4114,7 +4138,7 @@ pub(super) fn hash_roman(roman: &[Option<karaoke::Roman<'_>>], h: &mut impl std:
 
 fn synced(app: &mut App, ui: &mut Ui, rect: Rect, id: &str, lyrics: &Lyrics, now: f64, narrow: bool) {
     let style = app.lyric_prefs.style(app.look());
-    let accent = app.accent_color();
+    let accent = app.art_accent_color();
     let centered = narrow;
     let playing = app.playing();
     // Audible position: the device plays what the player hands it a buffer later.
@@ -4941,7 +4965,7 @@ fn audio_details_sheet(
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
     }
 
-    let accent = app.accent_color();
+    let accent = app.art_accent_color();
     let info = app.audio.status.pipeline_info();
 
     let sheet_w = 460.0_f32.min(area.width() - 32.0).max(280.0);
@@ -5245,18 +5269,26 @@ fn audio_pipeline_view(
         .auto_shrink(false)
         .show(ui, |ui| {
             let mut node_centers: Vec<egui::Pos2> = Vec::with_capacity(5);
-            let mut draw_node = |ui: &mut Ui, glyph: &str, title: &str, body: &mut dyn FnMut(&mut Ui)| {
+            let mut draw_node = |ui: &mut Ui, glyph: char, title: &str, body: &mut dyn FnMut(&mut Ui)| {
                 ui.horizontal_top(|ui| {
-                    let (circle_r, _) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::hover());
+                    let (circle_r, _) = ui.allocate_exact_size(vec2(38.0, 38.0), Sense::hover());
                     node_centers.push(circle_r.center());
-                    ui.painter().circle_filled(circle_r.center(), 15.0, Color32::from_rgba_unmultiplied(255, 255, 255, (18.0 * alpha) as u8));
-                    ui.painter().circle_stroke(circle_r.center(), 15.0, egui::Stroke::new(1.2, theme::with_alpha(accent, 0.55 * alpha)));
+                    ui.painter().circle_filled(
+                        circle_r.center(),
+                        17.5,
+                        Color32::from_rgba_unmultiplied(38, 26, 28, (225.0 * alpha) as u8),
+                    );
+                    ui.painter().circle_stroke(
+                        circle_r.center(),
+                        17.5,
+                        egui::Stroke::new(1.6, theme::with_alpha(accent, 0.78 * alpha)),
+                    );
                     ui.painter().text(
                         circle_r.center(),
                         egui::Align2::CENTER_CENTER,
                         glyph,
-                        theme::semibold(13.0),
-                        Color32::WHITE,
+                        theme::icon_font(18.5),
+                        Color32::from_rgba_unmultiplied(255, 255, 255, (250.0 * alpha) as u8),
                     );
                     ui.add_space(12.0);
                     ui.vertical(|ui| {
@@ -5268,7 +5300,7 @@ fn audio_pipeline_view(
                 ui.add_space(14.0);
             };
 
-            draw_node(ui, "♪", "TRACK INFO", &mut |ui| {
+            draw_node(ui, icon::MUSIC, "TRACK INFO", &mut |ui| {
                 ui.label(egui::RichText::new(provider).font(theme::bold(14.5)).color(Color32::WHITE));
                 ui.add_space(6.0);
                 ui.horizontal_wrapped(|ui| {
@@ -5284,17 +5316,17 @@ fn audio_pipeline_view(
                 });
             });
 
-            draw_node(ui, "⚙", "DECODER", &mut |ui| {
+            draw_node(ui, icon::DISC_3, "DECODER", &mut |ui| {
                 kv_line(ui, "Decoder Name", decoder, alpha);
             });
 
-            draw_node(ui, "⇅", "RESAMPLER", &mut |ui| {
+            draw_node(ui, icon::REPEAT, "RESAMPLER", &mut |ui| {
                 kv_line(ui, "I/O Rate", &format!("{src_rate} → {out_rate}"), alpha);
                 kv_line(ui, "Type", resampler_type, alpha);
                 kv_line(ui, "Quality", resampler_qual, alpha);
             });
 
-            draw_node(ui, "∿", "DSP", &mut |ui| {
+            draw_node(ui, icon::SPARKLES, "DSP", &mut |ui| {
                 kv_line(ui, "PCM Format", "Float32", alpha);
                 kv_line(ui, "Effects", &effects_str, alpha);
                 kv_line(ui, "Tempo", &tempo_str, alpha);
@@ -5302,28 +5334,76 @@ fn audio_pipeline_view(
                 kv_line(ui, "Buffer", &buf_str, alpha);
             });
 
-            draw_node(ui, "🔊", "OUTPUT", &mut |ui| {
+            draw_node(ui, icon::VOLUME_2, "OUTPUT", &mut |ui| {
                 kv_line(ui, "Device", device, alpha);
                 kv_line(ui, "AudioStream", &format!("{out_fmt} / {out_rate}"), alpha);
                 kv_line(ui, "Backend", &format!("{backend}, {out_rate}"), alpha);
                 kv_line(ui, "Volume", &format!("{vol_pct}%"), alpha);
             });
 
-            // Draw connecting signal line + animated signal pulse between nodes.
+            // Draw connecting signal rail + stylish dual-comet flow + node bloom between nodes.
             if let (Some(&first), Some(&last)) = (node_centers.first(), node_centers.last()) {
                 let line_x = first.x;
-                let top_y = first.y + 16.0;
-                let bot_y = last.y - 16.0;
+                let top_y = first.y + 18.0;
+                let bot_y = last.y - 18.0;
                 if bot_y > top_y {
-                    ui.painter().line_segment(
-                        [pos2(line_x, top_y), pos2(line_x, bot_y)],
-                        egui::Stroke::new(1.5, Color32::from_rgba_unmultiplied(255, 255, 255, (32.0 * alpha) as u8)),
-                    );
+                    for w in 0..node_centers.len().saturating_sub(1) {
+                        let seg_top = node_centers[w].y + 18.0;
+                        let seg_bot = node_centers[w + 1].y - 18.0;
+                        if seg_bot > seg_top {
+                            ui.painter().line_segment(
+                                [pos2(line_x, seg_top), pos2(line_x, seg_bot)],
+                                egui::Stroke::new(2.0, Color32::from_rgba_unmultiplied(255, 255, 255, (28.0 * alpha) as u8)),
+                            );
+                            ui.painter().line_segment(
+                                [pos2(line_x, seg_top), pos2(line_x, seg_bot)],
+                                egui::Stroke::new(2.0, theme::with_alpha(accent, 0.22 * alpha)),
+                            );
+                        }
+                    }
                     if playing {
-                        let t = ((now * 0.65) % 1.0) as f32;
-                        let py = top_y + (bot_y - top_y) * t;
-                        ui.painter().circle_filled(pos2(line_x, py), 6.0, theme::with_alpha(accent, 0.28 * alpha));
-                        ui.painter().circle_filled(pos2(line_x, py), 3.0, theme::with_alpha(accent, 0.95 * alpha));
+                        for k in 0..2 {
+                            let t = ((now * 0.55) + k as f64 * 0.5).fract() as f32;
+                            let py = top_y + (bot_y - top_y) * t;
+                            // Comet trail behind the signal head.
+                            const TRAIL_STEPS: usize = 8;
+                            const TRAIL_LEN: f32 = 28.0;
+                            for s in 0..TRAIL_STEPS {
+                                let f0 = s as f32 / TRAIL_STEPS as f32;
+                                let f1 = (s + 1) as f32 / TRAIL_STEPS as f32;
+                                let y0 = (py - TRAIL_LEN * f0).max(top_y);
+                                let y1 = (py - TRAIL_LEN * f1).max(top_y);
+                                if y0 > y1 {
+                                    let a = (1.0 - f0).powi(2) * 0.85 * alpha;
+                                    ui.painter().line_segment(
+                                        [pos2(line_x, y0), pos2(line_x, y1)],
+                                        egui::Stroke::new(2.6, theme::with_alpha(accent, a)),
+                                    );
+                                }
+                            }
+                            ui.painter().circle_filled(pos2(line_x, py), 7.5, theme::with_alpha(accent, 0.26 * alpha));
+                            ui.painter().circle_filled(pos2(line_x, py), 3.4, Color32::from_rgba_unmultiplied(255, 255, 255, (235.0 * alpha) as u8));
+                            ui.painter().circle_stroke(pos2(line_x, py), 3.6, egui::Stroke::new(1.2, theme::with_alpha(accent, 0.95 * alpha)));
+
+                            // Bloom each node as the comet passes through it.
+                            for &c in &node_centers {
+                                let dist = (py - c.y).abs();
+                                if dist < 34.0 {
+                                    let glow = 1.0 - dist / 34.0;
+                                    let ring_r = 17.5 + (1.0 - glow) * 7.0;
+                                    ui.painter().circle_stroke(
+                                        c,
+                                        ring_r,
+                                        egui::Stroke::new(2.0, theme::with_alpha(accent, glow * 0.65 * alpha)),
+                                    );
+                                    ui.painter().circle_stroke(
+                                        c,
+                                        17.5,
+                                        egui::Stroke::new(2.0, Color32::from_rgba_unmultiplied(255, 255, 255, (glow * 140.0 * alpha) as u8)),
+                                    );
+                                }
+                            }
+                        }
                     }
                 }
             }

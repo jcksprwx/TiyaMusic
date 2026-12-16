@@ -2069,8 +2069,12 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     let track_rect = full.shrink2(vec2(inset, 0.0));
     let (progress_px, progress_r, progress_thumb) = (look.chrome.progress_px, look.chrome.progress_radius, look.chrome.progress_thumb);
     let at_bottom = look.chrome.progress_at == crate::preset::ProgressAt::Bottom;
-    let progress_color = crate::preset::paint(&look.chrome.progress_color, app.accent_color());
-    let progress_color = if look.chrome.progress_color == "white" { theme::text() } else { progress_color };
+    let art_accent = app.art_accent_color();
+    let progress_color = if look.chrome.progress_color == "white" {
+        theme::text()
+    } else {
+        art_accent
+    };
     // A fill meant for a dark bar has to show on a light one: at least 3:1 on its track.
     let progress_track = theme::over(theme::glass(look.chrome.progress_track), theme::bg());
     let readable = |c: Color32| if theme::light() { theme::deepen(c, progress_track, 3.0) } else { c };
@@ -2228,25 +2232,50 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             hgradient(ui.painter(), seg, at(i), theme::lerp_color(at(i), at(i + 1), (end - a) / (b - a)));
         }
     } else {
-        let wave_amp = 2.4;
-        let wave_line = if !above && !at_bottom {
-            line.translate(vec2(0.0, wave_amp * wave_t))
-        } else if at_bottom {
-            line.translate(vec2(0.0, -wave_amp * wave_t))
-        } else {
-            line
-        };
-        widgets::paint_wavy_progress(
-            ui,
-            wave_line,
-            frac,
-            theme::glass(chrome.progress_track),
-            progress_color,
-            progress_r,
-            wave_t,
-            now,
-            wave_amp,
-        );
+        match app.progress_bar_style {
+            super::ProgressBarStyle::WaveCrest => {
+                let crest_over = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Middle, ui.scope_id().with("seek-knob")));
+                widgets::paint_wave_crest_progress(
+                    ui,
+                    &crest_over,
+                    line,
+                    frac,
+                    theme::glass(chrome.progress_track),
+                    progress_color,
+                    progress_r,
+                    wave_t,
+                    now,
+                    total > 0.0,
+                );
+            }
+            super::ProgressBarStyle::Wavy => {
+                let wave_amp = 2.4;
+                let wave_line = if !above && !at_bottom {
+                    line.translate(vec2(0.0, wave_amp * wave_t))
+                } else if at_bottom {
+                    line.translate(vec2(0.0, -wave_amp * wave_t))
+                } else {
+                    line
+                };
+                widgets::paint_wavy_progress(
+                    ui,
+                    wave_line,
+                    frac,
+                    theme::glass(chrome.progress_track),
+                    progress_color,
+                    progress_r,
+                    wave_t,
+                    now,
+                    wave_amp,
+                );
+            }
+            super::ProgressBarStyle::Classic => {
+                ui.painter().rect_filled(line, progress_r, theme::glass(chrome.progress_track));
+                if filled.width() > 0.0 {
+                    ui.painter().rect_filled(filled, progress_r, progress_color);
+                }
+            }
+        }
     }
     super::ab_loop::paint_loop(app, ui, line, total, pos, progress_r, theme::text());
     if (h > 0.0 || always) && total > 0.0 {
@@ -2698,7 +2727,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     }
 
     // Centre: transport
-    let accent = app.accent_color();
+    let accent = app.art_accent_color();
     // Active dots stay inside a short bar, clear of a progress line along its bottom.
     let dot_floor = full.bottom() - 5.0 - if at_bottom { progress_px } else { 0.0 };
     let center = pos2(if song_middle { left_transport_x(fold) } else { mid + shift }, cy) + vec2(0.0, if time_under { -9.0 } else if time_over { 12.0 } else { 0.0 });
@@ -2852,7 +2881,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             theme::text()
         }
         PlayButton::Accent => {
-            let a = app.accent_color();
+            let a = app.art_accent_color();
             ui.painter().circle_filled(center, 23.0 * scale, a);
             theme::on_fill(a)
         }
@@ -3056,7 +3085,7 @@ pub(super) fn volume_slider(app: &mut App, ui: &mut Ui, slider: Rect, salt: &str
     let track_r = Rect::from_center_size(slider.center(), vec2(slider.width(), 4.0));
     ui.painter().rect_filled(track_r, 2.0, theme::glass(0.15));
     let fill = Rect::from_min_size(track_r.min, vec2(track_r.width() * vol, 4.0));
-    let accent = app.accent_color();
+    let accent = app.art_accent_color();
     let (rest, full) = if app.look().app.accent_controls || app.accent_controls { (accent, accent) } else { (theme::text_dim(), theme::text()) };
     ui.painter().rect_filled(fill, 2.0, theme::lerp_color(rest, full, vh));
     ui.painter().circle_filled(pos2(fill.right(), track_r.center().y), 2.0 + 4.5 * vh, full);
