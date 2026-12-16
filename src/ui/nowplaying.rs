@@ -4936,20 +4936,6 @@ fn audio_details_sheet(
     let accent = app.accent_color();
     let info = app.audio.status.pipeline_info();
 
-    let layer_id = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("np-audio-sheet-layer"));
-    let mut sui = egui::Ui::new(
-        ctx.clone(),
-        egui::Id::unique("np-audio-sheet-ui"),
-        egui::UiBuilder::new().layer_id(layer_id).max_rect(area),
-    );
-
-    // Dim backdrop; click outside closes.
-    let backdrop = sui.allocate_rect(area, Sense::click());
-    sui.painter().rect_filled(area, 0.0, theme::shade(0.58 * open_t));
-    if backdrop.clicked() {
-        app.np_audio_sheet = false;
-    }
-
     let sheet_w = 460.0_f32.min(area.width() - 32.0).max(280.0);
     let sheet_h = 650.0_f32.min(area.height() - 40.0).max(340.0);
     let slide_y = (1.0 - open_t) * 34.0;
@@ -4958,8 +4944,18 @@ fn audio_details_sheet(
         vec2(sheet_w, sheet_h),
     );
 
-    // Block pointer clicks from passing through the sheet to the backdrop.
-    let _ = sui.allocate_rect(sheet_rect, Sense::click_and_drag());
+    // Dim backdrop in its own Foreground Area; click outside closes.
+    egui::Area::new(egui::Id::unique("np-audio-sheet-backdrop"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(area.min)
+        .constrain(false)
+        .show(ctx, |ui| {
+            let backdrop = ui.allocate_rect(area, Sense::click());
+            ui.painter().rect_filled(area, 0.0, theme::shade(0.58 * open_t));
+            if backdrop.clicked() {
+                app.np_audio_sheet = false;
+            }
+        });
 
     let surface = Color32::from_rgba_unmultiplied(
         (24 + (accent.r() as u16 / 14) as u8).min(52),
@@ -4967,34 +4963,43 @@ fn audio_details_sheet(
         (20 + (accent.b() as u16 / 16) as u8).min(46),
         (242.0 * open_t) as u8,
     );
-    sui.painter().rect_filled(sheet_rect, 24.0, surface);
-    sui.painter().rect_stroke(
-        sheet_rect,
-        24.0,
-        egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, (32.0 * open_t) as u8)),
-        egui::StrokeKind::Inside,
-    );
-    // Subtle top drag-handle pill.
-    let handle = Rect::from_center_size(pos2(sheet_rect.center().x, sheet_rect.top() + 12.0), vec2(38.0, 4.0));
-    sui.painter().rect_filled(handle, 2.0, Color32::from_rgba_unmultiplied(255, 255, 255, (64.0 * open_t) as u8));
 
-    let body_rect = sheet_rect.shrink2(vec2(20.0, 22.0)).translate(vec2(0.0, 6.0));
-    sui.set_clip_rect(sheet_rect);
+    let card_out = egui::Area::new(egui::Id::unique("np-audio-sheet-card"))
+        .order(egui::Order::Foreground)
+        .fixed_pos(sheet_rect.min)
+        .constrain(false)
+        .show(ctx, |sui| {
+            sui.set_clip_rect(sheet_rect);
+            sui.set_min_size(sheet_rect.size());
+            sui.set_max_size(sheet_rect.size());
+            sui.painter().rect_filled(sheet_rect, 24.0, surface);
+            sui.painter().rect_stroke(
+                sheet_rect,
+                24.0,
+                egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, (32.0 * open_t) as u8)),
+                egui::StrokeKind::Inside,
+            );
+            // Subtle top drag-handle pill.
+            let handle = Rect::from_center_size(pos2(sheet_rect.center().x, sheet_rect.top() + 12.0), vec2(38.0, 4.0));
+            sui.painter().rect_filled(handle, 2.0, Color32::from_rgba_unmultiplied(255, 255, 255, (64.0 * open_t) as u8));
 
-    if pipe_t < 0.99 {
-        let a = open_t * (1.0 - pipe_t);
-        let r = body_rect.translate(vec2(-pipe_t * 36.0, 0.0));
-        let mut child = sui.new_child(egui::UiBuilder::new().max_rect(r));
-        child.multiply_opacity(a);
-        format_details_view(app, &mut child, track, &info, accent, playing, now, a);
-    }
-    if pipe_t > 0.01 {
-        let a = open_t * pipe_t;
-        let r = body_rect.translate(vec2((1.0 - pipe_t) * 36.0, 0.0));
-        let mut child = sui.new_child(egui::UiBuilder::new().max_rect(r));
-        child.multiply_opacity(a);
-        audio_pipeline_view(app, &mut child, &info, accent, playing, now, a);
-    }
+            let body_rect = sheet_rect.shrink2(vec2(20.0, 22.0)).translate(vec2(0.0, 6.0));
+            if pipe_t < 0.99 {
+                let a = open_t * (1.0 - pipe_t);
+                let r = body_rect.translate(vec2(-pipe_t * 36.0, 0.0));
+                let mut child = sui.new_child(egui::UiBuilder::new().max_rect(r));
+                child.multiply_opacity(a);
+                format_details_view(app, &mut child, track, &info, accent, playing, now, a);
+            }
+            if pipe_t > 0.01 {
+                let a = open_t * pipe_t;
+                let r = body_rect.translate(vec2((1.0 - pipe_t) * 36.0, 0.0));
+                let mut child = sui.new_child(egui::UiBuilder::new().max_rect(r));
+                child.multiply_opacity(a);
+                audio_pipeline_view(app, &mut child, &info, accent, playing, now, a);
+            }
+        });
+    ctx.move_to_top(card_out.response.layer_id);
 }
 
 #[allow(clippy::too_many_arguments)]
