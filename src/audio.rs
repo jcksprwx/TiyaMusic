@@ -102,6 +102,22 @@ fn now_ms() -> u64 {
     EPOCH.elapsed().as_millis() as u64
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct AudioPipelineInfo {
+    pub codec: String,
+    pub decoder: String,
+    pub provider: String,
+    pub bitrate_kbps: Option<u32>,
+    pub source_rate: u32,
+    pub source_channels: u16,
+    pub output_device: String,
+    pub output_backend: String,
+    pub output_rate: u32,
+    pub output_channels: u16,
+    pub output_format: String,
+    pub buffer_ms: u32,
+}
+
 #[derive(Default)]
 pub struct AudioStatus {
     pub position_ms: AtomicU64,
@@ -176,6 +192,8 @@ pub struct AudioStatus {
     reverb: Arc<reverb::ReverbParams>,
     /// Playback speed, applied to each song as it plays.
     speed: Arc<tempo::Speed>,
+    /// Live audio format & signal-path telemetry (source → decoder → DSP → output).
+    pipeline: std::sync::Mutex<AudioPipelineInfo>,
 }
 
 impl AudioStatus {
@@ -194,6 +212,37 @@ impl AudioStatus {
 
     pub fn speed_arc(&self) -> Arc<tempo::Speed> {
         self.speed.clone()
+    }
+
+    pub fn pipeline_info(&self) -> AudioPipelineInfo {
+        self.pipeline.lock().unwrap().clone()
+    }
+
+    pub fn set_source_pipeline(
+        &self,
+        codec: &str,
+        decoder: &str,
+        provider: &str,
+        bitrate_kbps: Option<u32>,
+        source_rate: u32,
+        source_channels: u16,
+    ) {
+        let mut p = self.pipeline.lock().unwrap();
+        p.codec = codec.to_owned();
+        p.decoder = decoder.to_owned();
+        p.provider = provider.to_owned();
+        p.bitrate_kbps = bitrate_kbps;
+        p.source_rate = source_rate;
+        p.source_channels = source_channels;
+    }
+
+    pub fn normalize_db(&self) -> Option<f32> {
+        let v = f32::from_bits(self.norm_db.load(Ordering::Relaxed));
+        v.is_finite().then_some(v)
+    }
+
+    pub fn limiter_active(&self) -> bool {
+        self.limit.load(Ordering::Relaxed)
     }
 
     pub fn position(&self) -> Duration {
@@ -1354,6 +1403,11 @@ impl Output {
             return false;
         };
         let id = device_id(&device);
+        let device_name = device
+            .description()
+            .ok()
+            .map(|d| d.extended().first().cloned().unwrap_or_else(|| d.name().to_owned()))
+            .unwrap_or_else(|| "System Default".to_owned());
         let on_error = move |e: rodio::cpal::StreamError| {
             log::warn!("audio: output device error: {e}");
             report();
@@ -1419,6 +1473,30 @@ impl Output {
         status.cast_clock.store(false, Ordering::Relaxed);
         // The channels and sample format say what the device got, should it sound wrong on one (#498).
         let config = sink.config();
+        let fmt_label = match config.sample_format() {
+            rodio::cpal::SampleFormat::F32 => "Float32".to_owned(),
+            rodio::cpal::SampleFormat::F64 => "Float64".to_owned(),
+            rodio::cpal::SampleFormat::I16 => "Int16".to_owned(),
+            rodio::cpal::SampleFormat::I32 => "Int32".to_owned(),
+            rodio::cpal::SampleFormat::U16 => "UInt16".to_owned(),
+            other => format!("{other:?}"),
+        };
+        let backend_label = if cfg!(target_os = "windows") {
+            "WASAPI"
+        } else if cfg!(target_os = "macos") {
+            "CoreAudio"
+        } else {
+            "ALSA / PipeWire"
+        };
+        {
+            let mut p = status.pipeline.lock().unwrap();
+            p.output_device = device_name;
+            p.output_backend = backend_label.to_owned();
+            p.output_rate = rate;
+            p.output_channels = config.channel_count().get();
+            p.output_format = fmt_label;
+            p.buffer_ms = buffer_ms as u32;
+        }
         log::info!("audio: output device {:?} at {} Hz, {} channels, {}", id, rate, config.channel_count(), config.sample_format());
         self.sink = Some(sink);
         self.device = id;

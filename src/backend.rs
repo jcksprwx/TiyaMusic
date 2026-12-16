@@ -3552,11 +3552,39 @@ impl Backend {
             }
             Ok(d)
         };
+        let vid_owned = video_id.to_owned();
         tokio::task::spawn_blocking(move || match open() {
             Ok(decoder) => {
                 log::debug!(
                     "play gen {generation}: decoder ready at {at:?} in {:?}",
                     t0.elapsed()
+                );
+                let src_rate = rodio::Source::sample_rate(&decoder).get();
+                let src_ch = rodio::Source::channels(&decoder).get();
+                let local_ext = crate::downloads::path(&vid_owned).and_then(|p| {
+                    p.extension()
+                        .and_then(|e| e.to_str())
+                        .map(|e| e.to_ascii_lowercase())
+                });
+                let (codec, dec_name, provider) = match local_ext.as_deref() {
+                    Some("flac") => ("FLAC", "Symphonia FLAC", "Local Download"),
+                    Some("wav") => ("WAV", "Symphonia WAV", "Local Download"),
+                    Some("mp3") => ("MP3", "Symphonia MP3", "Local Download"),
+                    Some("opus") => ("OPUS", "Symphonia Opus", "Local Download"),
+                    Some("m4a") => ("AAC", "Symphonia AAC", "Local Download"),
+                    _ if shared2.opus => ("OPUS", "Symphonia Opus", "YouTube Music"),
+                    _ if shared2.feed => ("MP3", "Symphonia MP3", "Podcast Feed"),
+                    _ => ("AAC", "Symphonia AAC", "YouTube Music"),
+                };
+                let bitrate_kbps = (shared2.total > 0 && shared2.duration_ms > 0)
+                    .then(|| ((shared2.total * 8) / shared2.duration_ms) as u32);
+                audio.status.set_source_pipeline(
+                    codec,
+                    dec_name,
+                    provider,
+                    bitrate_kbps,
+                    src_rate,
+                    src_ch,
                 );
                 audio.send(AudioCmd::Start {
                     generation,

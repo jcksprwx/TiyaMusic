@@ -569,6 +569,7 @@ fn body(app: &mut App, ui: &mut Ui, now: f64) {
     // With the app's own title bar these go in the notches. While now playing closes the
     // notch is the page's again (the account button): they don't come back to the header
     // meanwhile.
+    audio_details_sheet(app, ui, &track, area, now);
     if super::titlebar::notch_shown(ui.ctx()) {
         if app.np_open {
             notch_header(app, ui, &heard, lyrics_menu, no_lyrics, video_mode);
@@ -4842,6 +4843,502 @@ fn mini_text(ui: &mut Ui, text: &str, on: bool, tip: &str) -> egui::Response {
     ui.painter()
         .galley_with_override_text_color(rect.center() - g.size() / 2.0, g, color);
     resp
+}
+
+pub(super) fn fmt_khz(rate: u32) -> String {
+    if rate == 0 {
+        return "—".to_owned();
+    }
+    let khz = rate as f32 / 1000.0;
+    if (khz - khz.round()).abs() < 0.05 {
+        format!("{} kHz", khz.round() as u32)
+    } else {
+        format!("{khz:.1} kHz")
+    }
+}
+
+fn paint_waveform_badge(painter: &egui::Painter, center: egui::Pos2, radius: f32, accent: Color32, playing: bool, now: f64, alpha: f32) {
+    let bg = Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), (46.0 * alpha) as u8);
+    let fg = theme::with_alpha(accent, alpha);
+    painter.circle_filled(center, radius, bg);
+    painter.circle_stroke(center, radius, egui::Stroke::new(1.0, theme::with_alpha(accent, 0.35 * alpha)));
+    let heights = [0.42_f32, 0.78, 1.0, 0.65, 0.38];
+    let step = 4.0;
+    let start_x = center.x - 2.0 * step;
+    for (i, &h) in heights.iter().enumerate() {
+        let anim = if playing {
+            let phase = now * 5.2 + i as f64 * 1.15;
+            0.55 + 0.45 * phase.sin() as f32
+        } else {
+            1.0
+        };
+        let half = (radius * 0.48 * h * anim).max(2.0);
+        let x = start_x + i as f32 * step;
+        painter.line_segment(
+            [pos2(x, center.y - half), pos2(x, center.y + half)],
+            egui::Stroke::new(2.0, fg),
+        );
+    }
+}
+
+fn sheet_card(ui: &mut Ui, alpha: f32, add: impl FnOnce(&mut Ui)) {
+    egui::Frame::new()
+        .fill(Color32::from_rgba_unmultiplied(255, 255, 255, (14.0 * alpha) as u8))
+        .stroke(egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, (20.0 * alpha) as u8)))
+        .corner_radius(16.0)
+        .inner_margin(egui::Margin::symmetric(16, 14))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        });
+}
+
+fn spec_row(ui: &mut Ui, label: &str, value: &str, accent: Color32, alpha: f32) {
+    ui.horizontal(|ui| {
+        let (dot_r, _) = ui.allocate_exact_size(vec2(16.0, 18.0), Sense::hover());
+        ui.painter().circle_filled(dot_r.center(), 4.5, theme::with_alpha(accent, 0.85 * alpha));
+        ui.add_space(6.0);
+        ui.label(egui::RichText::new(label).font(theme::regular(13.0)).color(theme::with_alpha(theme::text_dim(), alpha)));
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.label(egui::RichText::new(value).font(theme::semibold(13.0)).color(theme::with_alpha(Color32::WHITE, alpha)));
+        });
+    });
+}
+
+fn kv_line(ui: &mut Ui, label: &str, value: &str, alpha: f32) {
+    ui.horizontal_wrapped(|ui| {
+        ui.label(egui::RichText::new(format!("{label}: ")).font(theme::regular(12.5)).color(theme::with_alpha(theme::text_dim(), alpha)));
+        ui.label(egui::RichText::new(value).font(theme::semibold(12.5)).color(theme::with_alpha(Color32::WHITE, alpha)));
+    });
+}
+
+fn audio_details_sheet(
+    app: &mut App,
+    ui: &mut Ui,
+    track: &crate::model::Track,
+    area: Rect,
+    now: f64,
+) {
+    let ctx = ui.ctx();
+    let open_t = theme::anim_bool(ctx, "np-audio-sheet-open", app.np_audio_sheet, 0.24);
+    if open_t <= 0.001 {
+        return;
+    }
+    if app.np_audio_sheet && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        app.np_audio_sheet = false;
+    }
+    let pipe_t = theme::anim_bool(ctx, "np-audio-pipeline-view", app.np_audio_pipeline, 0.26);
+    let playing = app.audio.status.playing.load(std::sync::atomic::Ordering::Relaxed);
+    if playing {
+        ctx.request_repaint_after(std::time::Duration::from_millis(33));
+    }
+
+    let accent = app.accent_color();
+    let info = app.audio.status.pipeline_info();
+
+    let layer_id = egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("np-audio-sheet-layer"));
+    let mut sui = egui::Ui::new(
+        ctx.clone(),
+        egui::Id::unique("np-audio-sheet-ui"),
+        egui::UiBuilder::new().layer_id(layer_id).max_rect(area),
+    );
+
+    // Dim backdrop; click outside closes.
+    let backdrop = sui.allocate_rect(area, Sense::click());
+    sui.painter().rect_filled(area, 0.0, theme::shade(0.58 * open_t));
+    if backdrop.clicked() {
+        app.np_audio_sheet = false;
+    }
+
+    let sheet_w = 460.0_f32.min(area.width() - 32.0).max(280.0);
+    let sheet_h = 650.0_f32.min(area.height() - 40.0).max(340.0);
+    let slide_y = (1.0 - open_t) * 34.0;
+    let sheet_rect = Rect::from_center_size(
+        pos2(area.center().x, area.center().y + slide_y),
+        vec2(sheet_w, sheet_h),
+    );
+
+    // Block pointer clicks from passing through the sheet to the backdrop.
+    let _ = sui.allocate_rect(sheet_rect, Sense::click_and_drag());
+
+    let surface = Color32::from_rgba_unmultiplied(
+        (24 + (accent.r() as u16 / 14) as u8).min(52),
+        (19 + (accent.g() as u16 / 16) as u8).min(46),
+        (20 + (accent.b() as u16 / 16) as u8).min(46),
+        (242.0 * open_t) as u8,
+    );
+    sui.painter().rect_filled(sheet_rect, 24.0, surface);
+    sui.painter().rect_stroke(
+        sheet_rect,
+        24.0,
+        egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, (32.0 * open_t) as u8)),
+        egui::StrokeKind::Inside,
+    );
+    // Subtle top drag-handle pill.
+    let handle = Rect::from_center_size(pos2(sheet_rect.center().x, sheet_rect.top() + 12.0), vec2(38.0, 4.0));
+    sui.painter().rect_filled(handle, 2.0, Color32::from_rgba_unmultiplied(255, 255, 255, (64.0 * open_t) as u8));
+
+    let body_rect = sheet_rect.shrink2(vec2(20.0, 22.0)).translate(vec2(0.0, 6.0));
+    sui.set_clip_rect(sheet_rect);
+
+    if pipe_t < 0.99 {
+        let a = open_t * (1.0 - pipe_t);
+        let r = body_rect.translate(vec2(-pipe_t * 36.0, 0.0));
+        let mut child = sui.new_child(egui::UiBuilder::new().max_rect(r));
+        child.multiply_opacity(a);
+        format_details_view(app, &mut child, track, &info, accent, playing, now, a);
+    }
+    if pipe_t > 0.01 {
+        let a = open_t * pipe_t;
+        let r = body_rect.translate(vec2((1.0 - pipe_t) * 36.0, 0.0));
+        let mut child = sui.new_child(egui::UiBuilder::new().max_rect(r));
+        child.multiply_opacity(a);
+        audio_pipeline_view(app, &mut child, &info, accent, playing, now, a);
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn format_details_view(
+    app: &mut App,
+    ui: &mut Ui,
+    track: &crate::model::Track,
+    info: &crate::audio::AudioPipelineInfo,
+    accent: Color32,
+    playing: bool,
+    now: f64,
+    alpha: f32,
+) {
+    let quality_tier = if info.codec == "FLAC"
+        || info.codec == "WAV"
+        || info.bitrate_kbps.is_some_and(|b| b >= 200)
+    {
+        "HIGH QUALITY"
+    } else {
+        "STANDARD QUALITY"
+    };
+    let codec = if info.codec.is_empty() { "—" } else { info.codec.as_str() };
+    let res = fmt_khz(info.source_rate);
+    let bitrate = info
+        .bitrate_kbps
+        .map_or_else(|| "Variable".to_owned(), |b| format!("{b} kbps"));
+    let channels = match info.source_channels {
+        0 => "—".to_owned(),
+        1 => "Mono (1 Channel)".to_owned(),
+        2 => "Stereo (2 Channels)".to_owned(),
+        n => format!("{n} Channels"),
+    };
+    let device = if info.output_device.is_empty() {
+        "System Default".to_owned()
+    } else {
+        info.output_device.clone()
+    };
+    let signal_path = if info.source_rate > 0 && info.output_rate > 0 {
+        if info.source_rate == info.output_rate {
+            format!("Native rate ({})", fmt_khz(info.output_rate))
+        } else {
+            format!("Resampled ({} → {})", fmt_khz(info.source_rate), fmt_khz(info.output_rate))
+        }
+    } else {
+        "Initializing…".to_owned()
+    };
+    let out_fmt = if info.output_format.is_empty() {
+        "Float32".to_owned()
+    } else {
+        info.output_format.clone()
+    };
+    let provider = if info.provider.is_empty() {
+        "YouTube Music".to_owned()
+    } else {
+        info.provider.clone()
+    };
+
+    ui.horizontal(|ui| {
+        let (badge_r, _) = ui.allocate_exact_size(vec2(42.0, 42.0), Sense::hover());
+        paint_waveform_badge(ui.painter(), badge_r.center(), 20.0, accent, playing, now, alpha);
+        ui.add_space(10.0);
+        ui.vertical(|ui| {
+            ui.label(egui::RichText::new("Audio Format Details").font(theme::bold(19.0)).color(Color32::WHITE));
+            ui.label(egui::RichText::new(quality_tier).font(theme::bold(11.5)).color(accent));
+        });
+    });
+    ui.add_space(14.0);
+
+    let footer_h = 48.0;
+    let scroll_h = (ui.available_height() - footer_h - 10.0).max(120.0);
+    egui::ScrollArea::vertical()
+        .id_salt("np-audio-details-scroll")
+        .max_height(scroll_h)
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            sheet_card(ui, alpha, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new("♪").font(theme::bold(18.0)).color(accent));
+                    ui.add_space(10.0);
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new(&track.title).font(theme::semibold(14.5)).color(Color32::WHITE));
+                        let artist = track.artist_line();
+                        if !artist.is_empty() {
+                            ui.label(egui::RichText::new(artist).font(theme::regular(12.5)).color(theme::text_dim()));
+                        }
+                    });
+                });
+            });
+            ui.add_space(10.0);
+
+            sheet_card(ui, alpha, |ui| {
+                ui.label(egui::RichText::new("AUDIO SPECIFICATIONS").font(theme::bold(11.0)).color(theme::text_faint()));
+                ui.add_space(8.0);
+                spec_row(ui, "Codec / Format", codec, accent, alpha);
+                ui.add_space(6.0);
+                spec_row(ui, "Resolution", &res, accent, alpha);
+                ui.add_space(6.0);
+                spec_row(ui, "Bitrate", &bitrate, accent, alpha);
+                ui.add_space(6.0);
+                spec_row(ui, "Channels", &channels, accent, alpha);
+            });
+            ui.add_space(10.0);
+
+            sheet_card(ui, alpha, |ui| {
+                ui.label(egui::RichText::new("OUTPUT & ROUTING").font(theme::bold(11.0)).color(theme::text_faint()));
+                ui.add_space(8.0);
+                spec_row(ui, "Active Device", &device, accent, alpha);
+                ui.add_space(6.0);
+                spec_row(ui, "Signal Path", &signal_path, accent, alpha);
+                ui.add_space(6.0);
+                spec_row(ui, "Output Format", &out_fmt, accent, alpha);
+            });
+            ui.add_space(10.0);
+
+            sheet_card(ui, alpha, |ui| {
+                ui.label(egui::RichText::new("SOURCE & STORAGE").font(theme::bold(11.0)).color(theme::text_faint()));
+                ui.add_space(8.0);
+                spec_row(ui, "Provider", &provider, accent, alpha);
+            });
+        });
+
+    ui.add_space(10.0);
+    let btn_w = ((ui.available_width() - 10.0) * 0.5).max(100.0);
+    ui.horizontal(|ui| {
+        let pipe_btn = egui::Button::new(
+            egui::RichText::new("∿  Pipeline view").font(theme::semibold(13.5)).color(Color32::WHITE),
+        )
+        .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 20))
+        .corner_radius(22.0)
+        .min_size(vec2(btn_w, 42.0));
+        if ui.add(pipe_btn).clicked() {
+            app.np_audio_pipeline = true;
+        }
+        ui.add_space(10.0);
+        let close_btn = egui::Button::new(
+            egui::RichText::new(crate::tr!("ui-close")).font(theme::semibold(13.5)).color(Color32::from_rgb(24, 14, 14)),
+        )
+        .fill(accent)
+        .corner_radius(22.0)
+        .min_size(vec2(btn_w, 42.0));
+        if ui.add(close_btn).clicked() {
+            app.np_audio_sheet = false;
+        }
+    });
+}
+
+fn audio_pipeline_view(
+    app: &mut App,
+    ui: &mut Ui,
+    info: &crate::audio::AudioPipelineInfo,
+    accent: Color32,
+    playing: bool,
+    now: f64,
+    alpha: f32,
+) {
+    let codec = if info.codec.is_empty() { "—" } else { info.codec.as_str() };
+    let decoder = if info.decoder.is_empty() { "Starting…" } else { info.decoder.as_str() };
+    let provider = if info.provider.is_empty() { "YouTube Music" } else { info.provider.as_str() };
+    let src_rate = fmt_khz(info.source_rate);
+    let out_rate = fmt_khz(info.output_rate);
+    let bitrate = info.bitrate_kbps.map_or_else(|| "Variable".to_owned(), |b| format!("{b} kbps"));
+    let ch_label = match info.source_channels {
+        1 => "Mono",
+        2 => "Stereo",
+        _ => "Multi-ch",
+    };
+    let resampled = info.source_rate > 0 && info.output_rate > 0 && info.source_rate != info.output_rate;
+    let resampler_type = if resampled { "Sinc (rodio)" } else { "None" };
+    let resampler_qual = if resampled { "Resampled" } else { "Passthrough" };
+
+    let mut fx_parts = Vec::new();
+    if app.eq_on {
+        fx_parts.push("10-band EQ");
+    }
+    if app.reverb > 0 {
+        fx_parts.push("Reverb");
+    }
+    if app.stereo.crossfeed != crate::audio::stereo::Crossfeed::Off {
+        fx_parts.push("Crossfeed");
+    }
+    if app.stereo.mono {
+        fx_parts.push("Mono");
+    }
+    if app.audio.status.limiter_active() {
+        fx_parts.push("Limiter");
+    }
+    let effects_str = if fx_parts.is_empty() {
+        "Bypassed".to_owned()
+    } else {
+        fx_parts.join(" · ")
+    };
+    let tempo_str = format!("{:.2}x", app.audio.status.speed());
+    let loudness_str = match app.audio.status.normalize_db() {
+        Some(db) => format!("{db:+.1} dB"),
+        None => "Off".to_owned(),
+    };
+    let buf_str = if info.buffer_ms > 0 {
+        format!("{} ms", info.buffer_ms)
+    } else {
+        "System default".to_owned()
+    };
+    let device = if info.output_device.is_empty() { "System Default" } else { info.output_device.as_str() };
+    let backend = if info.output_backend.is_empty() { "System Audio" } else { info.output_backend.as_str() };
+    let out_fmt = if info.output_format.is_empty() { "Float32" } else { info.output_format.as_str() };
+    let vol_pct = (app.audio.volume() * 100.0).round() as u32;
+
+    ui.horizontal(|ui| {
+        ui.vertical(|ui| {
+            ui.label(egui::RichText::new("Audio Pipeline").font(theme::bold(20.0)).color(Color32::WHITE));
+            ui.label(egui::RichText::new("Live signal path, decoder to output").font(theme::regular(12.5)).color(theme::text_dim()));
+        });
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let x_btn = egui::Button::new(egui::RichText::new("✕").font(theme::bold(14.0)).color(Color32::WHITE))
+                .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 22))
+                .corner_radius(18.0)
+                .min_size(vec2(36.0, 36.0));
+            if ui.add(x_btn).clicked() {
+                app.np_audio_sheet = false;
+            }
+        });
+    });
+    ui.add_space(10.0);
+    ui.painter().hline(
+        ui.available_rect_before_wrap().x_range(),
+        ui.cursor().top(),
+        egui::Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, (20.0 * alpha) as u8)),
+    );
+    ui.add_space(12.0);
+
+    let footer_h = 48.0;
+    let scroll_h = (ui.available_height() - footer_h - 10.0).max(120.0);
+    egui::ScrollArea::vertical()
+        .id_salt("np-audio-pipeline-scroll")
+        .max_height(scroll_h)
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            let mut node_centers: Vec<egui::Pos2> = Vec::with_capacity(5);
+            let mut draw_node = |ui: &mut Ui, glyph: &str, title: &str, body: &mut dyn FnMut(&mut Ui)| {
+                ui.horizontal_top(|ui| {
+                    let (circle_r, _) = ui.allocate_exact_size(vec2(34.0, 34.0), Sense::hover());
+                    node_centers.push(circle_r.center());
+                    ui.painter().circle_filled(circle_r.center(), 15.0, Color32::from_rgba_unmultiplied(255, 255, 255, (18.0 * alpha) as u8));
+                    ui.painter().circle_stroke(circle_r.center(), 15.0, egui::Stroke::new(1.2, theme::with_alpha(accent, 0.55 * alpha)));
+                    ui.painter().text(
+                        circle_r.center(),
+                        egui::Align2::CENTER_CENTER,
+                        glyph,
+                        theme::semibold(13.0),
+                        Color32::WHITE,
+                    );
+                    ui.add_space(12.0);
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new(title).font(theme::bold(11.0)).color(theme::text_faint()));
+                        ui.add_space(4.0);
+                        body(ui);
+                    });
+                });
+                ui.add_space(14.0);
+            };
+
+            draw_node(ui, "♪", "TRACK INFO", &mut |ui| {
+                ui.label(egui::RichText::new(provider).font(theme::bold(14.5)).color(Color32::WHITE));
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    for pill_txt in [codec, &src_rate, &bitrate, ch_label] {
+                        egui::Frame::new()
+                            .fill(Color32::from_rgba_unmultiplied(255, 255, 255, (20.0 * alpha) as u8))
+                            .corner_radius(8.0)
+                            .inner_margin(egui::Margin::symmetric(8, 3))
+                            .show(ui, |ui| {
+                                ui.label(egui::RichText::new(pill_txt).font(theme::semibold(11.5)).color(Color32::WHITE));
+                            });
+                    }
+                });
+            });
+
+            draw_node(ui, "⚙", "DECODER", &mut |ui| {
+                kv_line(ui, "Decoder Name", decoder, alpha);
+            });
+
+            draw_node(ui, "⇅", "RESAMPLER", &mut |ui| {
+                kv_line(ui, "I/O Rate", &format!("{src_rate} → {out_rate}"), alpha);
+                kv_line(ui, "Type", resampler_type, alpha);
+                kv_line(ui, "Quality", resampler_qual, alpha);
+            });
+
+            draw_node(ui, "∿", "DSP", &mut |ui| {
+                kv_line(ui, "PCM Format", "Float32", alpha);
+                kv_line(ui, "Effects", &effects_str, alpha);
+                kv_line(ui, "Tempo", &tempo_str, alpha);
+                kv_line(ui, "Loudness", &loudness_str, alpha);
+                kv_line(ui, "Buffer", &buf_str, alpha);
+            });
+
+            draw_node(ui, "🔊", "OUTPUT", &mut |ui| {
+                kv_line(ui, "Device", device, alpha);
+                kv_line(ui, "AudioStream", &format!("{out_fmt} / {out_rate}"), alpha);
+                kv_line(ui, "Backend", &format!("{backend}, {out_rate}"), alpha);
+                kv_line(ui, "Volume", &format!("{vol_pct}%"), alpha);
+            });
+
+            // Draw connecting signal line + animated signal pulse between nodes.
+            if let (Some(&first), Some(&last)) = (node_centers.first(), node_centers.last()) {
+                let line_x = first.x;
+                let top_y = first.y + 16.0;
+                let bot_y = last.y - 16.0;
+                if bot_y > top_y {
+                    ui.painter().line_segment(
+                        [pos2(line_x, top_y), pos2(line_x, bot_y)],
+                        egui::Stroke::new(1.5, Color32::from_rgba_unmultiplied(255, 255, 255, (32.0 * alpha) as u8)),
+                    );
+                    if playing {
+                        let t = ((now * 0.65) % 1.0) as f32;
+                        let py = top_y + (bot_y - top_y) * t;
+                        ui.painter().circle_filled(pos2(line_x, py), 6.0, theme::with_alpha(accent, 0.28 * alpha));
+                        ui.painter().circle_filled(pos2(line_x, py), 3.0, theme::with_alpha(accent, 0.95 * alpha));
+                    }
+                }
+            }
+        });
+
+    ui.add_space(10.0);
+    let btn_w = ((ui.available_width() - 10.0) * 0.5).max(100.0);
+    ui.horizontal(|ui| {
+        let back_btn = egui::Button::new(
+            egui::RichText::new("←  Details").font(theme::semibold(13.5)).color(Color32::WHITE),
+        )
+        .fill(Color32::from_rgba_unmultiplied(255, 255, 255, 20))
+        .corner_radius(22.0)
+        .min_size(vec2(btn_w, 42.0));
+        if ui.add(back_btn).clicked() {
+            app.np_audio_pipeline = false;
+        }
+        ui.add_space(10.0);
+        let done_btn = egui::Button::new(
+            egui::RichText::new(crate::tr!("ui-done")).font(theme::semibold(13.5)).color(Color32::from_rgb(24, 14, 14)),
+        )
+        .fill(accent)
+        .corner_radius(22.0)
+        .min_size(vec2(btn_w, 42.0));
+        if ui.add(done_btn).clicked() {
+            app.np_audio_sheet = false;
+        }
+    });
 }
 
 #[cfg(test)]

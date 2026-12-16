@@ -2409,15 +2409,34 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     let show_dislike = disliked || show_dislike && fold < 5 && (song_middle || mid - half - 32.0 - 116.0 - song_x >= MIN_TITLE_W);
     let song_tail = least_tail(fold, show_dislike);
 
+    let bar_codec_info = (!song_middle && fold < 4 && track.is_some()).then(|| {
+        let info = app.audio.status.pipeline_info();
+        let label = if info.codec.is_empty() {
+            "Audio".to_owned()
+        } else if info.source_rate > 0 {
+            format!("{} · {}", info.codec, super::nowplaying::fmt_khz(info.source_rate))
+        } else {
+            info.codec.clone()
+        };
+        let galley = ui.painter().layout_no_wrap(label, theme::bold(11.5), theme::text());
+        let pill_w = galley.size().x + 20.0;
+        (galley, pill_w)
+    });
+
     // Left: now playing
+    let mut bar_left_end: Option<f32> = None;
     if let Some(t) = &track {
         let art = Rect::from_center_size(pos2(art_x, cy), Vec2::splat(art_side));
         let thumb_r = chrome.thumb_radius.unwrap_or(theme::thumb_radius() + 1.0);
         // Under the song, sized once the title and its buttons have been placed.
         let block_slot = chrome.track_block.map(|_| ui.painter().add(egui::Shape::Noop));
         let x = song_x;
-        // With the song on the left, its buttons end before the shuffle button.
-        let room = if song_middle { middle_room } else { mid - half - 18.0 - 14.0 - song_tail - x };
+        // With the song on the left, its buttons end before the shuffle button, reserving room for the codec pill when feasible.
+        let base_room = if song_middle { middle_room } else { mid - half - 18.0 - 14.0 - song_tail - x };
+        let codec_reserve = bar_codec_info
+            .as_ref()
+            .map_or(0.0, |(_, pw)| if base_room - (pw + 18.0) >= 90.0 { pw + 18.0 } else { 0.0 });
+        let room = if song_middle { middle_room } else { base_room - codec_reserve };
         let w = title_w(room);
         // Right click on the song has everything about it, like on any song's row. Registered
         // first, so the art, title and artist links above it keep their clicks; they get the
@@ -2584,6 +2603,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         let dr = Rect::from_center_size(dpos, Vec2::splat(34.0));
         let menu_x = if show_dislike { dpos.x } else { lpos.x };
         let kr = Rect::from_center_size(pos2(menu_x + 34.0, cy), Vec2::splat(30.0));
+        bar_left_end = Some(kr.right());
         if let (Some(slot), Some([a, r])) = (block_slot, chrome.track_block) {
             // Around the heart and menu, or with them folded away, the text.
             let end = if fold < 5 { kr.right() + 4.0 } else if show_dislike { lr.right() + 4.0 } else { text_end + 12.0 };
@@ -2663,6 +2683,64 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     // Active dots stay inside a short bar, clear of a progress line along its bottom.
     let dot_floor = full.bottom() - 5.0 - if at_bottom { progress_px } else { 0.0 };
     let center = pos2(if song_middle { left_transport_x(fold) } else { mid + shift }, cy) + vec2(0.0, if time_under { -9.0 } else if time_over { 12.0 } else { 0.0 });
+    let (outer, inner) = transport_dx(tight);
+    let ends = fold < 4;
+
+    // Codec / sample-rate viewer pill in the bottom bar between track controls and transport.
+    if let (Some((galley, pill_w)), Some(left_bound)) = (bar_codec_info, bar_left_end) {
+        let pill_h = 26.0;
+        let right_bound = center.x - outer - 22.0;
+        if right_bound - left_bound >= pill_w + 12.0 {
+            let pill_x = left_bound + 8.0;
+            let pill_rect = Rect::from_min_size(pos2(pill_x, cy - pill_h * 0.5), vec2(pill_w, pill_h));
+            let resp = ui
+                .interact(pill_rect, ui.scope_id().with("bar-codec-chip"), Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text("Audio format & pipeline");
+            let active = app.np_open && app.np_audio_sheet;
+            let hov = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.14);
+            let fill = if active {
+                theme::with_alpha(accent, 0.22 + 0.06 * hov)
+            } else {
+                theme::glass(0.08 + 0.08 * hov)
+            };
+            let stroke_col = if active {
+                theme::with_alpha(accent, 0.55)
+            } else {
+                theme::glass(0.14 + 0.14 * hov)
+            };
+            ui.painter().rect(
+                pill_rect,
+                egui::CornerRadius::same(13),
+                fill,
+                egui::Stroke::new(1.0, stroke_col),
+                egui::StrokeKind::Inside,
+            );
+            let txt_col = if active {
+                theme::text()
+            } else {
+                theme::lerp_color(theme::text_dim(), theme::text(), hov)
+            };
+            ui.painter().galley(
+                pos2(pill_rect.center().x - galley.size().x * 0.5, pill_rect.center().y - galley.size().y * 0.5),
+                galley,
+                txt_col,
+            );
+            if resp.clicked() {
+                if !app.np_open {
+                    app.actions.push(Action::OpenNowPlaying(true));
+                    app.np_audio_sheet = true;
+                    app.np_audio_pipeline = false;
+                } else {
+                    app.np_audio_sheet = !app.np_audio_sheet;
+                    if app.np_audio_sheet {
+                        app.np_audio_pipeline = false;
+                    }
+                }
+            }
+        }
+    }
+
     let ctl = |ui: &mut Ui, dx: f32, glyph: char, name: &str, active: bool, size: f32| -> bool {
         let r = transport_button(center, dx, size, spread);
         let size = size * spread[1];
@@ -2676,8 +2754,6 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         }
         resp.clicked()
     };
-    let (outer, inner) = transport_dx(tight);
-    let ends = fold < 4;
     if ends && ctl(ui, -outer, icon::SHUFFLE, crate::tr!("ui-shuffle"), app.queue.shuffled(), 18.0) {
         app.toggle_shuffle();
     }
