@@ -4941,6 +4941,7 @@ mod hidden_song_tests {
 
 /// Paints a Material-Expressive squiggly/wavy progress bar when `wave_t > 0`, smoothly
 /// flattening to a straight bar when paused (`wave_t == 0`).
+#[allow(clippy::too_many_arguments)]
 pub fn paint_wavy_progress(
     ui: &Ui,
     line: Rect,
