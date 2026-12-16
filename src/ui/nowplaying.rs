@@ -3187,14 +3187,22 @@ fn seek_line(
     );
     let thick = 3.0 + 2.0 * lit;
     let track_r = Rect::from_center_size(pos2(hit.center().x, line_y), vec2(hit.width(), thick));
-    ui.painter().rect_filled(
-        track_r,
-        thick / 2.0,
-        theme::with_alpha(Color32::WHITE, 0.25),
-    );
     let frac = if total > 0.0 { pos / total } else { 0.0 };
     let filled = Rect::from_min_size(track_r.min, vec2(track_r.width() * frac, thick));
-    ui.painter().rect_filled(filled, thick / 2.0, fill);
+    let playing = app.playing() || app.buffering;
+    let wave_t = theme::anim_bool(ui.ctx(), id.with("wave"), playing, 0.28);
+    let now = ui.input(|i| i.time);
+    widgets::paint_wavy_progress(
+        ui,
+        track_r,
+        frac,
+        theme::with_alpha(Color32::WHITE, 0.25),
+        fill,
+        thick / 2.0,
+        wave_t,
+        now,
+        2.8,
+    );
     super::ab_loop::paint_loop(app, ui, track_r, total, pos, thick / 2.0, Color32::WHITE);
     super::ab_loop::loop_menu(app, ui, &seek, track_r, total, pos);
     if lit > 0.0 && total > 0.0 {

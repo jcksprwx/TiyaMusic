@@ -2210,10 +2210,11 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     // Along the bottom edge it thickens upward, staying inside the bar.
     let line_y = if at_bottom { edge_y - (thick - progress_px) } else { edge_y };
     let line = Rect::from_min_size(pos2(track_rect.left(), line_y), vec2(track_rect.width(), thick));
-    ui.painter().rect_filled(line, progress_r, theme::glass(chrome.progress_track));
     let frac = if total > 0.0 { pos / total } else { 0.0 };
     let filled = Rect::from_min_size(line.min, vec2(line.width() * frac, thick));
+    let wave_t = theme::anim_bool(ui.ctx(), ui.scope_id().with("bar-wave"), playing, 0.28);
     if chrome.progress_gradient.len() >= 2 {
+        ui.painter().rect_filled(line, progress_r, theme::glass(chrome.progress_track));
         // Stops along the whole bar, cut off at the position: four vertices a stop.
         let stops = chrome.progress_gradient.len();
         let at = |i: usize| readable(crate::preset::paint(&chrome.progress_gradient[i], app.accent_color()));
@@ -2227,7 +2228,25 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             hgradient(ui.painter(), seg, at(i), theme::lerp_color(at(i), at(i + 1), (end - a) / (b - a)));
         }
     } else {
-        ui.painter().rect_filled(filled, progress_r, progress_color);
+        let wave_amp = 2.4;
+        let wave_line = if !above && !at_bottom {
+            line.translate(vec2(0.0, wave_amp * wave_t))
+        } else if at_bottom {
+            line.translate(vec2(0.0, -wave_amp * wave_t))
+        } else {
+            line
+        };
+        widgets::paint_wavy_progress(
+            ui,
+            wave_line,
+            frac,
+            theme::glass(chrome.progress_track),
+            progress_color,
+            progress_r,
+            wave_t,
+            now,
+            wave_amp,
+        );
     }
     super::ab_loop::paint_loop(app, ui, line, total, pos, progress_r, theme::text());
     if (h > 0.0 || always) && total > 0.0 {
@@ -2777,9 +2796,46 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     let presp = named(presp, if playing { crate::tr!("ui-pause") } else { crate::tr!("ui-play") }).on_hover_cursor(egui::CursorIcon::PointingHand);
     let ph = theme::anim_bool(ui.ctx(), presp.id.with("h"), presp.hovered(), 0.15);
     let controls = &app.look().app.controls;
-    let scale = play_size * if presp.is_pointer_button_down_on() { 0.92 } else { 1.0 + (controls.play_hover_scale - 1.0) * ph };
+    let play_anim = theme::anim_bool(ui.ctx(), "bar-play-circle-anim", playing, 0.25);
+    let breathe = if presp.is_pointer_button_down_on() {
+        1.0
+    } else {
+        1.0 + 0.025 * (now as f32 * 3.2).sin() * play_anim
+    };
+    let scale = play_size * breathe * if presp.is_pointer_button_down_on() { 0.92 } else { 1.0 + (controls.play_hover_scale - 1.0) * ph };
     use crate::preset::PlayButton;
     let kind = if app.look().app.accent_controls || app.accent_controls { PlayButton::Accent } else { app.look().chrome.play_button };
+    let ring_col = match kind {
+        PlayButton::Accent => app.accent_color(),
+        PlayButton::Disc => if theme::light() { theme::text() } else { Color32::WHITE },
+        PlayButton::Bare | PlayButton::Ghost => theme::text(),
+    };
+    if play_anim > 0.01 {
+        let base_r = 23.0 * scale;
+        // Two staggered outward pulse rings while playing.
+        for k in 0..2 {
+            let p = ((now as f32 * 0.65) + k as f32 * 0.5).fract();
+            let r = base_r + p * 9.0;
+            let a = (1.0 - p).powi(2) * 0.34 * play_anim;
+            ui.painter().circle_stroke(center, r, egui::Stroke::new(1.5, theme::with_alpha(ring_col, a)));
+        }
+        // Rotating orbital arc around the play circle.
+        let arc_r = base_r + 2.6;
+        let start_a = now as f32 * 2.4;
+        let sweep = 1.65_f32;
+        let steps = 18;
+        let pts: Vec<Pos2> = (0..=steps)
+            .map(|i| {
+                let a = start_a + sweep * (i as f32 / steps as f32);
+                center + vec2(a.cos(), a.sin()) * arc_r
+            })
+            .collect();
+        ui.painter().add(egui::Shape::line(
+            pts,
+            egui::Stroke::new(2.0, theme::with_alpha(ring_col, 0.72 * play_anim)),
+        ));
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+    }
     let glyph = match kind {
         PlayButton::Disc => {
             let rest = if theme::light() { theme::text() } else { Color32::WHITE };

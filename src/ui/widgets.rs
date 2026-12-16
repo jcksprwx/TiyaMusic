@@ -4938,3 +4938,62 @@ mod hidden_song_tests {
         assert!(!song_hidden(&ctx, "b"));
     }
 }
+
+/// Paints a Material-Expressive squiggly/wavy progress bar when `wave_t > 0`, smoothly
+/// flattening to a straight bar when paused (`wave_t == 0`).
+pub fn paint_wavy_progress(
+    ui: &Ui,
+    line: Rect,
+    frac: f32,
+    track_color: Color32,
+    fill_color: Color32,
+    radius: f32,
+    wave_t: f32,
+    now: f64,
+    amp: f32,
+) {
+    let frac = frac.clamp(0.0, 1.0);
+    let fill_w = (line.width() * frac).max(0.0);
+    let split_x = line.left() + fill_w;
+
+    if wave_t <= 0.01 || fill_w <= 2.0 {
+        ui.painter().rect_filled(line, radius, track_color);
+        if fill_w > 0.0 {
+            ui.painter().rect_filled(
+                Rect::from_min_size(line.min, vec2(fill_w, line.height())),
+                radius,
+                fill_color,
+            );
+        }
+        return;
+    }
+
+    let cy = line.center().y;
+    let gap = 2.0;
+    let rem_left = (split_x + gap).min(line.right());
+    if line.right() > rem_left {
+        let rem = Rect::from_min_max(pos2(rem_left, line.top()), line.max);
+        ui.painter().rect_filled(rem, radius, track_color);
+    }
+
+    const WAVELENGTH: f32 = 24.0;
+    const STEP: f32 = 2.5;
+    let phase = now as f32 * 3.0;
+    let a = amp * wave_t;
+    let count = ((fill_w / STEP).ceil() as usize).max(2) + 1;
+    let mut pts = Vec::with_capacity(count);
+    let mut x = line.left();
+    while x < split_x {
+        let angle = ((x - line.left()) / WAVELENGTH) * std::f32::consts::TAU - phase;
+        pts.push(pos2(x, cy + angle.sin() * a));
+        x += STEP;
+    }
+    let end_angle = (fill_w / WAVELENGTH) * std::f32::consts::TAU - phase;
+    pts.push(pos2(split_x, cy + end_angle.sin() * a));
+
+    ui.painter().add(egui::Shape::line(
+        pts,
+        egui::Stroke::new(line.height().max(2.6), fill_color),
+    ));
+    ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+}
