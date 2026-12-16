@@ -32,6 +32,7 @@ mod images;
 mod innertube;
 mod jam;
 mod jsc;
+mod heatmap;
 mod lastfm;
 mod link;
 mod listenbrainz;
