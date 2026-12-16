@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">TiyaMusic</string>
+    <string name="playback_channel_name">TiyaMusic Playback</string>
+    <string name="download_channel_name">TiyaMusic Downloads</string>
+</resources>

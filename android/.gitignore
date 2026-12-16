@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+app/src/main/jniLibs/
+audio-engine/target/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+.idea/
+*.iml

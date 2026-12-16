@@ -1,0 +1,13 @@
+[package]
+name = "tiya_audio_engine"
+version = "1.3.4"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Reusable Rust 10-band Biquad EQ, Limiter, and Stereo DSP engine for TiyaMusic Android"
+
+[lib]
+name = "tiya_audio_engine"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21"

@@ -1,0 +1,3 @@
+-keep class com.tiya.music.audio.NativeDspBridge { *; }
+-keep class com.tiya.music.data.remote.** { *; }
+-dontwarn kotlinx.serialization.**

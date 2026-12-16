@@ -1,0 +1,10 @@
+# TiyaMusic Android
+
+Native Kotlin + Jetpack Compose + Media3 + Rust-JNI Android port of **TiyaMusic**.
+
+See:
+- [ANDROID_PORTING_PLAN.md](./ANDROID_PORTING_PLAN.md)
+- [ANDROID_FEATURE_MATRIX.md](./ANDROID_FEATURE_MATRIX.md)
+- [ANDROID_ARCHITECTURE.md](./ANDROID_ARCHITECTURE.md)
+- [ANDROID_BUILD_GUIDE.md](./ANDROID_BUILD_GUIDE.md)
+- [ANDROID_LICENSE_AUDIT.md](./ANDROID_LICENSE_AUDIT.md)
