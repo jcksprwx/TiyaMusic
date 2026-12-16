@@ -245,6 +245,10 @@ pub struct Line {
     /// Romanization shipped with the lyrics, and its timing when it has some.
     pub romanization: Option<String>,
     pub timed_roman: Vec<Part>,
+    /// The part of the song it's in, as Apple-style TTML labels it (`songPart`: "Verse",
+    /// "Chorus", …), for a preview to start at the chorus.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub section: Option<String>,
 }
 
 impl Line {
@@ -2938,10 +2942,10 @@ pub fn parse_ttml(text: &str, song_ms: i32) -> Ttml {
             }
         }
     }
-    let ps: Vec<roxmltree::Node> = body
+    let ps: Vec<(roxmltree::Node, Option<&str>)> = body
         .children()
         .filter(|n| n.tag_name().name() == "div")
-        .flat_map(|d| d.children().filter(|n| n.tag_name().name() == "p"))
+        .flat_map(|d| d.children().filter(|n| n.tag_name().name() == "p").map(move |p| (p, attr(d, "songPart"))))
         .collect();
     if ps.is_empty() {
         return empty(language);
@@ -2949,10 +2953,8 @@ pub fn parse_ttml(text: &str, song_ms: i32) -> Ttml {
     let mut lines: Vec<Line> = Vec::new();
     let mut keys: HashMap<String, Vec<usize>> = HashMap::new();
     let mut word_synced = false;
-    for p in ps {
-        let Some(begin) = attr(p, "begin") else {
-            continue;
-        };
+    for (p, section) in ps {
+        let Some(begin) = attr(p, "begin") else { continue };
         let start = ttml_time(begin);
         let end = ttml_time(attr(p, "end").unwrap_or_default());
         let (parts, text, timed) = ttml_parts(p, start);
@@ -2962,14 +2964,7 @@ pub fn parse_ttml(text: &str, song_ms: i32) -> Ttml {
         if let Some(k) = attr(p, "key") {
             keys.entry(k.to_owned()).or_default().push(lines.len());
         }
-        lines.push(Line {
-            start,
-            dur: end - start,
-            text,
-            parts,
-            agent,
-            ..Default::default()
-        });
+        lines.push(Line { start, dur: end - start, text, parts, agent, section: section.map(str::to_owned), ..Default::default() });
     }
     // Translations and transliterations, matched to lines by key.
     let meta_root = head_meta
