@@ -716,3 +716,96 @@ void main(){
   });
   raf = requestAnimationFrame(draw);
 })();
+
+/* ---------- stylish animated custom cursor ---------- */
+(() => {
+  const fine = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!fine || reduced) return;
+
+  const dot = document.createElement("div");
+  dot.className = "tiya-cursor-dot";
+  const ring = document.createElement("div");
+  ring.className = "tiya-cursor-ring";
+  document.body.append(ring, dot);
+  document.documentElement.classList.add("has-custom-cursor");
+
+  let mx = -100;
+  let my = -100;
+  let rx = -100;
+  let ry = -100;
+  let visible = false;
+  let rafId = 0;
+
+  const INTERACTIVE = "a, button, [role='button'], .btn, input, select, textarea, summary, label, .card, .tab";
+
+  const show = () => {
+    if (!visible) {
+      visible = true;
+      dot.classList.add("is-visible");
+      ring.classList.add("is-visible");
+    }
+  };
+
+  const hide = () => {
+    visible = false;
+    dot.classList.remove("is-visible");
+    ring.classList.remove("is-visible");
+  };
+
+  const tick = () => {
+    const dx = mx - rx;
+    const dy = my - ry;
+    rx += dx * 0.18;
+    ry += dy * 0.18;
+    const speed = Math.min(Math.hypot(dx, dy) * 0.012, 0.28);
+    const angle = Math.atan2(dy, dx) * (180 / Math.PI);
+
+    dot.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
+    ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) rotate(${angle}deg) scale(${1 + speed}, ${1 - speed * 0.45})`;
+
+    if (visible && (Math.abs(dx) > 0.08 || Math.abs(dy) > 0.08)) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      rafId = 0;
+    }
+  };
+
+  const wake = () => {
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  };
+
+  window.addEventListener("pointermove", (e) => {
+    if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+    if (!visible) {
+      rx = e.clientX;
+      ry = e.clientY;
+    }
+    mx = e.clientX;
+    my = e.clientY;
+    show();
+    dot.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
+    const hit = e.target && e.target.closest ? e.target.closest(INTERACTIVE) : null;
+    dot.classList.toggle("is-hover", !!hit);
+    ring.classList.toggle("is-hover", !!hit);
+    wake();
+  }, { passive: true });
+
+  window.addEventListener("pointerdown", (e) => {
+    if (e.pointerType && e.pointerType !== "mouse" && e.pointerType !== "pen") return;
+    ring.classList.add("is-down");
+    const ripple = document.createElement("div");
+    ripple.className = "tiya-cursor-ripple";
+    ripple.style.setProperty("--rx", `${e.clientX}px`);
+    ripple.style.setProperty("--ry", `${e.clientY}px`);
+    document.body.appendChild(ripple);
+    ripple.addEventListener("animationend", () => ripple.remove(), { once: true });
+  }, { passive: true });
+
+  window.addEventListener("pointerup", () => {
+    ring.classList.remove("is-down");
+  }, { passive: true });
+
+  document.addEventListener("mouseleave", hide);
+  window.addEventListener("blur", hide);
+})();
