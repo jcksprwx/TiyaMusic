@@ -1,33 +1,38 @@
 <div align="center">
-  <img src="assets/icon/icon.png" alt="TiyaMusic app icon" width="96">
-  <h1>TiyaMusic <a href="https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1"><code>v1.2.1</code></a></h1>
+  <img src="assets/icon/icon.png" alt="TiyaMusic app icon" width="104">
+  <h1>TiyaMusic</h1>
   <p><strong>Your Music. Your World.</strong> · Author: <strong>Rituraj</strong></p>
-  <p>Fast, native desktop YouTube Music client for Windows 10 &amp; Windows 11 x64, built in Rust with <code>egui</code> and <code>rodio</code>.<br>
-  No Electron, no hidden browser player, and around 130 MB of memory while playing.</p>
+  <p>Fast, native YouTube Music desktop client for <strong>Windows, macOS, and Linux</strong> written in Rust with <code>egui</code> and <code>rodio</code> —<br>
+  plus an in-progress native <strong>Android</strong> port, live website, and real-time analytics platform.</p>
 
   <p>
-    <a href="https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1"><img src="https://img.shields.io/badge/version-v1.2.1-ff5c7c?style=flat-square" alt="Version v1.2.1"></a>
-    <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20x64-1b1d22?style=flat-square" alt="Platform: Windows 10 | 11 x64">
+    <a href="https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.3.3"><img src="https://img.shields.io/badge/stable-v1.3.3-ff5c7c?style=flat-square" alt="Stable v1.3.3"></a>
+    <a href="https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.3.4-beta.6"><img src="https://img.shields.io/badge/beta-v1.3.4--beta.6-ffb347?style=flat-square" alt="Beta v1.3.4-beta.6"></a>
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Android-1b1d22?style=flat-square" alt="Platforms">
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-ff5c7c?style=flat-square" alt="License: GPL-3.0"></a>
   </p>
 
   <p>
-    <a href="https://github.com/jcksprwx/TiyaMusic/releases/latest">Download</a> ·
+    <a href="https://tiyamusic.pages.dev">Website</a> ·
+    <a href="https://github.com/jcksprwx/TiyaMusic/releases/latest">Download Stable</a> ·
+    <a href="https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.3.4-beta.6">Download Beta</a> ·
+    <a href="#whats-new">What's New</a> ·
     <a href="#features">Features</a> ·
     <a href="#installation">Installation</a> ·
-    <a href="#migration-from-ytm-rs">Migration</a> ·
-    <a href="#building-from-source">Build from source</a> ·
-    <a href="#acknowledgements">Acknowledgements</a>
+    <a href="#building-from-source">Build</a>
   </p>
 </div>
 
+---
+
 ## Why TiyaMusic
 
-Most YouTube Music desktop apps embed the website inside a hidden Chromium shell. **TiyaMusic** draws its entire interface natively in Rust (`egui`), decodes and processes audio natively (`rodio` / Symphonia / `rusty-opus`), and connects straight to YouTube Music APIs — giving you instant startup, deep charcoal & dark graphite native styling with refined coral-pink accents, Windows 11 Mica/Acrylic backdrops, and minimal memory overhead.
+Most YouTube Music desktop apps embed the website inside a hidden Chromium shell. **TiyaMusic** renders its entire UI natively in Rust (`egui`), decodes and processes audio natively (`rodio` / `symphonia` / `rusty-opus`), and talks directly to YouTube Music APIs — giving you instant startup, deep charcoal & dark graphite native styling, Windows 11 Mica/Acrylic backdrops, dynamic album-art accents, and minimal memory usage (~130 MB while playing).
 
 ## Table of contents
 
-- [Why TiyaMusic](#why-tiyamusic)
+- [What's New](#whats-new)
+- [Project Ecosystem](#project-ecosystem)
 - [Features](#features)
 - [Installation](#installation)
 - [Migration from ytm-rs](#migration-from-ytm-rs)
@@ -38,93 +43,119 @@ Most YouTube Music desktop apps embed the website inside a hidden Chromium shell
 - [License](#license)
 - [Acknowledgements](#acknowledgements)
 
+## What's New
+
+Recent updates across **v1.3.3** and **v1.3.4-beta.1 → v1.3.4-beta.6**:
+
+- **Audio Format Details & Live Signal Pipeline:** Click the codec pill (`OPUS · 48 kHz`) in the bottom player bar to inspect live **Audio Specifications**, **Output & Routing**, and an animated **Audio Pipeline** view with Lucide node icons, dual-comet signal flow, and node bloom highlights.
+- **Customizable Playing Progress Bars:** Pick your preferred playback bar animation in **Settings › Appearance › Progress bar style** — **Wave Crest** (layered translucent wave hills + glowing white-ringed thumb), **Wavy** (Material-Expressive squiggly line), or **Classic** (flat bar).
+- **Dynamic Album-Art Accents & Animated Play Circle:** Player bar controls (progress bar, play/pause circle & orbital ring, volume slider, active dots, codec pill) and Audio Pipeline accents adapt dynamically to the playing track's album artwork.
+- **Stable & Beta Update Channels:** Switch between **Stable** and **Beta** update channels right inside **Settings › About › Updates**.
+- **Complete Download Metadata Tagging:** Multi-format downloads (M4A, MP3, OPUS, FLAC, WAV) enrich and embed **Album**, **Artist**, **Title**, **Cover Art**, and **Synced/Embedded Lyrics**.
+- **Live Listener Counter & Telemetry:** Real-time anonymous listener counts displayed in **Settings › About** and on [tiyamusic.pages.dev](https://tiyamusic.pages.dev), powered by **TiyaMusic Analytics**.
+
+## Project Ecosystem
+
+| Component | Location | Stack | Purpose |
+| --- | --- | --- | --- |
+| **Desktop App** | [`src/`](src/) | Rust, `egui`, `eframe`, `rodio`, `symphonia` | Native Windows, macOS & Linux YouTube Music client |
+| **Android App** | [`android/`](android/) | Kotlin, Jetpack Compose, Material 3, Media3, Rust DSP | Native Android port (`app-debug.apk` & AAB builds) |
+| **Website** | [`website/`](website/) | HTML, CSS, JS (Cloudflare Pages) | Landing page, live stats, downloads & animated custom cursor |
+| **Analytics API & Dashboard** | [`tiyamusic-analytics/`](tiyamusic-analytics/) | Cloudflare Workers, Hono, D1, Durable Objects, React | Privacy-first live session tracking & admin dashboard |
+
 ## Features
 
-**Listening**
+### Listening & Library
 - **Your music feed:** Listen again, Quick picks, personal mixes (My Supermix, Discover Mix, and more), and mood filters.
-- **Explore and search:** New releases, charts, and instant search across songs, albums, artists, and playlists.
+- **Explore & search:** New releases, charts, and instant search across songs, albums, artists, and playlists.
 - **Your library:** Liked songs, saved albums and playlists, history, and uploaded music (upload via **Library › Uploads** or drag-and-drop MP3/M4A/FLAC/OGG/WMA files). Podcasts supported when enabled.
-- **Song lists & Queue:** Drag-and-drop queue and playlist reordering, sidebar playlist pinning, in-list find filter.
+- **Song lists & Queue:** Drag-and-drop queue and playlist reordering, multi-select actions, sidebar playlist pinning, in-list find filter, and playlist CSV export.
 - **Playback:** Queue, song radio, dithered artist-spread shuffle and Smart shuffle, repeat modes, autoplay, sample-accurate gapless playback, crossfade, A-B looping, sleep timer, and Skip silence.
 - **Sound DSP:** Volume normalization glide, 10-band equalizer with presets, pitch-preserving playback speed (`0.5x`–`2.0x`) & transpose (`±12` st), Bauer crossfeed, Mono/balance, `-1 dBFS` peak limiter.
-- **Play on:** Local speakers/headphones (`cpal`) or AirPlay / AirPlay 2 speakers on your network.
+- **Play on:** Local speakers/headphones (`cpal`) or AirPlay / AirPlay 2 & Chromecast speakers on your network.
 - **Sound quality:** Up to 256 kbps Opus with YouTube Premium, or ~130–160 kbps Opus / AAC without it, with `yt-dlp` fallback for age-restricted tracks.
 - **Songs, not music videos:** Automatically substitutes album audio for music videos, with one-click toggle in Now playing + SponsorBlock non-music skip segments.
 - **Recognize song** *(experimental)*: WASAPI loopback audio fingerprinting to identify tracks playing on your PC.
 - **Explicit content controls:** Hide explicit tracks cleanly across lists, queues, and autoplay, plus optional YouTube Restricted Mode.
-- **Offline downloads & File Organization:** Download songs, albums, and playlists in **M4A** (default pass-through), **MP3** (`128`–`320 kbps`), **OPUS** (`128`–`256 kbps`), **FLAC**, or **WAV** with **Settings › Downloads › File Organization** customization (`Artist`, `Artist / Album`, `Album`, or flat folder layouts; dynamic `Track - Title - Artist - Album` naming), full metadata/cover art tagging, embedded lyrics (`USLT`/`SYLT`, Vorbis, iTunes atom), and optional `.lrc`/`.txt` file export.
+- **Offline downloads & File Organization:** Download songs, albums, and playlists in **M4A** (default pass-through), **MP3** (`128`–`320 kbps`), **OPUS** (`128`–`256 kbps`), **FLAC**, or **WAV** with **Settings › Downloads › File Organization** (`Artist`, `Artist / Album`, `Album`, or flat folder layouts; `Track - Title - Artist - Album` naming), full metadata/cover art/album tagging, embedded lyrics (`USLT`/`SYLT`, Vorbis, iTunes atom), and `.lrc`/`.txt` export.
 
-**Lyrics and Visual Identity**
-- **Flagship TiyaMusic theme & 29 more:** Default deep charcoal canvas (`#121317`), dark graphite surfaces, refined coral-pink accent (`#FF5C7C`), clean modern typography (`Inter` & bundled sans-serifs), plus Classic, Fluent, and 27 Better Lyrics community themes.
-- **Word-synced Karaoke lyrics:** Multi-provider cascade (Better Lyrics SSE, Unison, BiniLyrics, Portato, Musixmatch, LRCLib, Legato, YouTube), smooth gradient wipe, romanization, translations, and per-song timing offsets.
+### Lyrics & Visual Identity
+- **Flagship TiyaMusic theme & 29 more:** Deep charcoal canvas, dark graphite surfaces, dynamic album-art or coral-pink accents, clean typography (`Inter` & bundled sans-serifs), plus Classic, Fluent, and 27 Better Lyrics community themes.
+- **Word-synced Karaoke lyrics:** Multi-provider cascade (Better Lyrics SSE, Unison, BiniLyrics, Portato, Musixmatch, LRCLib, Legato, YouTube), smooth gradient wipe, romanization, translations, manual lyrics editing, and per-song timing offsets.
 - **Animated background:** Kawarp GPU shader reacting smoothly to cover art & audio, fullscreen canvas, optional 24-band spectrum visualizer, and Apple Music animated covers.
 - **Dynamic colour overrides:** Pick any accent colour or point `theme.conf` / `accent.txt` at external palette generators (`wallust` / `pywal`).
 
-**Together and Connected**
+### Together & Connected
 - **Listen together (Jam):** Host synced rooms up to 16 listeners via 6-character codes or `tiyamusic://jam/<CODE>` invite links.
 - **Transfer from Spotify:** Import public playlists or private library / Liked Songs with doubtful-match review and resumable checkpoints.
 - **Last.fm, ListenBrainz & Discord:** Offline-queued scrobbling and rich Discord activity presence.
 - **Stream Deck remote:** Opt-in localhost WebSocket API (`127.0.0.1:26540`).
 
-**Windows 10 & Windows 11 Integration**
-- Custom frameless titlebar with Windows 11 Snap Layouts support (`HTMAXBUTTON`).
-- Windows 11 Mica, MicaAlt, and Acrylic backdrops (when using OpenGL).
-- System Media Transport Controls (SMTC), Taskbar Thumbnail Toolbar (`ITaskbarList3`), Windows toast notifications, global media hotkeys, minimize/close to tray, strip & floating pill mini player (`Ctrl+M`), and Picture-in-Picture video mode.
-- Automatic background updates from the TiyaMusic repository (`Settings › About › Updates`).
+### Desktop Integration
+- Custom frameless titlebar with Windows 11 Snap Layouts (`HTMAXBUTTON`) and Mica, MicaAlt, and Acrylic backdrops (OpenGL).
+- System Media Transport Controls (SMTC / MPRIS / MediaPlayer), Taskbar Thumbnail Toolbar (`ITaskbarList3`), toast notifications, global media hotkeys, minimize/close to tray, strip & floating pill mini player (`Ctrl+M`), and Picture-in-Picture video mode.
+- Automatic background updates with **Stable** and **Beta** channel switching (**Settings › About › Updates**).
 
 ## Installation
 
-Installers and portable builds for **Windows 10 and Windows 11 x64** (**v1.2.1**) are published on the [latest release](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1) (see [RELEASE_NOTES.md](RELEASE_NOTES.md)).
+Installers and portable builds for **Windows (x64 & ARM64)**, **macOS (Apple Silicon & Intel)**, and **Linux (x64 & ARM64)** are published on [GitHub Releases](https://github.com/jcksprwx/TiyaMusic/releases):
 
-Once installed, TiyaMusic checks for updates automatically (configurable or switchable to nightly builds in **Settings › About › Updates**). Behind shared networks/VPNs, set `YTM_GITHUB_TOKEN` to a read-only GitHub token to raise the API rate limit from 60 to 5,000 requests/hour.
-
-TiyaMusic sends zero telemetry or crash reporting; see [Privacy](PRIVACY.md) for every external service used.
+- **Latest Stable:** [v1.3.3](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.3.3)
+- **Latest Beta:** [v1.3.4-beta.6](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.3.4-beta.6)
 
 <details open>
-<summary><b>Windows 10 / Windows 11 x64 Installer</b></summary>
+<summary><b>Windows 10 / Windows 11 Installer</b></summary>
 
-1. Download `TiyaMusic-setup-1.2.1.exe` from the [v1.2.1 release](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1).
-2. Run the installer (per-user install by default with no UAC prompt, or choose all-users install).
-3. Installs `TiyaMusic.exe`, registers `tiyamusic://` deep links, creates Start Menu shortcuts, and adds an uninstaller in Windows Settings.
+1. Download `TiyaMusic-setup-<version>.exe` from [GitHub Releases](https://github.com/jcksprwx/TiyaMusic/releases).
+2. Run the installer (per-user install into `\TiyaApps\TiyaMusic` with no UAC prompt by default, or all-users install).
+3. Installs `TiyaMusic.exe`, registers `tiyamusic://` deep links, creates `\TiyaApps\TiyaMusic` Start Menu shortcuts, and adds an uninstaller in Windows Settings.
 
 </details>
 
 <details>
 <summary><b>Windows Portable ZIP</b></summary>
 
-1. Download `TiyaMusic-portable-1.2.1.zip` from the [v1.2.1 release](https://github.com/jcksprwx/TiyaMusic/releases/tag/v1.2.1).
+1. Download `TiyaMusic-portable-<version>.zip` from [GitHub Releases](https://github.com/jcksprwx/TiyaMusic/releases).
 2. Extract anywhere and launch `TiyaMusic.exe`.
 3. While `portable.txt` sits alongside `TiyaMusic.exe`, all settings, caches, and self-updates stay inside the local `data\` folder instead of `%APPDATA%\TiyaMusic`.
 
 </details>
 
+Once installed, TiyaMusic checks for updates automatically (switchable between **Stable** and **Beta** in **Settings › About › Updates**). Behind shared networks/VPNs, set `YTM_GITHUB_TOKEN` to a read-only GitHub token to raise the API rate limit from 60 to 5,000 requests/hour.
+
+TiyaMusic collects no personal listening histories or accounts; see [PRIVACY.md](PRIVACY.md) for every external service used.
+
 ## Migration from ytm-rs
 
 Upgrading from upstream `ytm-rs` preserves your data, settings, offline downloads index, and sign-in sessions automatically:
 
-- **Profile data & settings (`%APPDATA%\ytm-rs\data` -> `%APPDATA%\TiyaMusic\data`):** On first launch in standard mode, TiyaMusic non-destructively copies existing settings (`app.ron`), `downloads.json`, cached lyrics, translations, playlists, and queues into `%APPDATA%\TiyaMusic\data` without deleting or modifying `%APPDATA%\ytm-rs\data`. Your existing `ytm-rs` default theme seamlessly upgrades to TiyaMusic while custom chosen themes stay selected.
-- **Authentication credentials (Windows Credential Manager):** TiyaMusic reads legacy `ytm-rs` credentials (Google session, Spotify `sp_dc`, Last.fm, ListenBrainz, proxy secrets) on first read and promotes them forward into the `tiyamusic` Credential Manager namespace—while leaving legacy entries untouched and respecting explicit sign-out.
-- **Portable installs:** Copy your existing `data\` folder next to `TiyaMusic.exe` and `portable.txt`; portable credentials and settings work immediately.
+- **Profile data & settings (`%APPDATA%\ytm-rs\data` → `%APPDATA%\TiyaMusic\data`):** Non-destructively copies existing settings (`app.ron`), `downloads.json`, cached lyrics, translations, playlists, and queues without deleting `%APPDATA%\ytm-rs\data`.
+- **Authentication credentials (Windows Credential Manager):** Legacy `ytm-rs` credentials (Google session, Spotify `sp_dc`, Last.fm, ListenBrainz, proxy secrets) are promoted forward into the `tiyamusic` namespace.
+- **Portable installs:** Copy your existing `data\` folder next to `TiyaMusic.exe` and `portable.txt`.
 
-See [docs/MIGRATION_STRATEGY.md](docs/MIGRATION_STRATEGY.md) for the complete technical migration & rollback details.
+See [docs/MIGRATION_STRATEGY.md](docs/MIGRATION_STRATEGY.md) for full details.
 
 ## Usage
 
 | To… | Do this |
 | --- | --- |
 | **Sign in** | **Settings › Account › Sign in with Google.** Unlocks your feed, library, likes, and history. |
+| **Inspect Audio & Pipeline** | Click the codec pill (`OPUS · 48 kHz`) in the bottom player bar to open Audio Format Details & Signal Pipeline. |
+| **Change Progress Bar Style** | **Settings › Appearance › Progress bar style** (`Wave Crest`, `Wavy`, or `Classic`). |
+| **Switch Update Channel** | **Settings › About › Updates** to toggle between **Stable** and **Beta**. |
 | **Listen together** | Click **Listen together** in the sidebar, start a jam, and share the 6-character code or `tiyamusic://jam/...` link. |
 | **Transfer from Spotify** | **Settings › Connections › Transfer from Spotify** via public link or Spotify sign-in. |
 | **Upload music** | **Library › Uploads › Upload music**, or drop MP3/M4A/FLAC/OGG/WMA files onto the window. |
-| **Download songs** | Click **Download** on a song, album, playlist, or selection to pick **M4A**, **MP3**, **OPUS**, **FLAC**, or **WAV** + quality, or set defaults in **Settings › Downloads** (`Music\TiyaMusic`). |
+| **Download songs** | Click **Download** on a song, album, playlist, or selection to pick **M4A**, **MP3**, **OPUS**, **FLAC**, or **WAV**. |
 | **Scrobble plays** | Connect Last.fm or paste a ListenBrainz token in **Settings › Connections**. |
-| **Customize theme** | Open **Settings › Themes** (`TiyaMusic` default or 29 other presets). |
+| **Customize theme** | Open **Settings › Appearance** (`TiyaMusic` default or 29 other presets). |
 | **Tune sound** | **Settings › Equalizer**, **Settings › Sound**, and **Settings › Playback**. |
-| **Tune lyrics** | **Settings › Lyrics** configures provider order, translation language, and timing offsets. |
 
 ## Building from source
 
-Install [Rust](https://rustup.rs/) and build for Windows 10/11 x64:
+### Desktop (Rust)
+
+Install [Rust](https://rustup.rs/) and build:
 
 ```powershell
 git clone https://github.com/jcksprwx/TiyaMusic.git
@@ -132,7 +163,11 @@ cd TiyaMusic
 cargo build --release --locked
 ```
 
-Output binary: `target\release\TiyaMusic.exe` *(see [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) for MSVC vs. WinLibs GNU toolchain details and Inno Setup installer packaging)*.
+Output binary: `target\release\TiyaMusic.exe` *(see [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md) for toolchain and Inno Setup installer packaging details)*.
+
+### Android
+
+See [`android/ANDROID_BUILD_GUIDE.md`](android/ANDROID_BUILD_GUIDE.md) for JDK 21, Android SDK 35, Gradle, and Rust `audio-engine` instructions.
 
 ## Notes
 
