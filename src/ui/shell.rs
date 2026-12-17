@@ -2839,7 +2839,7 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         PlayButton::Disc => if theme::light() { theme::text() } else { Color32::WHITE },
         PlayButton::Bare | PlayButton::Ghost => theme::text(),
     };
-    let gear_angle = now as f32 * 1.8;
+    let gear_angle = now as f32 * 0.75;
     if play_anim > 0.01 {
         let base_r = 23.0 * scale;
         let rim_r = base_r + 2.2 * play_anim;
