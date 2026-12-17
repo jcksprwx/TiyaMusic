@@ -537,6 +537,8 @@ impl App {
         }
         self.queue.adopt(s.queue, s.index, s.unshuffled);
         self.queue_list = s.list;
+        self.queue_source = self.queue_list.as_ref().and_then(super::queue::QueueList::target);
+        self.played_title = self.queue_source.clone().zip(s.source_title);
         self.queue.restore_mixed(s.mixed);
         let shown = s.playing_as.clone().unwrap_or_else(|| track.clone());
         self.playing_as = s.playing_as.map(|song| PlayingAs {
@@ -718,6 +720,7 @@ impl App {
             },
             playing_as: self.playing_as().cloned(),
             list: self.queue_list.clone(),
+            source_title: self.queue_source.as_ref().and_then(|s| self.source_label_and_name(s)).map(|(_, name)| name),
         })
         .ok()
     }
