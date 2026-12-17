@@ -1017,7 +1017,7 @@ mod tests {
         use egui::{Color32, Event, Modifiers, PointerButton, Pos2, RawInput, Shape, vec2};
 
         let track = Track { id: "audio".into(), title: "Song".into(), stands_for: Some("video".into()), ..Default::default() };
-        let opts = widgets::RowOpts { number: None, show_album: false, plays_col: false, dur_col: false, current: false, playing: false, accent: Color32::RED, time: 0.0, liked: false, added: None, pick: false, selected: None, remove: None, queue_remove: None, album_artists: false, replays: false, hidden: false, artist_col: false };
+        let opts = widgets::RowOpts { number: None, show_album: false, plays_col: false, dur_w: 0.0, current: false, playing: false, accent: Color32::RED, time: 0.0, liked: false, added: None, pick: false, selected: None, remove: None, queue_remove: None, album_artists: false, replays: false, hidden: false, artist_col: false };
         let look = &crate::preset::active().app.row_look;
         // The neutral rating is only known after the account's reply.
         for (rating, icons) in [

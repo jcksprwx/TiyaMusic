@@ -2259,14 +2259,8 @@ fn candidate_row(
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let mut right = rect.right() - 12.0;
     if let Some(d) = t.duration {
-        ui.painter().text(
-            pos2(right, rect.center().y),
-            Align2::RIGHT_CENTER,
-            format!("{}:{:02}", d / 60, d % 60),
-            theme::regular(13.0),
-            theme::text_dim(),
-        );
-        right -= 52.0;
+        ui.painter().text(pos2(right, rect.center().y), Align2::RIGHT_CENTER, super::fmt_time(d), theme::regular(13.0), theme::text_dim());
+        right -= if d >= 3600 { 66.0 } else { 52.0 };
     }
     right = tag(
         ui,
