@@ -3200,7 +3200,7 @@ fn seek_line(
                 track_r,
                 frac,
                 theme::with_alpha(Color32::WHITE, 0.25),
-                fill,
+                app.art_palette_colors(),
                 thick / 2.0,
                 wave_t,
                 now,

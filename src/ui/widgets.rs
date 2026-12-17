@@ -4999,7 +4999,7 @@ pub fn paint_wavy_progress(
     ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
 }
 
-/// Paints a layered colourful gradient wave-crest progress bar with a glowing white-ringed thumb knob.
+/// Paints a layered colourful gradient wave-crest progress bar using three album-art colours.
 #[allow(clippy::too_many_arguments)]
 pub fn paint_wave_crest_progress(
     ui: &Ui,
@@ -5007,7 +5007,7 @@ pub fn paint_wave_crest_progress(
     line: Rect,
     frac: f32,
     track_color: Color32,
-    fill_color: Color32,
+    palette: [Color32; 3],
     radius: f32,
     wave_t: f32,
     now: f64,
@@ -5017,22 +5017,16 @@ pub fn paint_wave_crest_progress(
     let fill_w = (line.width() * frac).max(0.0);
     let split_x = line.left() + fill_w;
 
-    // Derive a vibrant 3-stop harmonious gradient anchored to the album-art color.
-    let base_hsv = egui::ecolor::Hsva::from(fill_color);
-    let mut h0 = base_hsv;
-    h0.s = h0.s.max(0.68);
-    h0.v = h0.v.max(0.86);
-    let mut h1 = h0;
-    h1.h = (h0.h + 0.08).fract();
-    h1.s = (h0.s + 0.10).min(1.0);
-    h1.v = (h0.v + 0.08).min(1.0);
-    let mut h2 = h0;
-    h2.h = (h0.h + 0.16).fract();
-    h2.s = (h0.s + 0.12).min(1.0);
-    h2.v = 1.0;
-    let c0 = Color32::from(h0);
-    let c1 = Color32::from(h1);
-    let c2 = Color32::from(h2);
+    // Lift saturation/brightness slightly so all three album-art colours pop cleanly on dark bars.
+    let boost = |c: Color32| -> Color32 {
+        let mut hsv = egui::ecolor::Hsva::from(c);
+        if hsv.s > 0.08 {
+            hsv.s = hsv.s.max(0.62);
+        }
+        hsv.v = hsv.v.max(0.84);
+        Color32::from(hsv)
+    };
+    let [c0, c1, c2] = [boost(palette[0]), boost(palette[1]), boost(palette[2])];
     let grad_at = |u: f32| -> Color32 {
         let u = u.clamp(0.0, 1.0);
         if u < 0.5 {
@@ -5044,39 +5038,50 @@ pub fn paint_wave_crest_progress(
 
     ui.painter().rect_filled(line, radius, track_color);
     if fill_w > 0.0 {
-        let bar_steps = ((fill_w / 6.0).ceil() as usize).clamp(8, 64);
-        let mut bar_mesh = egui::Mesh::default();
-        for i in 0..=bar_steps {
-            let u = i as f32 / bar_steps as f32;
-            let x = line.left() + fill_w * u;
-            let col = grad_at(u);
-            let top_idx = bar_mesh.vertices.len() as u32;
-            bar_mesh.vertices.push(egui::epaint::Vertex {
-                pos: pos2(x, line.top()),
-                uv: egui::epaint::WHITE_UV,
-                color: col,
-            });
-            bar_mesh.vertices.push(egui::epaint::Vertex {
-                pos: pos2(x, line.bottom()),
-                uv: egui::epaint::WHITE_UV,
-                color: col,
-            });
-            if i > 0 {
-                let pt = top_idx - 2;
-                let pb = top_idx - 1;
-                bar_mesh.add_triangle(pt, pb, top_idx + 1);
-                bar_mesh.add_triangle(pt, top_idx + 1, top_idx);
-            }
+        let cap_r = (line.height() * 0.5).min(fill_w * 0.5);
+        if cap_r > 0.5 {
+            ui.painter().circle_filled(pos2(line.left() + cap_r, line.center().y), cap_r, c0);
+            ui.painter().circle_filled(pos2(split_x - cap_r, line.center().y), cap_r, grad_at(1.0));
         }
-        ui.painter().add(egui::Shape::mesh(bar_mesh));
+        let body_left = line.left() + cap_r;
+        let body_right = (split_x - cap_r).max(body_left);
+        let body_w = body_right - body_left;
+        if body_w > 0.0 {
+            let bar_steps = ((body_w / 6.0).ceil() as usize).clamp(8, 64);
+            let mut bar_mesh = egui::Mesh::default();
+            for i in 0..=bar_steps {
+                let u_body = i as f32 / bar_steps as f32;
+                let x = body_left + body_w * u_body;
+                let u = ((x - line.left()) / fill_w).clamp(0.0, 1.0);
+                let col = grad_at(u);
+                let top_idx = bar_mesh.vertices.len() as u32;
+                bar_mesh.vertices.push(egui::epaint::Vertex {
+                    pos: pos2(x, line.top()),
+                    uv: egui::epaint::WHITE_UV,
+                    color: col,
+                });
+                bar_mesh.vertices.push(egui::epaint::Vertex {
+                    pos: pos2(x, line.bottom()),
+                    uv: egui::epaint::WHITE_UV,
+                    color: col,
+                });
+                if i > 0 {
+                    let pt = top_idx - 2;
+                    let pb = top_idx - 1;
+                    bar_mesh.add_triangle(pt, pb, top_idx + 1);
+                    bar_mesh.add_triangle(pt, top_idx + 1, top_idx);
+                }
+            }
+            ui.painter().add(egui::Shape::mesh(bar_mesh));
+        }
     }
 
     if wave_t > 0.01 && fill_w > 12.0 {
         let base_y = line.top() + 0.5;
-        let steps = ((fill_w / 1.8).ceil() as usize).clamp(28, 220);
+        let steps = ((fill_w / 1.5).ceil() as usize).clamp(32, 260);
         let phase = now as f32 * 2.4;
 
-        // Three smooth overlapping colourful wave hills rising above the played bar.
+        // Three smooth overlapping colourful wave hills with 1.5 px AA-feathered top edges.
         let layers = [
             (13.5_f32 * wave_t, 0.28_f32, 0.0_f32, 1.15_f32, 0.0_f32, false),
             (10.5_f32 * wave_t, 0.44_f32, 1.6_f32, 1.55_f32, 0.12_f32, false),
@@ -5099,7 +5104,14 @@ pub fn paint_wave_crest_progress(
                 let base_col = grad_at((u + hue_shift).min(1.0));
                 let top_col = theme::with_alpha(theme::lerp_color(base_col, Color32::WHITE, 0.22), (layer_a + 0.18).min(1.0));
                 let bot_col = theme::with_alpha(base_col, layer_a * 0.72);
-                let top_idx = mesh.vertices.len() as u32;
+                let feather_col = Color32::TRANSPARENT;
+                // 3 vertices per column: AA feather outer -> ridge -> base.
+                let idx0 = mesh.vertices.len() as u32;
+                mesh.vertices.push(egui::epaint::Vertex {
+                    pos: pos2(x, pt.y - 1.5),
+                    uv: egui::epaint::WHITE_UV,
+                    color: feather_col,
+                });
                 mesh.vertices.push(egui::epaint::Vertex {
                     pos: pt,
                     uv: egui::epaint::WHITE_UV,
@@ -5111,11 +5123,15 @@ pub fn paint_wave_crest_progress(
                     color: bot_col,
                 });
                 if i > 0 {
-                    let prev_top = top_idx - 2;
-                    let prev_bot = top_idx - 1;
-                    let cur_bot = top_idx + 1;
-                    mesh.add_triangle(prev_top, prev_bot, cur_bot);
-                    mesh.add_triangle(prev_top, cur_bot, top_idx);
+                    let p0 = idx0 - 3;
+                    let p1 = idx0 - 2;
+                    let p2 = idx0 - 1;
+                    // Feather band (transparent -> top_col).
+                    mesh.add_triangle(p0, p1, idx0 + 1);
+                    mesh.add_triangle(p0, idx0 + 1, idx0);
+                    // Main wave body (top_col -> bot_col).
+                    mesh.add_triangle(p1, p2, idx0 + 2);
+                    mesh.add_triangle(p1, idx0 + 2, idx0 + 1);
                 }
             }
             crest_painter.add(egui::Shape::mesh(mesh));

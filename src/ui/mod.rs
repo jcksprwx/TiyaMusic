@@ -978,6 +978,7 @@ pub struct App {
     art_changed: f64,
     art_brightness: f32,
     accent: Color32,
+    art_palette: [Color32; 3],
     /// Selected theme (see `preset.rs`).
     theme_id: String,
     /// Preset whose chrome (glass, corner radius) is installed in the egui style.
@@ -1705,6 +1706,7 @@ impl App {
             art_changed: -10.0,
             art_brightness: 0.0,
             accent: theme::RED,
+            art_palette: [theme::RED, Color32::from_rgb(255, 130, 110), Color32::from_rgb(255, 179, 71)],
             // Dev hook: YTM_THEME=<preset id> tries a theme without saving it.
             // The old "Classic theme" switch is the Classic theme now.
             // Preserve saved themes across migration: legacy "ytm-rs" default upgrades cleanly to TiyaMusic.
@@ -2320,6 +2322,21 @@ impl App {
         }
     }
 
+    /// Three distinct colours derived from the playing track's album art (deepened on light pages).
+    pub(super) fn art_palette_colors(&self) -> [Color32; 3] {
+        let raw = if self.current().is_some() {
+            self.art_palette
+        } else {
+            let b = self.base_accent();
+            [b, b, b]
+        };
+        if theme::light() {
+            raw.map(|c| theme::deepen(c, theme::bg(), 3.0))
+        } else {
+            raw
+        }
+    }
+
     /// Dynamic accent derived from the playing track's album art (deepened on light pages).
     pub(super) fn art_accent_color(&self) -> Color32 {
         let c = if self.current().is_some() {
@@ -2389,6 +2406,7 @@ impl App {
             return;
         };
         self.accent = art.accent;
+        self.art_palette = art.palette;
         self.art_brightness = art.brightness;
         if let Some(bg) = &self.bg {
             bg.set_art(art);

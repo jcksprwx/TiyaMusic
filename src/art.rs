@@ -43,6 +43,8 @@ pub struct Art {
     /// highlights). A greyscale cover gets a neutral grey instead, so the UI never
     /// wears a hue the sleeve doesn't have.
     pub accent: Color32,
+    /// Up to three distinct vibrant colours extracted from the cover for multi-tone UI effects.
+    pub palette: [Color32; 3],
     /// How bright the cover is overall, 0..1.
     pub brightness: f32,
 }
@@ -183,7 +185,16 @@ fn backdrop(mut px: Vec<[f32; 3]>, look: &Look) -> Art {
         px = box_blur(&px, SIZE as usize, 6);
     }
     let rgba = px.iter().flat_map(|p| [linear_to_srgb(p[0]), linear_to_srgb(p[1]), linear_to_srgb(p[2]), 255]).collect();
-    Art { rgba, accent: readable(look.accent), brightness }
+    Art {
+        rgba,
+        accent: readable(look.accent),
+        palette: [
+            readable(look.palette[0]),
+            readable(look.palette[1]),
+            readable(look.palette[2]),
+        ],
+        brightness,
+    }
 }
 
 fn srgb_to_linear(v: f32) -> f32 {
@@ -246,6 +257,7 @@ pub fn from_frame(frame: &egui::ColorImage) -> Option<Art> {
     Some(Art {
         rgba,
         accent: Color32::WHITE,
+        palette: [Color32::WHITE, Color32::from_gray(215), Color32::from_gray(180)],
         brightness,
     })
 }
@@ -374,6 +386,7 @@ mod blur_tests {
 /// keeps a greyscale backdrop.
 struct Look {
     accent: Color32,
+    palette: [Color32; 3],
     colour: f32,
 }
 
@@ -452,11 +465,13 @@ fn analyse(img: &image::RgbImage) -> Look {
         g
     };
     let centred = |&i: &usize| bins[i][3] * 4.0 >= group(i)[3];
-    let vivid = (0..HUE_BINS)
+    let mut ranked: Vec<(usize, [f32; 5])> = (0..HUE_BINS)
         .filter(centred)
-        .map(group)
-        .filter(|g| g[4] / n >= VIVID_SHARE)
-        .max_by(|a, b| a[3].total_cmp(&b[3]));
+        .map(|i| (i, group(i)))
+        .filter(|(_, g)| g[4] / n >= VIVID_SHARE)
+        .collect();
+    ranked.sort_by(|a, b| b.1[3].total_cmp(&a.1[3]));
+    let vivid = ranked.first().map(|(_, g)| *g);
     let accent = if let Some(v) = vivid {
         // A bright vivid area the sleeve really shows: the score-weighted colour of
         // its strongest hue, lifted for the UI. Full strength, whatever the cover's
@@ -486,7 +501,42 @@ fn analyse(img: &image::RgbImage) -> Look {
         }
         c
     };
-    Look { accent, colour }
+    // Pick up to three distinct hue bins (>= 60 deg apart on the 12-bin wheel).
+    let mut picked_bins: Vec<(usize, Color32)> = Vec::with_capacity(3);
+    for (bin_idx, g) in &ranked {
+        let distinct = picked_bins.iter().all(|(prev, _)| {
+            let diff = (*bin_idx as isize - *prev as isize).abs();
+            diff.min(HUE_BINS as isize - diff) >= 2
+        });
+        if distinct {
+            let c = lift(
+                [
+                    g[0] / g[3] * 255.0,
+                    g[1] / g[3] * 255.0,
+                    g[2] / g[3] * 255.0,
+                ],
+                3.5,
+            );
+            picked_bins.push((*bin_idx, c));
+            if picked_bins.len() == 3 {
+                break;
+            }
+        }
+    }
+    let shift_hue = |base: Color32, delta_h: f32, boost_v: f32| -> Color32 {
+        let mut hsv = egui::ecolor::Hsva::from(base);
+        if hsv.s > 0.08 {
+            hsv.h = (hsv.h + delta_h).fract();
+            hsv.s = (hsv.s + 0.08).min(1.0);
+        }
+        hsv.v = (hsv.v + boost_v).clamp(0.45, 1.0);
+        Color32::from(hsv)
+    };
+    let c0 = picked_bins.first().map_or(accent, |(_, c)| *c);
+    let c1 = picked_bins.get(1).map_or_else(|| shift_hue(c0, 0.09, 0.06), |(_, c)| *c);
+    let c2 = picked_bins.get(2).map_or_else(|| shift_hue(c0, 0.18, 0.10), |(_, c)| *c);
+    let palette = [c0, c1, c2];
+    Look { accent, palette, colour }
 }
 
 /// Which of [`HUE_BINS`] equal hue sectors a pixel with chroma (`max > min`) falls in.
@@ -542,6 +592,11 @@ pub fn idle() -> Art {
     Art {
         rgba,
         accent: crate::theme::RED,
+        palette: [
+            crate::theme::RED,
+            Color32::from_rgb(255, 130, 110),
+            Color32::from_rgb(255, 179, 71),
+        ],
         brightness: 0.0,
     }
 }

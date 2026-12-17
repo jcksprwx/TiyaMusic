@@ -2235,13 +2235,18 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         match app.progress_bar_style {
             super::ProgressBarStyle::WaveCrest => {
                 let crest_over = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Middle, ui.scope_id().with("seek-knob")));
+                let pal = if look.chrome.progress_color == "white" {
+                    [theme::text(); 3]
+                } else {
+                    app.art_palette_colors()
+                };
                 widgets::paint_wave_crest_progress(
                     ui,
                     &crest_over,
                     line,
                     frac,
                     theme::glass(chrome.progress_track),
-                    progress_color,
+                    pal,
                     progress_r,
                     wave_t,
                     now,
