@@ -197,6 +197,23 @@ impl App {
             }
             return;
         }
+        if let Some(Dialog::ConfirmSource(source)) = &self.dialog {
+            let body = crate::tr!("dialog-add-source-body", name = source.name.as_str(), host = source.host());
+            match question(ctx, crate::tr!("dialog-add-source-title"), &body, crate::tr!("dialog-add-source"), self.accent_color()) {
+                Some(true) => {
+                    if let Some(Dialog::ConfirmSource(source)) = self.dialog.take() {
+                        super::pages::add_source(self, source);
+                    }
+                }
+                // Not added: the address isn't left in the field to be added by mistake.
+                Some(false) => {
+                    self.dialog = None;
+                    self.source_url.clear();
+                }
+                None => {}
+            }
+            return;
+        }
         if let Some(Dialog::ConfirmDelete { id, title }) = &self.dialog {
             let (id, title) = (id.clone(), title.clone());
             let body = crate::tr!("dialog-delete-playlist-body", title = title.as_str());
@@ -289,6 +306,7 @@ impl App {
             Dialog::ConfirmClearCache => crate::tr!("settings-clear-cache"),
             Dialog::DownloadFormat { .. } => crate::tr!("dialog-download-format-title"),
             Dialog::ConfirmDownload { .. } => crate::tr!("settings-download"),
+            Dialog::ConfirmSource(_) => crate::tr!("dialog-add-source"),
             Dialog::ConfirmAddDuplicates { .. } => crate::tr!("dialog-add-duplicates-title"),
             Dialog::Collaborate { .. } => crate::tr!("ui-collaborate"),
             Dialog::SongInfo { .. } => crate::tr!("ui-song-info"),
@@ -323,6 +341,7 @@ impl App {
                 Dialog::ConfirmDelete { .. }
                 | Dialog::ConfirmDeleteUpload { .. }
                 | Dialog::ConfirmClearCache
+                | Dialog::ConfirmSource(_)
                 | Dialog::AlbumCover(_) => 6,
             },
         ));
@@ -836,6 +855,7 @@ impl App {
                             | Dialog::ConfirmDelete { .. }
                             | Dialog::ConfirmDeleteUpload { .. }
                             | Dialog::ConfirmClearCache
+                            | Dialog::ConfirmSource(_)
                             | Dialog::AlbumCover(_) => unreachable!("drawn on their own, above"),
                         }
                     });
@@ -1910,6 +1930,33 @@ fn download_confirmation(
                 })
                 .inner
         });
+    let (ok, cancel) = modal.inner;
+    if ok {
+        Some(true)
+    } else if cancel || modal.should_close() {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// A question that isn't about deleting anything, as a modal card with its answer in the
+/// accent: Some(true) yes, Some(false) cancel, None still open.
+fn question(ctx: &egui::Context, heading: &str, body: &str, label: &str, accent: Color32) -> Option<bool> {
+    let id = egui::Id::unique("confirm-question");
+    widgets::modal_extras(ctx, id);
+    let modal = egui::Modal::new(id).frame(notes::surface()).backdrop_color(theme::shade(0.55)).show(ctx, |ui| {
+        ui.set_width(440.0_f32.min(ctx.content_rect().width() - 48.0));
+        egui::Frame::new().inner_margin(egui::Margin { left: 26, right: 26, top: 24, bottom: 22 }).show(ui, |ui| {
+            ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
+            ui.label(egui::RichText::new(heading).font(theme::bold(22.0)).color(theme::text()));
+            ui.add_space(18.0);
+            ui.add(egui::Label::new(egui::RichText::new(body).font(theme::regular(14.0)).color(theme::text_dim())).wrap().selectable(true));
+            ui.add_space(22.0);
+            let (ok, _, cancel) = dialog_buttons(ui, label, None, true, accent);
+            (ok, cancel)
+        }).inner
+    });
     let (ok, cancel) = modal.inner;
     if ok {
         Some(true)

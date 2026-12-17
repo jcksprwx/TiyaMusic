@@ -31,7 +31,7 @@ pub const KEYS: &[&str] = &[
     // Downloads
     "download_liked", "keep_downloaded_playlists", "kept_cleanup", "download_folder_per_list", "download_folder_per_artist", "download_lyrics", "download_format", "download_quality",
     "download_org_subfolders", "download_subfolder_mode", "download_track_number", "download_album_name",
-    "download_artist_name", "download_embed_lyrics", "download_separate_lyrics", "download_separate_lyrics_format",
+    "download_artist_name", "download_embed_lyrics", "download_separate_lyrics", "download_separate_lyrics_format", "sources_downloads",
     // Storage
     "audio_cache", "audio_cache_gb",
     // Look

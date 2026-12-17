@@ -1486,7 +1486,7 @@ fn base_title(s: &str) -> String {
 
 /// Lowercase letters and digits, with accents dropped ("RŮDE" is "rude") and full-width
 /// forms made plain. Japanese voicing marks stay: they change the word.
-fn norm(s: &str) -> String {
+pub(crate) fn norm(s: &str) -> String {
     use unicode_normalization::UnicodeNormalization;
     s.replace('&', "and")
         .nfkd()
@@ -1496,23 +1496,8 @@ fn norm(s: &str) -> String {
 }
 
 /// Versions that aren't the original recording unless the Spotify title says so.
-const VARIANTS: &[&str] = &[
-    "remix",
-    "edit",
-    "mix",
-    "live",
-    "karaoke",
-    "instrumental",
-    "cover",
-    "sped up",
-    "slowed",
-    "acoustic",
-    "version",
-    "made famous",
-    "originally performed",
-    "in the style of",
-    "tribute",
-    "tv size",
+pub(crate) const VARIANTS: &[&str] = &[
+    "remix", "edit", "mix", "live", "karaoke", "instrumental", "cover", "sped up", "slowed", "acoustic", "version", "made famous", "originally performed", "in the style of", "tribute", "tv size",
 ];
 
 fn score(hit: &YtTrack, t: &Track) -> i32 {
