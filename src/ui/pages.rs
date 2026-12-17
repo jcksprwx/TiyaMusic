@@ -4197,6 +4197,7 @@ fn settings_storage(app: &mut App, ui: &mut Ui) {
                 });
             });
         });
+        super::sing::storage_row(app, ui);
     });
 }
 

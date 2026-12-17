@@ -63,6 +63,7 @@ mod scrobble_store;
 #[cfg(test)]
 mod scrobble_tests;
 mod shader;
+mod sing;
 mod sources;
 mod sponsorblock;
 mod stream;
@@ -108,6 +109,8 @@ fn main() -> eframe::Result {
             unsafe { libc::mallopt(libc::M_MMAP_THRESHOLD, 128 * 1024) };
         }
     }
+    // Sing's worker (a copy of the app, started by Sing): it never returns.
+    sing::worker::run_if_asked();
     // The updater's helper, run from its copy in the updates folder.
     if update::apply_main() {
         return Ok(());

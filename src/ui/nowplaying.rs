@@ -818,11 +818,28 @@ fn header_extras(
         })
     });
     if lyr.inner.clicked() {
-        app.np_tab = if app.np_tab == NpTab::Lyrics {
-            NpTab::Art
-        } else {
-            NpTab::Lyrics
-        };
+        app.np_tab = if app.np_tab == NpTab::Lyrics { NpTab::Art } else { NpTab::Lyrics };
+    }
+    // Sing, left of Lyrics: songs with lyrics or not.
+    focused |= super::sing::chip(app, ui, compact);
+    // Leftmost, and quieter than the tabs: what the audio playing is. A click opens Song info.
+    // Left out where the window is too narrow for it beside the Song/Video switch (Song
+    // info's Audio row still says it). The layout is where everything ends up slid out,
+    // so this doesn't change as they slide.
+    let heard = app.playing_track().cloned();
+    let space = if compact { 2.0 } else { 6.0 };
+    if let Some(t) = heard
+        && let Some(info) = app.stream_info_for(&t.id)
+        && let Some(label) = info.short()
+        && pill_fits(Rect::from_x_y_ranges((ui.cursor().right() - space - quality_pill_size(ui, &label, compact).x)..=ui.cursor().right() - space, ui.max_rect().y_range()), switch_at)
+    {
+        ui.add_space(space);
+        let details = [info.full(), Some(info.origin_label())].into_iter().flatten().collect::<Vec<_>>().join("\n");
+        let pill = quality_pill(ui, &label, compact).on_hover_text(format!("{details}\n{}", crate::tr!("ui-audio-more")));
+        if pill.clicked() {
+            app.actions.push(Action::SongInfo(t));
+        }
+        focused |= pill.has_focus();
     }
     focused |= up.has_focus()
         || rel.has_focus()
