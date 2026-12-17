@@ -2826,44 +2826,42 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     let ph = theme::anim_bool(ui.ctx(), presp.id.with("h"), presp.hovered(), 0.15);
     let controls = &app.look().app.controls;
     let play_anim = theme::anim_bool(ui.ctx(), "bar-play-circle-anim", playing, 0.25);
-    let breathe = if presp.is_pointer_button_down_on() {
-        1.0
-    } else {
-        1.0 + 0.025 * (now as f32 * 3.2).sin() * play_anim
-    };
-    let scale = play_size * breathe * if presp.is_pointer_button_down_on() { 0.92 } else { 1.0 + (controls.play_hover_scale - 1.0) * ph };
+    let scale = play_size * if presp.is_pointer_button_down_on() { 0.92 } else { 1.0 + (controls.play_hover_scale - 1.0) * ph };
     use crate::preset::PlayButton;
     let kind = if app.look().app.accent_controls || app.accent_controls { PlayButton::Accent } else { app.look().chrome.play_button };
     let ring_col = match kind {
-        PlayButton::Accent => app.accent_color(),
+        PlayButton::Accent => app.art_accent_color(),
         PlayButton::Disc => if theme::light() { theme::text() } else { Color32::WHITE },
         PlayButton::Bare | PlayButton::Ghost => theme::text(),
     };
+    let gear_angle = now as f32 * 1.8;
     if play_anim > 0.01 {
         let base_r = 23.0 * scale;
-        // Two staggered outward pulse rings while playing.
-        for k in 0..2 {
-            let p = ((now as f32 * 0.65) + k as f32 * 0.5).fract();
-            let r = base_r + p * 9.0;
-            let a = (1.0 - p).powi(2) * 0.34 * play_anim;
-            ui.painter().circle_stroke(center, r, egui::Stroke::new(1.5, theme::with_alpha(ring_col, a)));
+        let rim_r = base_r + 2.2 * play_anim;
+        let tooth_outer = base_r + 5.6 * play_anim;
+        let tooth_inner = base_r - 1.0;
+        let gear_col = theme::with_alpha(ring_col, 0.85 * play_anim);
+        // Traditional cassette gear outer sprocket teeth (8 cogs).
+        const TEETH: usize = 8;
+        let half_tooth = 0.16_f32;
+        for i in 0..TEETH {
+            let a = gear_angle + (i as f32 / TEETH as f32) * std::f32::consts::TAU;
+            let a0 = a - half_tooth;
+            let a1 = a + half_tooth;
+            let pts = vec![
+                center + vec2(a0.cos(), a0.sin()) * tooth_inner,
+                center + vec2((a0 + 0.04).cos(), (a0 + 0.04).sin()) * tooth_outer,
+                center + vec2((a1 - 0.04).cos(), (a1 - 0.04).sin()) * tooth_outer,
+                center + vec2(a1.cos(), a1.sin()) * tooth_inner,
+            ];
+            ui.painter().add(egui::Shape::convex_polygon(pts, gear_col, egui::Stroke::NONE));
         }
-        // Rotating orbital arc around the play circle.
-        let arc_r = base_r + 2.6;
-        let start_a = now as f32 * 2.4;
-        let sweep = 1.65_f32;
-        let steps = 18;
-        let pts: Vec<Pos2> = (0..=steps)
-            .map(|i| {
-                let a = start_a + sweep * (i as f32 / steps as f32);
-                center + vec2(a.cos(), a.sin()) * arc_r
-            })
-            .collect();
-        ui.painter().add(egui::Shape::line(
-            pts,
-            egui::Stroke::new(2.0, theme::with_alpha(ring_col, 0.72 * play_anim)),
-        ));
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(33));
+        ui.painter().circle_stroke(
+            center,
+            rim_r,
+            egui::Stroke::new(1.6, theme::with_alpha(ring_col, 0.55 * play_anim)),
+        );
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(16));
     }
     let glyph = match kind {
         PlayButton::Disc => {
@@ -2886,6 +2884,21 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             theme::on_fill(a)
         }
     };
+    if play_anim > 0.01 {
+        // Inner cassette spool ring & 6 radial reel teeth spinning behind the pause glyph.
+        let hub_r = 16.5 * scale;
+        let spoke_in = 11.2 * scale;
+        let reel_col = theme::with_alpha(glyph, 0.24 * play_anim);
+        ui.painter().circle_stroke(center, hub_r, egui::Stroke::new(1.4, reel_col));
+        for i in 0..6 {
+            let a = gear_angle + (i as f32 / 6.0) * std::f32::consts::TAU;
+            let dir = vec2(a.cos(), a.sin());
+            ui.painter().line_segment(
+                [center + dir * spoke_in, center + dir * hub_r],
+                egui::Stroke::new(2.4, reel_col),
+            );
+        }
+    }
     let morph = theme::anim_bool(ui.ctx(), "play-morph", playing || app.buffering, 0.18);
     if app.buffering {
         let a = now as f32 * 6.0;
