@@ -1224,6 +1224,7 @@ impl KeptDownload {
 pub const LARGE_DOWNLOAD: usize = 100;
 
 /// Stage of an individual download in flight.
+#[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum DownloadPhase {
     #[default]
@@ -4373,7 +4374,6 @@ impl Backend {
             tries += 1;
             let (source, s) = self.resolve(&t.id, if opus { Want::Opus } else { Want::Aac }, &|| false).await?;
             log::info!("download {}: {} bytes from {source:?}", t.id, s.size);
-            anyhow::ensure!(!opus || s.opus || !crate::downloads::opus_only(), "this song has no Opus stream, and downloads are set to skip it");
             anyhow::ensure!(s.starts.is_none(), "downloads need the file stream");
             anyhow::ensure!(
                 !matches!(s.media, stream::Media::Feed(_)),

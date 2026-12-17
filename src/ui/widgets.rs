@@ -3823,7 +3823,8 @@ fn scroll_strip<R>(
         ctx.data_mut(|d| {
             d.remove::<f32>(target_id);
             d.remove::<f32>(coast_id);
-    });
+        });
+    };
     let mut reached_end = false;
     // Where the arrows send it, and apart from that where a flick coasts to: the arrows
     // page on from where it is now, not from where a flick would have stopped.
@@ -5424,6 +5425,9 @@ pub fn paint_wave_crest_progress(
         crest_painter.circle_filled(knob, 9.2, theme::with_alpha(c1, 0.42));
         crest_painter.circle_filled(knob, 7.0, Color32::WHITE);
         crest_painter.circle_filled(knob, 4.8, c2);
+    }
+}
+
 #[cfg(test)]
 mod double_click_tests {
     use egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, vec2};

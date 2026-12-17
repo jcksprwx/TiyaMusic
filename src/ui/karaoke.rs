@@ -2950,6 +2950,7 @@ impl View {
                         };
                         // Unsung words' alpha hides a decoration only on lines not being sung.
                         let a = e * opacity * if on { 1.0 } else { (dim / 0.05).min(1.0) };
+                        let dxf = Xf { content: xf.content + vec2(0.0, (1.0 - e) * 0.4 * font_size), ..xf };
                         if d.pill {
                             let r = dxf.rect(d.rect);
                             let radius = (d.radius * scale).min(255.0) as u8;

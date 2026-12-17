@@ -1501,7 +1501,7 @@ impl Output {
         let device_name = device
             .description()
             .ok()
-            .map(|d| d.extended().first().cloned().unwrap_or_else(|| d.name().to_owned()))
+            .map(|d| d.extended().next().map(str::to_owned).unwrap_or_else(|| d.name().to_owned()))
             .unwrap_or_else(|| "System Default".to_owned());
         // One that plays on is only logged, and not each time: a buffer can come late many
         // times a second.

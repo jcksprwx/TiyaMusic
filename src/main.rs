@@ -10,6 +10,7 @@ mod autostart;
 mod chromecast;
 mod rtss;
 mod art;
+mod quality;
 mod audio;
 mod awake;
 mod backdrop;
