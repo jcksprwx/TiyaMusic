@@ -207,7 +207,7 @@ settings-playback-speed-jam-note = Back to normal while you're in a jam, so ever
 ## Sources: audio sources the listener adds themselves, asked for a song before YouTube Music. ytm-rs comes with none.
 
 settings-sources = Sources
-settings-sources-empty = Add an audio source of your own, and songs play from it when it has them. ytm-rs doesn't provide any sources.
+settings-sources-empty = Add an audio source of your own, and songs play from it when it has them. TiyaMusic doesn't provide any sources.
 settings-sources-note = Asked in this order, before YouTube Music. Changes apply from the next song.
 settings-sources-downloads = Download from sources
 settings-sources-downloads-desc = Songs you download come from your sources when they have them. The original file is kept unless downloads are set to MP3. Lossless files can be ten times the size or more, including songs downloaded automatically.
@@ -223,7 +223,7 @@ settings-source-insecure = Use an https:// address. Plain http:// only works on 
 settings-source-unreachable = Couldn't connect to that address. It may be down, or blocked by your network or internet provider.
 settings-source-not-a-source = That address didn't answer as a source does.
 settings-source-no-search = That source can't look up songs, so it can't be used.
-settings-source-declined = This source doesn't accept requests from ytm-rs.
+settings-source-declined = This source doesn't accept requests from TiyaMusic.
 settings-source-already-added = That source is already in your list.
 settings-source-save-failed = Couldn't save your sources: { $error }
 
