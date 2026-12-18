@@ -5350,8 +5350,67 @@ fn settings_sign_off(app: &mut App, ui: &mut Ui) {
 
 /// Settings › Network: the stream fallback, proxy, and connection test.
 fn network(app: &mut App, ui: &mut Ui) {
+    use crate::backend::PlaybackClient;
     use crate::proxy::{self, Setting};
     const HIGHLIGHT_SECS: f64 = 3.0;
+
+    let mut picked_client = None;
+    setting_row(
+        ui,
+        "Playback client",
+        Some("Which YouTube client TiyaMusic tries first for audio streams. Falls back automatically if a track needs another client."),
+        |ui| {
+            let btn = dropdown_button(ui, app.playback_client.label(), 220.0, "Playback client");
+            widgets::menu_popup(&btn).show(|ui| {
+                widgets::menu_body(ui, 220.0);
+                for c in PlaybackClient::ALL {
+                    if option_row(ui, c.label(), c == app.playback_client).clicked() {
+                        picked_client = Some(c);
+                        ui.close();
+                    }
+                }
+            });
+        },
+    );
+    if let Some(c) = picked_client {
+        app.playback_client = c;
+        app.backend.set_playback_client(c);
+    }
+    divider(ui);
+
+    let (ytdlp_ver, ytdlp_src) = crate::ytdlp::detected_info(app.backend.data_dir());
+    let ytdlp_desc = match ytdlp_ver {
+        Some(v) => format!("Detected yt-dlp {v} ({ytdlp_src})"),
+        None => format!("yt-dlp ({ytdlp_src})"),
+    };
+    setting_row(ui, "yt-dlp path", Some(&ytdlp_desc), |ui| {
+        let resp = ui.add_sized(
+            vec2(220.0, 34.0),
+            egui::TextEdit::singleline(&mut app.ytdlp_path)
+                .hint_text("yt-dlp (auto / PATH)")
+                .font(theme::regular(13.0)),
+        );
+        if resp.changed() {
+            crate::ytdlp::set_custom_path(Some(&app.ytdlp_path));
+        }
+    });
+    divider(ui);
+
+    let mut ipv4 = proxy::ipv4_only();
+    setting_row(
+        ui,
+        "Use IPv4 only",
+        Some("Force IPv4 for new requests. Turn this off if YouTube flags your IPv4 connection."),
+        |ui| {
+            if toggle(ui, &mut ipv4, "Use IPv4 only").changed()
+                && let Err(e) = proxy::save_ipv4_only(app.backend.data_dir(), ipv4)
+            {
+                log::warn!("ipv4_only save: {e:#}");
+            }
+        },
+    );
+    divider(ui);
+
     let label = tr!("settings-backup-stream");
     setting_row(ui, label, Some(tr!("settings-backup-stream-desc")), |ui| {
         let response = toggle(ui, &mut app.backup_stream, label);
@@ -5479,6 +5538,40 @@ fn network(app: &mut App, ui: &mut Ui) {
                     Err(e) => (false, tr!("settings-test-failed", error = format!("{e:#}"))),
                 };
                 *slot.lock().unwrap() = Some(Some(out));
+                b.wake();
+            });
+        }
+    });
+    divider(ui);
+
+    let updating = app.ytdlp_updating.load(std::sync::atomic::Ordering::Relaxed);
+    let update_res = app.ytdlp_update.lock().unwrap().clone();
+    let update_desc = if updating {
+        Some("Downloading latest yt-dlp...".to_owned())
+    } else {
+        match update_res {
+            Some(Ok(v)) => Some(format!("Updated to yt-dlp {v}")),
+            Some(Err(e)) => Some(format!("Update failed: {e}")),
+            None => None,
+        }
+    };
+    setting_row(ui, "Update yt-dlp", update_desc.as_deref(), |ui| {
+        if updating {
+            widgets::loader(ui);
+        } else if pill(ui, "Update", Some(icon::DOWNLOAD), false).clicked() {
+            let b = app.backend.clone();
+            let flag = app.ytdlp_updating.clone();
+            let slot = app.ytdlp_update.clone();
+            let dir = app.backend.data_dir().to_path_buf();
+            flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            *slot.lock().unwrap() = None;
+            app.backend.spawn(async move {
+                let http = crate::proxy::http();
+                let res = crate::ytdlp::force_update(&http, &dir)
+                    .await
+                    .map_err(|e| format!("{e:#}"));
+                *slot.lock().unwrap() = Some(res);
+                flag.store(false, std::sync::atomic::Ordering::Relaxed);
                 b.wake();
             });
         }

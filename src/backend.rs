@@ -1636,6 +1636,83 @@ async fn load_new_playlist<T, F: std::future::Future<Output = anyhow::Result<T>>
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum PlaybackClient {
+    #[default]
+    Auto,
+    VisionOs,
+    VisionOsHls,
+    IosProducer,
+    WebMusic,
+    YtDlp,
+}
+
+impl PlaybackClient {
+    pub const ALL: [Self; 6] = [
+        Self::Auto,
+        Self::VisionOs,
+        Self::VisionOsHls,
+        Self::IosProducer,
+        Self::WebMusic,
+        Self::YtDlp,
+    ];
+
+    pub fn from_key(k: &str) -> Self {
+        match k {
+            "visionos" => Self::VisionOs,
+            "visionos_hls" => Self::VisionOsHls,
+            "ios_producer" => Self::IosProducer,
+            "webmusic" => Self::WebMusic,
+            "ytdlp" => Self::YtDlp,
+            _ => Self::Auto,
+        }
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::VisionOs => "visionos",
+            Self::VisionOsHls => "visionos_hls",
+            Self::IosProducer => "ios_producer",
+            Self::WebMusic => "webmusic",
+            Self::YtDlp => "ytdlp",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Auto => "Auto (recommended)",
+            Self::VisionOs => "visionOS",
+            Self::VisionOsHls => "visionOS HLS",
+            Self::IosProducer => "iOS Producer",
+            Self::WebMusic => "Web Music (signed-in)",
+            Self::YtDlp => "yt-dlp",
+        }
+    }
+
+    fn as_u8(self) -> u8 {
+        match self {
+            Self::Auto => 0,
+            Self::VisionOs => 1,
+            Self::VisionOsHls => 2,
+            Self::IosProducer => 3,
+            Self::WebMusic => 4,
+            Self::YtDlp => 5,
+        }
+    }
+
+    fn from_u8(v: u8) -> Self {
+        match v {
+            1 => Self::VisionOs,
+            2 => Self::VisionOsHls,
+            3 => Self::IosProducer,
+            4 => Self::WebMusic,
+            5 => Self::YtDlp,
+            _ => Self::Auto,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Backend {
     rt: Arc<Runtime>,
@@ -1665,6 +1742,7 @@ pub struct Backend {
     /// Songs written to it this session, to trim it every so often.
     audio_cache_writes: Arc<std::sync::atomic::AtomicUsize>,
     backup_stream: Arc<std::sync::atomic::AtomicBool>,
+    playback_client: Arc<std::sync::atomic::AtomicU8>,
     /// Explicit songs are hidden: a music video's song version has to be clean.
     clean: Arc<std::sync::atomic::AtomicBool>,
     /// The visionOS player's file URLs were refused past 1 MiB this session (YouTube
@@ -1706,7 +1784,7 @@ impl Backend {
         {
             log::warn!("proxy relay: {e:#}");
         }
-        let backend = Self { rt: Arc::new(rt), api, tx, audio, wake, prefetched: Default::default(), staged: Default::default(), current: Default::default(), data_dir, lyrics, translate, jsc, premium: Arc::new(tokio::sync::Mutex::new(Err(None))), hq: Default::default(), audio_cache: Default::default(), audio_cache_writes: Default::default(), backup_stream: Default::default(), clean: Default::default(), visionos_hls: Default::default(), refusals: Default::default(), songs: Default::default(), batch: Default::default(), new_playlists: Default::default() };
+        let backend = Self { rt: Arc::new(rt), api, tx, audio, wake, prefetched: Default::default(), staged: Default::default(), current: Default::default(), data_dir, lyrics, translate, jsc, premium: Arc::new(tokio::sync::Mutex::new(Err(None))), hq: Default::default(), audio_cache: Default::default(), audio_cache_writes: Default::default(), backup_stream: Default::default(), playback_client: Default::default(), clean: Default::default(), visionos_hls: Default::default(), refusals: Default::default(), songs: Default::default(), batch: Default::default(), new_playlists: Default::default() };
         backend.keep_signed_in();
         Ok(backend)
     }
@@ -3678,10 +3756,16 @@ impl Backend {
                 };
                 let bitrate_kbps = (shared2.total > 0 && shared2.duration_ms > 0)
                     .then(|| ((shared2.total * 8) / shared2.duration_ms) as u32);
+                let client = if local_ext.is_some() {
+                    "Local Download"
+                } else {
+                    shared2.client().unwrap_or("Audio Cache")
+                };
                 audio.status.set_source_pipeline(
                     codec,
                     dec_name,
                     provider,
+                    client,
                     bitrate_kbps,
                     src_rate,
                     src_ch,
@@ -4182,6 +4266,7 @@ impl Backend {
             ),
         }
         let shared = s.buffer(prefetch);
+        shared.set_client(source.label());
         if source == Source::YtDlpAfterBotCheck {
             shared.mark_after_bot_check();
         }
@@ -4762,6 +4847,48 @@ impl Backend {
     /// 774 at ~256 kbps, else 251); a download takes the format it's saved in.
     async fn resolve(&self, video_id: &str, want: Want, cancel: ytdlp::Cancel<'_>) -> anyhow::Result<(Source, ResolvedStream)> {
         let best = want != Want::Play;
+        if !best {
+            let preferred = PlaybackClient::from_u8(self.playback_client.load(Ordering::Relaxed));
+            match preferred {
+                PlaybackClient::Auto => {}
+                PlaybackClient::VisionOs => {
+                    if !self.refused(video_id, Source::VisionOs)
+                        && let Ok(s) = self.resolve_from(Source::VisionOs, video_id, want, cancel).await
+                    {
+                        return Ok((Source::VisionOs, s));
+                    }
+                }
+                PlaybackClient::VisionOsHls => {
+                    if !self.refused(video_id, Source::VisionOsHls)
+                        && let Ok(s) = self.resolve_from(Source::VisionOsHls, video_id, Want::Aac, cancel).await
+                    {
+                        return Ok((Source::VisionOsHls, s));
+                    }
+                }
+                PlaybackClient::IosProducer => {
+                    if !self.refused(video_id, Source::IosProducer)
+                        && let Ok(s) = self.resolve_from(Source::IosProducer, video_id, Want::Aac, cancel).await
+                    {
+                        return Ok((Source::IosProducer, s));
+                    }
+                }
+                PlaybackClient::WebMusic => {
+                    if self.api.account().is_some()
+                        && !self.refused(video_id, Source::WebMusic)
+                        && let Ok(s) = self.resolve_from(Source::WebMusic, video_id, want, cancel).await
+                    {
+                        return Ok((Source::WebMusic, s));
+                    }
+                }
+                PlaybackClient::YtDlp => {
+                    if !self.refused(video_id, Source::YtDlp)
+                        && let Ok(s) = self.resolve_from(Source::YtDlp, video_id, want, cancel).await
+                    {
+                        return Ok((Source::YtDlp, s));
+                    }
+                }
+            }
+        }
         let hq = best || self.hq.load(Ordering::Relaxed);
         if best
             && !self.jsc.ready()
@@ -5167,6 +5294,16 @@ impl Backend {
         }
     }
 
+    pub fn set_playback_client(&self, c: PlaybackClient) {
+        let mut prefetched = self.prefetched.lock().unwrap();
+        let v = c.as_u8();
+        if self.playback_client.swap(v, Ordering::Relaxed) != v {
+            let next = prefetched.take();
+            drop(prefetched);
+            self.drop_next(next);
+        }
+    }
+
     /// The next song's stream, fetched ahead and staged, goes: it's opened again when due.
     fn drop_next(&self, prefetched: Option<(String, Arc<Shared>)>) {
         if let Some((_, stream)) = prefetched {
@@ -5285,6 +5422,20 @@ enum Source {
     YtDlp,
     YtDlpAfterBotCheck,
     SafariHls,
+}
+
+impl Source {
+    fn label(self) -> &'static str {
+        match self {
+            Self::VisionOs => "visionOS",
+            Self::VisionOsHls => "visionOS HLS",
+            Self::IosProducer => "iOS Producer",
+            Self::WebMusic => "Web Music",
+            Self::Feed => "Podcast Feed",
+            Self::YtDlp | Self::YtDlpAfterBotCheck => "yt-dlp",
+            Self::SafariHls => "Safari HLS",
+        }
+    }
 }
 
 /// The signed-in players a song visionOS can't play tries in turn: Premium's web player,

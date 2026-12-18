@@ -112,6 +112,7 @@ pub struct AudioPipelineInfo {
     pub codec: String,
     pub decoder: String,
     pub provider: String,
+    pub client: String,
     pub bitrate_kbps: Option<u32>,
     pub source_rate: u32,
     pub source_channels: u16,
@@ -228,11 +229,13 @@ impl AudioStatus {
         self.pipeline.lock().unwrap().clone()
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn set_source_pipeline(
         &self,
         codec: &str,
         decoder: &str,
         provider: &str,
+        client: &str,
         bitrate_kbps: Option<u32>,
         source_rate: u32,
         source_channels: u16,
@@ -241,6 +244,7 @@ impl AudioStatus {
         p.codec = codec.to_owned();
         p.decoder = decoder.to_owned();
         p.provider = provider.to_owned();
+        p.client = client.to_owned();
         p.bitrate_kbps = bitrate_kbps;
         p.source_rate = source_rate;
         p.source_channels = source_channels;

@@ -173,6 +173,8 @@ pub struct Shared {
     refusal_told: std::sync::atomic::AtomicBool,
     /// What the audio is and where it came from, for audio cache & Song info.
     info: std::sync::OnceLock<crate::quality::StreamInfo>,
+    /// Playback client / source label that resolved this stream (e.g. "visionOS").
+    client: std::sync::OnceLock<&'static str>,
 }
 
 impl Shared {
@@ -278,7 +280,16 @@ impl Shared {
             on_refused: Mutex::new(None),
             refusal_told: std::sync::atomic::AtomicBool::new(false),
             info: std::sync::OnceLock::new(),
+            client: std::sync::OnceLock::new(),
         })
+    }
+
+    pub fn set_client(&self, client: &'static str) {
+        let _ = self.client.set(client);
+    }
+
+    pub fn client(&self) -> Option<&'static str> {
+        self.client.get().copied()
     }
 
     /// Says what the audio is, once.

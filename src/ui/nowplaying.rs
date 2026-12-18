@@ -5184,6 +5184,7 @@ fn audio_pipeline_view(
     let codec = if info.codec.is_empty() { "—" } else { info.codec.as_str() };
     let decoder = if info.decoder.is_empty() { "Starting…" } else { info.decoder.as_str() };
     let provider = if info.provider.is_empty() { "YouTube Music" } else { info.provider.as_str() };
+    let client = if info.client.is_empty() { "—" } else { info.client.as_str() };
     let src_rate = fmt_khz(info.source_rate);
     let out_rate = fmt_khz(info.output_rate);
     let bitrate = info.bitrate_kbps.map_or_else(|| "Variable".to_owned(), |b| format!("{b} kbps"));
@@ -5308,6 +5309,8 @@ fn audio_pipeline_view(
                             });
                     }
                 });
+                ui.add_space(6.0);
+                kv_line(ui, "Client", client, alpha);
             });
 
             draw_node(ui, icon::DISC_3, "DECODER", &mut |ui| {

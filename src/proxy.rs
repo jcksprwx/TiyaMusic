@@ -73,7 +73,21 @@ pub fn init(data_dir: &Path) {
         };
         log::info!("proxy: {mode} ({})", redact(&p));
     }
+    let ipv4 = std::fs::read_to_string(data_dir.join("ipv4_only"))
+        .is_ok_and(|v| v.trim() == "1");
+    IPV4_ONLY.store(ipv4, std::sync::atomic::Ordering::Relaxed);
     let _ = ACTIVE.set(s);
+}
+
+pub fn ipv4_only() -> bool {
+    IPV4_ONLY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn save_ipv4_only(data_dir: &Path, on: bool) -> anyhow::Result<()> {
+    IPV4_ONLY.store(on, std::sync::atomic::Ordering::Relaxed);
+    *HTTP.write().unwrap() = None;
+    std::fs::write(data_dir.join("ipv4_only"), if on { "1" } else { "0" })?;
+    Ok(())
 }
 
 /// The setting in effect for this run.
@@ -189,6 +203,7 @@ pub fn apply(b: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
 /// Tor gives each SOCKS username a circuit of its own, so a new name is a new exit.
 /// 0 = no name (the proxy's own choice).
 static CIRCUIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+static IPV4_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static HTTP: std::sync::RwLock<Option<reqwest::Client>> = std::sync::RwLock::new(None);
 
 /// The client for YouTube Music and its streams. It's rebuilt when `new_circuit`
@@ -208,7 +223,10 @@ pub fn http() -> reqwest::Client {
 pub const CONNECT: Duration = Duration::from_secs(15);
 
 /// How long the client for YouTube Music waits.
-fn waits(b: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+fn waits(mut b: reqwest::ClientBuilder) -> reqwest::ClientBuilder {
+    if ipv4_only() {
+        b = b.local_address(std::net::IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED));
+    }
     b.connect_timeout(CONNECT)
         .pool_idle_timeout(Duration::from_secs(30))
         // A server that stops sending mid-response; streams have their own, tighter check.

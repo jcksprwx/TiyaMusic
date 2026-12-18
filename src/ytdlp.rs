@@ -11,8 +11,52 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::RwLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime};
+
+static CUSTOM_PATH: RwLock<Option<PathBuf>> = RwLock::new(None);
+
+pub fn set_custom_path(path: Option<&str>) {
+    let parsed = path
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from);
+    *CUSTOM_PATH.write().unwrap() = parsed;
+}
+
+fn find_in_path() -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|d| d.join(BIN))
+        .find(|p| p.is_file())
+}
+
+pub fn detected_info(data_dir: &Path) -> (Option<String>, &'static str) {
+    if let Some(custom) = CUSTOM_PATH.read().unwrap().as_ref().filter(|p| p.is_file()) {
+        return (version_of(custom), "custom path");
+    }
+    let managed = data_dir.join(BIN);
+    if managed.is_file() {
+        return (version_of(&managed), "auto-managed");
+    }
+    if let Some(sys) = find_in_path() {
+        return (version_of(&sys), "from PATH");
+    }
+    (None, "not installed yet")
+}
+
+pub async fn force_update(http: &reqwest::Client, data_dir: &Path) -> anyhow::Result<String> {
+    let bin = data_dir.join(BIN);
+    fetch(http, &bin, REPO, ASSET).await?;
+    let bin_c = bin.clone();
+    let v = tokio::task::spawn_blocking(move || version_of(&bin_c))
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "updated".to_owned());
+    Ok(v)
+}
 
 use serde_json::Value;
 use sha2::{Digest, Sha256};
@@ -323,7 +367,11 @@ fn has_runtime() -> bool {
 
 /// `cancel`: the stream isn't wanted any more, so a wait for it ends (`Cancelled`).
 pub async fn resolve(http: &reqwest::Client, data_dir: &Path, cookie: &str, video_id: &str, format: Format, cancel: Cancel<'_>) -> anyhow::Result<Stream> {
-    let bin = ensure(http, data_dir, BIN, REPO, ASSET, MAX_AGE).await?;
+    let custom = CUSTOM_PATH.read().unwrap().clone().filter(|p| p.is_file());
+    let bin = match custom {
+        Some(p) => p,
+        None => ensure(http, data_dir, BIN, REPO, ASSET, MAX_AGE).await?,
+    };
     // Signed in, yt-dlp can't get at the audio without solving YouTube's challenges: with
     // Node or Deno installed, or the Node fetched for it. Until that's here, QuickJS, at
     // about twice the time a song.
