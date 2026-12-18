@@ -5350,55 +5350,24 @@ fn audio_pipeline_view(
                         if seg_bot > seg_top {
                             ui.painter().line_segment(
                                 [pos2(line_x, seg_top), pos2(line_x, seg_bot)],
-                                egui::Stroke::new(2.0, Color32::from_rgba_unmultiplied(255, 255, 255, (28.0 * alpha) as u8)),
+                                egui::Stroke::new(1.5, theme::with_alpha(accent, 0.35 * alpha)),
                             );
-                            ui.painter().line_segment(
-                                [pos2(line_x, seg_top), pos2(line_x, seg_bot)],
-                                egui::Stroke::new(2.0, theme::with_alpha(accent, 0.22 * alpha)),
-                            );
-                        }
-                    }
-                    if playing {
-                        for k in 0..2 {
-                            let t = ((now * 0.55) + k as f64 * 0.5).fract() as f32;
-                            let py = top_y + (bot_y - top_y) * t;
-                            // Comet trail behind the signal head.
-                            const TRAIL_STEPS: usize = 8;
-                            const TRAIL_LEN: f32 = 28.0;
-                            for s in 0..TRAIL_STEPS {
-                                let f0 = s as f32 / TRAIL_STEPS as f32;
-                                let f1 = (s + 1) as f32 / TRAIL_STEPS as f32;
-                                let y0 = (py - TRAIL_LEN * f0).max(top_y);
-                                let y1 = (py - TRAIL_LEN * f1).max(top_y);
-                                if y0 > y1 {
-                                    let a = (1.0 - f0).powi(2) * 0.85 * alpha;
-                                    ui.painter().line_segment(
-                                        [pos2(line_x, y0), pos2(line_x, y1)],
-                                        egui::Stroke::new(2.6, theme::with_alpha(accent, a)),
-                                    );
-                                }
-                            }
-                            ui.painter().circle_filled(pos2(line_x, py), 7.5, theme::with_alpha(accent, 0.26 * alpha));
-                            ui.painter().circle_filled(pos2(line_x, py), 3.4, Color32::from_rgba_unmultiplied(255, 255, 255, (235.0 * alpha) as u8));
-                            ui.painter().circle_stroke(pos2(line_x, py), 3.6, egui::Stroke::new(1.2, theme::with_alpha(accent, 0.95 * alpha)));
-
-                            // Bloom each node as the comet passes through it.
-                            for &c in &node_centers {
-                                let dist = (py - c.y).abs();
-                                if dist < 34.0 {
-                                    let glow = 1.0 - dist / 34.0;
-                                    let ring_r = 17.5 + (1.0 - glow) * 7.0;
-                                    ui.painter().circle_stroke(
-                                        c,
-                                        ring_r,
-                                        egui::Stroke::new(2.0, theme::with_alpha(accent, glow * 0.65 * alpha)),
-                                    );
-                                    ui.painter().circle_stroke(
-                                        c,
-                                        17.5,
-                                        egui::Stroke::new(2.0, Color32::from_rgba_unmultiplied(255, 255, 255, (glow * 140.0 * alpha) as u8)),
-                                    );
-                                }
+                            if playing {
+                                // Smoothly animate a glowing dot strictly along this line segment.
+                                let t = ((now * 0.75) - w as f64 * 0.14).rem_euclid(1.0) as f32;
+                                let py = seg_top + (seg_bot - seg_top) * t;
+                                let edge = (t * 6.0).min(1.0).min((1.0 - t) * 6.0).max(0.0);
+                                let dot_a = alpha * edge;
+                                ui.painter().circle_filled(
+                                    pos2(line_x, py),
+                                    7.0,
+                                    theme::with_alpha(accent, 0.25 * dot_a),
+                                );
+                                ui.painter().circle_filled(
+                                    pos2(line_x, py),
+                                    3.2,
+                                    theme::with_alpha(accent, 0.95 * dot_a),
+                                );
                             }
                         }
                     }
