@@ -26,7 +26,6 @@ ui-artist = Artist
 ui-album = Album
 ui-title = Title
 # Song info and Now playing: the playing song's audio. Codec names (Opus, AAC, MP3, FLAC) stay as they are.
-ui-audio-quality = Audio
 ui-audio-kbps = { $kbps } kbps
 ui-audio-bits = { $bits }-bit
 ui-audio-khz = { $khz } kHz
@@ -38,7 +37,6 @@ ui-audio-origin-cached = YouTube Music stream, kept on disk
 ui-audio-origin-cached-premium = Premium stream, kept on disk
 # $name: what one of the listener's own audio sources calls itself.
 ui-audio-origin-source = From { $name }
-ui-audio-more = Click for song info
 ui-duration = Duration
 ui-duration-seconds = { $seconds } sec
 ui-duration-minutes = { $minutes } min

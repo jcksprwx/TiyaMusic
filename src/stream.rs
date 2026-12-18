@@ -1387,7 +1387,7 @@ fn container(head: &[u8]) -> Option<Container> {
     } else if head.get(4..8) == Some(b"ftyp") {
         Some(Container::Mp4)
     } else {
-        crate::mp3::is_mp3(head).then_some(Container::Mp3)
+        (head.starts_with(b"ID3") || matches!(head, [0xff, b, ..] if b & 0xe6 == 0xe2)).then_some(Container::Mp3)
     }
 }
 
@@ -1618,6 +1618,7 @@ fn past_id3(head: &[u8]) -> &[u8] {
 /// A decoder over a file on disk, as `decoder` is one over a song in memory: the same
 /// samples, read as they're asked for, so a long file takes no more memory than a
 /// short one. Not for Opus, which the app's own decoder plays from memory.
+#[allow(dead_code)]
 pub fn file_decoder(path: &Path) -> anyhow::Result<Mp4Trim<rodio::Decoder<io::BufReader<Upto>>>> {
     let mut file = std::fs::File::open(path)?;
     // (As far as its audio goes, as `look_file` reads it.)
@@ -1945,6 +1946,7 @@ fn parse_mp4_elst(mut head: &[u8]) -> Option<Mp4Elst> {
 pub enum TrackDecoder {
     Aac(Mp4Trim<rodio::Decoder<StreamReader>>),
     /// Downloaded non-MP4 formats (MP3, FLAC, WAV) decoded by rodio/Symphonia.
+    #[allow(dead_code)]
     File(rodio::Decoder<StreamReader>),
     /// Boxed: its decoder state is about 11 KB.
     Opus(Box<crate::opus::OpusSource>),

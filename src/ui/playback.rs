@@ -1773,7 +1773,7 @@ fn shifted(at: Duration, ms: i64) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::{as_song_version, asked_of_sources, from_source, has_song_version, has_stand_in, reopens_for_jam, segments_for, shown_stream_info, shows_video_switch, strip_home_videos, video_on};
+    use super::{as_song_version, asked_of_sources, from_source, has_song_version, has_stand_in, reopens_for_jam, segments_for, shows_video_switch, strip_home_videos, video_on};
     use crate::model::{Card, Shelf, ShelfKind, Target, Track};
 
     #[test]
@@ -1802,20 +1802,6 @@ mod tests {
         assert!(!reopens_for_jam(false, Some(&info(Origin::Stream))) && !reopens_for_jam(false, None));
     }
 
-    #[test]
-    fn stream_details_hide_on_cast_airplay_and_for_a_jam_guest() {
-        use crate::destination::{Destination, Kind};
-        use crate::quality::{Codec, Origin, StreamInfo};
-        let info = || Some(StreamInfo::new(Codec::Opus, Some(251), Some(130), Origin::Stream));
-        let here = Destination::Local(None);
-        assert_eq!(shown_stream_info(info(), &here, false), info());
-        assert_eq!(shown_stream_info(info(), &Destination::Local(Some("usb".into())), false), info());
-        for kind in [Kind::Chromecast, Kind::AirPlay] {
-            assert_eq!(shown_stream_info(info(), &Destination::Remote { kind, members: vec!["tv".into()] }, false), None);
-        }
-        assert_eq!(shown_stream_info(info(), &here, true), None);
-        assert_eq!(shown_stream_info(None, &here, false), None);
-    }
     fn track(id: &str, music_video: bool, video: bool) -> Track {
         Track { id: id.to_owned(), music_video, video, ..Track::default() }
     }

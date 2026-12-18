@@ -205,6 +205,8 @@ pub struct AudioStatus {
     speed: Arc<tempo::Speed>,
     /// Live audio format & signal-path telemetry (source → decoder → DSP → output).
     pipeline: std::sync::Mutex<AudioPipelineInfo>,
+    /// What the playing song's audio is, once it has started (`publish_info`).
+    stream_info: std::sync::Mutex<Option<(u64, crate::quality::StreamInfo)>>,
 }
 
 impl AudioStatus {
@@ -1005,6 +1007,7 @@ struct Queued {
     fallback_duration_ms: u64,
     fade_out: Arc<AtomicU32>,
     song_ms: Arc<AtomicU64>,
+    rate: u32,
     norm: Arc<AtomicU32>,
     cancelled: Arc<AtomicBool>,
     started: Arc<AtomicBool>,
@@ -2351,12 +2354,13 @@ fn run(
                     continue;
                 };
                 let gain = norm_gain(&status, Some(&s));
+                let rate = rodio::Source::sample_rate(&*next_tempo).get();
                 let (next_fade_out, next_norm) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicU32::new(gain.to_bits())));
                 let (cancelled, started) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
                 let gate = GaplessGate { generation, cancelled: cancelled.clone(), prev_failed, started: started.clone(), tx: tx.clone() };
                 player.append(Meter::new(*next_tempo, status.clone(), 0, next_fade_out.clone()).with_norm(next_norm.clone()).with_gate(gate));
                 log::debug!("audio: queued gapless generation {generation} behind {after} (norm {gain:.3})");
-                queued = Some(Queued { generation, shared: s, fallback_duration_ms, fade_out: next_fade_out, song_ms: next_song_ms, norm: next_norm, cancelled, started });
+                queued = Some(Queued { generation, shared: s, fallback_duration_ms, fade_out: next_fade_out, song_ms: next_song_ms, rate, norm: next_norm, cancelled, started });
             }
             Ok(AudioCmd::ClearNext) => {
                 if clear_queued(&mut queued, &mut prepare_sent, false) {

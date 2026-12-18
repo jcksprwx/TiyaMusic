@@ -1438,12 +1438,14 @@ impl DownloadQueue {
 
     /// Whether the song `id`, downloading now, is wanted no more: every run that wanted
     /// it has been stopped.
+    #[cfg_attr(not(test), allow(dead_code))]
     fn stopped(&self, id: &str) -> bool {
         self.wanted.get(id).is_some_and(|keys| !keys.is_empty() && keys.iter().all(|k| self.runs.iter().any(|r| &r.key == k && r.cancelled)))
     }
 
     /// The song `id` ended unsaved because its runs were stopped (`stopped`): it's no
     /// longer one of theirs, as with the songs `cancel` dropped.
+    #[cfg_attr(not(test), allow(dead_code))]
     fn drop_stopped(&mut self, id: &str) {
         self.mine.remove(id);
         for key in self.wanted.remove(id).unwrap_or_default() {
@@ -4452,6 +4454,28 @@ impl Backend {
         if cancel.load(Ordering::Relaxed) {
             anyhow::bail!("cancelled");
         }
+        if crate::sources::downloads() && crate::sources::enabled() {
+            let song = own_download(true, t);
+            if let Some(song) = song
+                && let Some(dir) = own_parts(&self.data_dir)?
+            {
+                let stop = || cancel.load(Ordering::Relaxed);
+                let keep = |found: crate::sources::Found| {
+                    let (dir, song, for_video, folder) = (&dir, &song, for_video.clone(), folder.clone());
+                    async move {
+                        let (part, looked) = own_file(dir, &t.id, song, &found).await?;
+                        let duration_ms = looked.duration.map_or(0, |d| d.as_millis() as u64);
+                        let (track, cover) = self.as_saved(t).await;
+                        let original = part.0.clone();
+                        tokio::task::spawn_blocking(move || crate::downloads::save_original(&track, &original, duration_ms, cover, for_video, folder.as_ref())).await?
+                    }
+                };
+                if let Some(path) = download_from(&self.refusals, &t.id, &song, &crate::sources::for_download(), &stop, keep).await? {
+                    crate::audio_cache::remove(&self.data_dir, &t.id);
+                    return Ok((path, true));
+                }
+            }
+        }
         let opus = spec.format == crate::convert::DownloadFormat::Opus;
         let ahead: Option<stream::Ahead> = behind_player.then(|| {
             let current = self.current.clone();
@@ -4528,51 +4552,11 @@ impl Backend {
         let audio = shared
             .bytes()
             .ok_or_else(|| anyhow::anyhow!("the download stopped early"))?;
-        let cover = match model::pick(&t.thumbs, 120).map(|u| sized(u, 1200)) {
-            Some(url) => async {
-                self.http()
-                    .get(url)
-                    .send()
-                    .await?
-                    .error_for_status()?
-                    .bytes()
-                    .await
-            }
-            .await
-            .ok()
-            .map(|b| b.to_vec()),
-            None => None,
-        };
+        let (t, cover) = self.as_saved(t).await;
         if cancel.load(Ordering::Relaxed) {
             anyhow::bail!("cancelled");
         }
-        let (mut t, duration_ms, loudness) = (t.clone(), shared.duration_ms, shared.loudness_db);
-        if t.album.as_ref().is_none_or(|a| a.name.trim().is_empty()) {
-            match ytm::song(&self.api, &t.id, self.api.account().is_some()).await {
-                Ok(Some(info)) => {
-                    if info.album.as_ref().is_some_and(|a| !a.name.trim().is_empty()) {
-                        t.album = info.album;
-                    }
-                    if t.year.is_none() {
-                        t.year = info.year;
-                    }
-                    if t.track_nr.is_none() {
-                        t.track_nr = info.track_nr;
-                    }
-                    if t.genre.is_none() {
-                        t.genre = info.genre;
-                    }
-                }
-                Ok(None) => {}
-                Err(e) => log::debug!("download {}: no song album metadata: {e:#}", t.id),
-            }
-        }
-        if t.plays.is_none() {
-            match ytm::song_plays(&self.api, &t).await {
-                Ok(plays) => t.plays = plays,
-                Err(e) => log::debug!("download {}: no play count: {e:#}", t.id),
-            }
-        }
+        let (duration_ms, loudness) = (shared.duration_ms, shared.loudness_db);
         let id = t.id.clone();
         let data_dir = self.data_dir.clone();
         let batch_c = self.batch.clone();
@@ -4627,6 +4611,52 @@ impl Backend {
         // Downloaded now: that's what plays, and a copy kept on disk would only take room.
         crate::audio_cache::remove(&self.data_dir, &id);
         Ok((path, true))
+    }
+
+    async fn as_saved(&self, t: &Track) -> (Track, Option<Vec<u8>>) {
+        let cover = match model::pick(&t.thumbs, 120).map(|u| sized(u, 1200)) {
+            Some(url) => async {
+                self.http()
+                    .get(url)
+                    .send()
+                    .await?
+                    .error_for_status()?
+                    .bytes()
+                    .await
+            }
+            .await
+            .ok()
+            .map(|b| b.to_vec()),
+            None => None,
+        };
+        let mut t = t.clone();
+        if t.album.as_ref().is_none_or(|a| a.name.trim().is_empty()) {
+            match ytm::song(&self.api, &t.id, self.api.account().is_some()).await {
+                Ok(Some(info)) => {
+                    if info.album.as_ref().is_some_and(|a| !a.name.trim().is_empty()) {
+                        t.album = info.album;
+                    }
+                    if t.year.is_none() {
+                        t.year = info.year;
+                    }
+                    if t.track_nr.is_none() {
+                        t.track_nr = info.track_nr;
+                    }
+                    if t.genre.is_none() {
+                        t.genre = info.genre;
+                    }
+                }
+                Ok(None) => {}
+                Err(e) => log::debug!("download {}: no song album metadata: {e:#}", t.id),
+            }
+        }
+        if t.plays.is_none() {
+            match ytm::song_plays(&self.api, &t).await {
+                Ok(plays) => t.plays = plays,
+                Err(e) => log::debug!("download {}: no play count: {e:#}", t.id),
+            }
+        }
+        (t, cover)
     }
 
     /// Queue the songs of an album, playlist or selection that aren't downloaded yet (see
@@ -5802,46 +5832,6 @@ async fn own_file(dir: &std::path::Path, video_id: &str, song: &crate::sources::
 }
 
 /// A source's file (`own_file`) saved as `track`'s download: as it is, or, where
-/// downloads are set to MP3 and it isn't one, converted to that as YouTube's audio is,
-/// from the file to a file beside it (`mp3::encode_mp3_file`), never whole in memory.
-/// (Opus, which only the app's own decoder plays, and from memory, is a few megabytes.)
-async fn keep_own(part: Removed, looked: stream::Looked, format: crate::downloads::FileFormat, track: Track, cover: Option<Vec<u8>>, for_video: Option<String>, folder: Option<crate::downloads::ListFolder>) -> anyhow::Result<PathBuf> {
-    let duration_ms = looked.duration.map_or(0, |d| d.as_millis() as u64);
-    let original = part.0.clone();
-    if format == crate::downloads::FileFormat::Mp3 && looked.codec == crate::quality::Codec::Opus {
-        let read = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<u8>> {
-            anyhow::ensure!(std::fs::metadata(&original)?.len() <= crate::downloads::WHOLE_MOST, "too large an Opus file to convert");
-            Ok(std::fs::read(original)?)
-        });
-        let audio = to_mp3(&track.id, read.await??).await?;
-        return tokio::task::spawn_blocking(move || crate::downloads::save(&track, &audio, duration_ms, None, cover, for_video, folder.as_ref())).await?;
-    }
-    let mut converted = None;
-    if format == crate::downloads::FileFormat::Mp3 && looked.codec != crate::quality::Codec::Mp3 {
-        let _turn = ENCODING.acquire().await?;
-        let (started, mp3) = (std::time::Instant::now(), Removed(original.with_extension("mp3.part")));
-        let (from, to) = (original.clone(), mp3.0.clone());
-        tokio::task::spawn_blocking(move || crate::mp3::encode_mp3_file(&from, &to)).await??;
-        log::info!("download {}: converted to MP3 in {:.1?}", track.id, started.elapsed());
-        converted = Some(mp3);
-    }
-    let original = converted.as_ref().map_or(original, |mp3| mp3.0.clone());
-    tokio::task::spawn_blocking(move || crate::downloads::save_original(&track, &original, duration_ms, cover, for_video, folder.as_ref())).await?
-}
-
-/// Encoding takes a core for a second or two a song: an album's worth at once would
-/// take them all, playback's too.
-static ENCODING: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
-
-/// A download's audio as an MP3.
-async fn to_mp3(id: &str, audio: Vec<u8>) -> anyhow::Result<Vec<u8>> {
-    let _turn = ENCODING.acquire().await?;
-    let started = std::time::Instant::now();
-    let audio = tokio::task::spawn_blocking(move || crate::mp3::encode_mp3(audio)).await??;
-    log::info!("download {id}: converted to MP3 in {:.1?}", started.elapsed());
-    Ok(audio)
-}
-
 /// `song` from the first of the user's sources, in their order, that has it and whose
 /// file is the song (`open_source`), its download under way: all within `wait`, however
 /// many are asked. `find` asks the sources it isn't told to skip. A source whose file is
@@ -6060,6 +6050,7 @@ impl Source {
             Self::Feed => "Podcast Feed",
             Self::YtDlp | Self::YtDlpAfterBotCheck => "yt-dlp",
             Self::SafariHls => "Safari HLS",
+            Self::Own => "Custom Source",
         }
     }
 }
@@ -6858,9 +6849,9 @@ mod download_queue_tests {
     #[test]
     fn a_song_downloading_is_stopped_when_all_its_runs_are() {
         let mut q = DownloadQueue::default();
-        q.add(Some("A".into()), "A".into(), 2, songs(&["1", "2"]), None, None);
-        q.add(Some("B".into()), "B".into(), 1, songs(&["2"]), None, None);
-        let (one, two) = (q.next().unwrap(), q.next().unwrap());
+        q.add(Some("A".into()), "A".into(), 2, songs(&["1", "2"]), None, None, Default::default());
+        q.add(Some("B".into()), "B".into(), 1, songs(&["2"]), None, None, Default::default());
+        let (one, two) = (q.next().unwrap().0, q.next().unwrap().0);
         assert!(!q.stopped(&one.id) && !q.stopped(&two.id) && !q.stopped("9"));
         q.cancel("A");
         assert!(q.stopped(&one.id) && !q.stopped(&two.id));

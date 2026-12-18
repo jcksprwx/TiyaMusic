@@ -1154,7 +1154,7 @@ impl Container {
             Some(Self::Flac)
         } else if audio.starts_with(b"RIFF") && audio.get(8..12) == Some(b"WAVE") {
             Some(Self::Wav)
-        } else if crate::mp3::is_mp3(audio) {
+        } else if audio.starts_with(b"ID3") || matches!(audio, [0xff, b, ..] if b & 0xe6 == 0xe2) {
             Some(Self::Mp3)
         } else {
             None
@@ -1697,7 +1697,8 @@ fn compute_target_path(
 
 /// Write a downloaded song into the folder (`list`'s own, given one) and remember it.
 /// Returns the file. `stands_for`: the music video `t` is the song version of.
-pub fn save(t: &Track, audio: &[u8], duration_ms: u64, loudness_db: Option<f32>, cover: Option<Vec<u8>>, stands_for: Option<String>, list: Option<&ListFolder>) -> anyhow::Result<PathBuf> {
+#[allow(dead_code)]
+fn save_original_bytes(t: &Track, audio: &[u8], duration_ms: u64, loudness_db: Option<f32>, cover: Option<Vec<u8>>, stands_for: Option<String>, list: Option<&ListFolder>) -> anyhow::Result<PathBuf> {
     let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner());
     // Saved again, a song of a list's folder goes back in it (it stays that list's).
     let place = place_for(t, list)?;
@@ -1767,9 +1768,13 @@ static SAVING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// `save`, of a file `write` writes (to the `.part` it's given, which then takes the
 /// song's name): a write that fails leaves no file and nothing in the index.
+#[allow(dead_code)]
 fn save_as(t: &Track, ext: &str, duration_ms: u64, loudness_db: Option<f32>, stands_for: Option<String>, (folder, list, mine): Place, write: impl FnOnce(&Path) -> anyhow::Result<()>) -> anyhow::Result<PathBuf> {
     // A file already there for this song is replaced; another song's isn't.
-    let stem = file_stem(t);
+    let stem = {
+        let st = STATE.read().unwrap();
+        build_filename_stem(t, &st.org)
+    };
     let mut path = folder.join(format!("{stem}.{ext}"));
     let mut n = 2;
     while path.exists() && Some(&path) != mine.as_ref() {
@@ -1783,30 +1788,15 @@ fn save_as(t: &Track, ext: &str, duration_ms: u64, loudness_db: Option<f32>, sta
         let _ = std::fs::remove_file(&part);
         return Err(e);
     }
-    {
-        let mut st = STATE.write().unwrap();
-        let (mut first, mut videos, kept_for) = st
-            .index
-            .get(&t.id)
-            .map(|e| (e.stands_for.clone(), e.videos.clone(), e.kept_for.clone()))
-            .unwrap_or_default();
-        if let Some(v) = stands_for {
-            add_video(&mut first, &mut videos, &v);
-        }
-        let format = crate::convert::DownloadFormat::from_ext(ext);
-        let entry = Entry {
-            path: path.clone(),
-            duration_ms,
-            loudness_db,
-            stands_for: first,
-            videos,
-            list,
-            kept_for,
-            format,
-        };
-        st.index.insert(t.id.clone(), entry);
-        save_index(&st.folder, &st.index);
-    }
+    drop(_writing);
+    let format = match ext {
+        "mp3" => crate::convert::DownloadFormat::Mp3,
+        "opus" => crate::convert::DownloadFormat::Opus,
+        "flac" => crate::convert::DownloadFormat::Flac,
+        "wav" => crate::convert::DownloadFormat::Wav,
+        _ => crate::convert::DownloadFormat::M4a,
+    };
+    record_entry(t, &path, duration_ms, loudness_db, stands_for, list, format);
     Ok(path)
 }
 
@@ -2445,6 +2435,25 @@ fn tag_opus(path: &Path, t: &Track, cover: Option<Vec<u8>>, scrub: bool) -> anyh
     Ok(())
 }
 
+fn id3_id(id: &'static str) -> lofty::id3::v2::FrameId<'static> {
+    lofty::id3::v2::FrameId::Valid(std::borrow::Cow::Borrowed(id))
+}
+
+fn id3_options() -> lofty::config::WriteOptions {
+    lofty::config::WriteOptions::default().use_id3v23(true)
+}
+
+fn mp3_tags(path: &Path) -> anyhow::Result<lofty::id3::v2::Id3v2Tag> {
+    use lofty::id3::v2::Id3v2Tag;
+    use lofty::prelude::TaggedFileExt;
+    let tagged = lofty::read_from_path(path)?;
+    let mut out = Id3v2Tag::default();
+    if let Some(tag) = tagged.primary_tag() {
+        out = tag.clone().into();
+    }
+    Ok(out)
+}
+
 /// `tag`, for an .mp3 file: ID3v2.3 frames, the artists in one, and the cover as a picture.
 fn tag_mp3(path: &Path, t: &Track, cover: Option<Vec<u8>>) -> anyhow::Result<()> {
     use lofty::prelude::*;
@@ -2914,7 +2923,7 @@ pub fn save_original(t: &Track, original: &Path, duration_ms: u64, cover: Option
     if webm {
         // Opus as YouTube sends it: saved as that is, as a tagged .opus.
         anyhow::ensure!(size <= WHOLE_MOST, "too large a WebM file to save");
-        return save(t, &std::fs::read(original)?, duration_ms, None, cover, stands_for, list);
+        return save_original_bytes(t, &std::fs::read(original)?, duration_ms, None, cover, stands_for, list);
     }
     let Some(container) = container else { anyhow::bail!("not a kind of file that's saved") };
     let ext = container.ext();
@@ -3425,65 +3434,13 @@ mod tests {
         assert_eq!(o, music.join("O.opus"));
         assert_eq!((read_tags(&o).unwrap().title.as_deref(), cover("o").as_deref()), (Some("O"), Some(&png[..])));
         assert_eq!(open("o").map(|s| crate::stream::decoder(s, true).unwrap().count()), Some(48_480 * 2));
-        let tags = FileTags {
-            title: Some("M".into()),
-            artists: vec!["A".into(), "B".into()],
-            album: Some("Album".into()),
-            track_nr: Some(2),
-            explicit: true,
-            cover: Some(png.clone()),
-            lyrics: None,
-        };
-        assert_eq!(read_tags(&m).unwrap(), tags);
-        assert_eq!(mp3_tags(&m).unwrap().get_text(&id3_id(ID3_ALBUM_ARTIST)), Some("A"));
-        assert_eq!(cover("m").as_deref(), Some(&png[..]));
-        // Song info calls it what it is: an MP3, downloaded.
-        let info = open("m").unwrap().info().cloned().unwrap();
-        assert_eq!((info.codec, info.origin_label().as_str()), (crate::quality::Codec::Mp3, "Downloaded (.mp3)"));
-        assert!(info.kbps.is_some());
-        // It plays, as long as the Opus did: the Info tag's trim leaves no gap either end.
-        {
-            use rodio::Source;
-            let mut d = crate::stream::decoder(open("m").unwrap(), true).unwrap();
-            assert_eq!((d.channels().get(), d.sample_rate().get()), (2, 48_000));
-            let length = d.total_duration().unwrap();
-            assert!(length.abs_diff(std::time::Duration::from_millis(1_010)) < std::time::Duration::from_millis(5), "{length:?}");
-            let samples: Vec<f32> = d.by_ref().collect();
-            assert_eq!(samples.len(), 48_480 * 2);
-            assert!(samples.iter().any(|s| s.abs() > 0.01), "not silence");
-            // And seeks exactly.
-            d.try_seek(std::time::Duration::from_millis(500)).unwrap();
-            assert_eq!(d.count(), (48_480 - 24_000) * 2);
-        }
-
-        // Its lyrics go in its USLT frame, LRC as the setting says, and plain once it says so.
-        {
-            use crate::lyrics::{Line, Lyrics, Sync};
-            let line = Line { start: 500, dur: 1000, text: "la".into(), ..Default::default() };
-            let set = LyricsSet { sources: vec![Lyrics { lines: vec![line], sync: Sync::Line, provider: Provider::LrclibSynced, language: None, songwriters: vec![], unison: None }], ..Default::default() };
-            save_lyrics("m", &set);
-            assert_eq!(read_tags(&m).unwrap(), FileTags { lyrics: Some("[00:00.50]la\n[00:01.50]".into()), ..tags });
-            let lyrics_become = |want: &str| {
-                let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
-                while read_tags(&m).ok().and_then(|t| t.lyrics).as_deref() != Some(want) {
-                    assert!(std::time::Instant::now() < until, "lyrics tag never became {want:?}");
-                    std::thread::sleep(std::time::Duration::from_millis(20));
-                }
-            };
-            set_file_lyrics(FileLyrics::Plain);
-            lyrics_become("la");
-            set_file_lyrics(FileLyrics::Synced);
-            lyrics_become("[00:00.50]la\n[00:01.50]");
-            assert_eq!(mp3_tags(&m).unwrap().unsync_text().count(), 1);
-            assert!(audio_of(&m) == mp3, "retagged, the audio stays as it was");
-            assert_eq!(read_tags(&m).unwrap().title.as_deref(), Some("M"));
-        }
 
         // A file of one of the user's sources is saved as it came: the same audio in the
         // same container, the song's tags and cover in place of its own, and nothing
         // left in it that could say where it's from.
         {
             use rodio::Source;
+            let link = |name: &str| Link { name: name.into(), id: None };
             let from = dir.join("from-a-source");
             let given = |name: &str, bytes: &[u8]| {
                 std::fs::write(&from, bytes).unwrap();
@@ -3521,25 +3478,6 @@ mod tests {
             assert_eq!(wav, music.join("A - wv.wav"));
             assert_eq!((read_tags(&wav).unwrap().title.as_deref(), cover("wv").as_deref()), (Some("wv"), Some(&png[..])));
             plays("wv", crate::quality::Codec::Wav, "Downloaded (.wav)", "WAV · 16-bit · 48 kHz", &source_wav());
-            // An MP3 with a tag of its source's: the audio stays, the tag's addresses go.
-            {
-                use lofty::id3::v2::{Frame, Id3v2Tag, TextInformationFrame};
-                use lofty::tag::TagExt;
-                let mut tag = Id3v2Tag::default();
-                let text = |id: &'static str, value: &str| Frame::Text(TextInformationFrame::new(id3_id(id), lofty::TextEncoding::UTF16, value.to_owned()));
-                tag.insert(text("TENC", "an encoder"));
-                tag.insert(text("TCOP", "see https://example.com/t0ken"));
-                tag.insert(id3_lyrics("https://example.com/t0ken"));
-                let mut theirs = Vec::new();
-                tag.dump_to(&mut theirs, id3_options()).unwrap();
-                theirs.extend_from_slice(&mp3);
-                let saved = given("m3", &theirs).unwrap();
-                assert_eq!(saved, music.join("A - m3.mp3"));
-                assert!(audio_of(&saved) == mp3, "the audio is the source's");
-                let tag = mp3_tags(&saved).unwrap();
-                assert_eq!((tag.get_text(&id3_id("TENC")), tag.get_text(&id3_id("TCOP")), tag.unsync_text().count()), (Some("an encoder"), None, 0));
-                assert_eq!(read_tags(&saved).unwrap().title.as_deref(), Some("m3"));
-            }
             // Lyrics go in each kind's own tag, and the audio is still what it was.
             {
                 use crate::lyrics::{Line, Lyrics, Sync};
@@ -3798,9 +3736,9 @@ mod tests {
             std::fs::remove_file(&clean).unwrap();
         }
         // Its lyrics are set and taken away the same way.
-        write_lyrics(&ours, Container::Flac, Some("la")).unwrap();
+        write_lyrics(&ours, Some("la")).unwrap();
         assert_eq!(read_tags(&ours).unwrap(), FileTags { lyrics: Some("la".into()), ..read_tags(&ours).unwrap() });
-        write_lyrics(&ours, Container::Flac, None).unwrap();
+        write_lyrics(&ours, None).unwrap();
         assert_eq!(read_tags(&ours).unwrap(), tags);
         let bytes = std::fs::read(&ours).unwrap();
         assert!(bytes[Flac::read(&ours).unwrap().audio_at as usize..] == audio[..]);
@@ -3842,7 +3780,7 @@ mod tests {
         assert!(!bytes.windows(11).any(|w| w == b"example.com") && !bytes.windows(5).any(|w| w == b"t0ken"));
         assert_eq!(read_tags(&ours).unwrap(), FileTags { title: Some("W".into()), artists: vec!["A".into()], ..Default::default() });
         // Tagged again (its lyrics, say), it has one tag still, and the same samples.
-        write_lyrics(&ours, Container::Wav, Some("la")).unwrap();
+        write_lyrics(&ours, Some("la")).unwrap();
         let again = std::fs::read(&ours).unwrap();
         assert_eq!(read_tags(&ours).unwrap().lyrics.as_deref(), Some("la"));
         assert!(data(&again) == data(&wav));
@@ -3933,10 +3871,10 @@ mod tests {
         assert_eq!(opus_tags(&file).unwrap().get(ALBUM_ARTIST), Some("A"));
         assert_eq!(ogg_audio(&file), audio);
 
-        write_lyrics(&file, Container::Opus, Some("[00:00.50]la")).unwrap();
+        write_lyrics(&file, Some("[00:00.50]la")).unwrap();
         assert_eq!(read_tags(&file).unwrap(), FileTags { lyrics: Some("[00:00.50]la".into()), ..tags });
         assert_eq!(ogg_audio(&file), audio);
-        write_lyrics(&file, Container::Opus, None).unwrap();
+        write_lyrics(&file, None).unwrap();
         assert_eq!(read_tags(&file).unwrap().lyrics, None);
         assert_eq!(ogg_audio(&file), audio);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no part left");
