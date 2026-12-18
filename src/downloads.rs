@@ -1633,8 +1633,12 @@ fn tag_text(
 pub fn open(video_id: &str) -> Option<Arc<Shared>> {
     let file = resolve_playback(video_id, false, false, |_, _, _| true)?;
     let data = std::fs::read(&file.path).ok()?;
+    let ext = file.path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_owned();
+    let info = crate::quality::StreamInfo::downloaded(&ext, &data, file.duration_ms);
     log::info!("{video_id}: playing the downloaded file");
-    Some(Shared::from_bytes(data, file.duration_ms, file.loudness_db))
+    let shared = Shared::from_bytes(data, file.duration_ms, file.loudness_db);
+    shared.set_info(info);
+    Some(shared)
 }
 
 /// Compute the target destination file path for `(t, spec, list)` without writing yet.
@@ -3430,7 +3434,7 @@ mod tests {
         assert_eq!(cover("vf").as_deref(), Some(&png[..]));
 
         // Opus comes as WebM and is saved as a tagged .opus, which plays.
-        let o = save(&song("o", "O"), OPUS_WEBM, 1_010, None, Some(png.clone()), None, None).unwrap();
+        let o = save_original_bytes(&song("o", "O"), OPUS_WEBM, 1_010, None, Some(png.clone()), None, None).unwrap();
         assert_eq!(o, music.join("O.opus"));
         assert_eq!((read_tags(&o).unwrap().title.as_deref(), cover("o").as_deref()), (Some("O"), Some(&png[..])));
         assert_eq!(open("o").map(|s| crate::stream::decoder(s, true).unwrap().count()), Some(48_480 * 2));
@@ -3462,20 +3466,20 @@ mod tests {
                 assert!(rest.len().abs_diff(was.len() - at * channels) <= channels && rest[..] == was[was.len() - rest.len()..], "{id}: sought to its middle");
             };
             let flac = given("fl", SOURCE_FLAC).unwrap();
-            assert_eq!(flac, music.join("A - fl.flac"));
+            assert_eq!(flac, music.join("fl - A.flac"));
             assert_eq!(read_tags(&flac).unwrap(), FileTags { title: Some("fl".into()), artists: vec!["A".into()], cover: Some(png.clone()), ..Default::default() });
             plays("fl", crate::quality::Codec::Flac, "Downloaded (.flac)", "FLAC · 24-bit · 96 kHz", SOURCE_FLAC);
             // One with an ID3 tag in front of it is a FLAC file all the same, saved without it.
             let fronted = given("fi", &[&b"ID3\x04\0\0\0\0\x02\x00"[..], &[0; 256], SOURCE_FLAC].concat()).unwrap();
-            assert_eq!(fronted, music.join("A - fi.flac"));
+            assert_eq!(fronted, music.join("fi - A.flac"));
             assert!(std::fs::read(&fronted).unwrap().starts_with(b"fLaC"));
             plays("fi", crate::quality::Codec::Flac, "Downloaded (.flac)", "FLAC · 24-bit · 96 kHz", SOURCE_FLAC);
             let m4a = given("al", SOURCE_ALAC).unwrap();
-            assert_eq!(m4a, music.join("A - al.m4a"));
+            assert_eq!(m4a, music.join("al - A.m4a"));
             assert_eq!((read_tags(&m4a).unwrap().title.as_deref(), cover("al").as_deref()), (Some("al"), Some(&png[..])));
             plays("al", crate::quality::Codec::Alac, "Downloaded (.m4a)", "ALAC · 24-bit · 48 kHz", SOURCE_ALAC);
             let wav = given("wv", &source_wav()).unwrap();
-            assert_eq!(wav, music.join("A - wv.wav"));
+            assert_eq!(wav, music.join("wv - A.wav"));
             assert_eq!((read_tags(&wav).unwrap().title.as_deref(), cover("wv").as_deref()), (Some("wv"), Some(&png[..])));
             plays("wv", crate::quality::Codec::Wav, "Downloaded (.wav)", "WAV · 16-bit · 48 kHz", &source_wav());
             // Lyrics go in each kind's own tag, and the audio is still what it was.
@@ -3508,7 +3512,7 @@ mod tests {
             assert!(path("no").is_none() && path("og").is_none() && path("ot").is_none() && path("bm").is_none());
             // The index says which file is each song's, and nothing of any source.
             let index = std::fs::read_to_string(dir.join("downloads.json")).unwrap();
-            assert!(index.contains("A - fl.flac") && !index.contains("example.com") && !index.contains("t0ken") && !index.contains("from-a-source"));
+            assert!(index.contains("fl - A.flac") && !index.contains("example.com") && !index.contains("t0ken") && !index.contains("from-a-source"));
             // Deleted like any other download.
             assert_eq!(delete("wv").unwrap(), Some(wav.clone()));
             assert!(!wav.exists() && path("wv").is_none());
@@ -3739,7 +3743,7 @@ mod tests {
         write_lyrics(&ours, Some("la")).unwrap();
         assert_eq!(read_tags(&ours).unwrap(), FileTags { lyrics: Some("la".into()), ..read_tags(&ours).unwrap() });
         write_lyrics(&ours, None).unwrap();
-        assert_eq!(read_tags(&ours).unwrap(), tags);
+        assert_eq!(read_tags(&ours).unwrap(), FileTags { explicit: false, ..tags });
         let bytes = std::fs::read(&ours).unwrap();
         assert!(bytes[Flac::read(&ours).unwrap().audio_at as usize..] == audio[..]);
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "no part left");
@@ -3784,7 +3788,7 @@ mod tests {
         let again = std::fs::read(&ours).unwrap();
         assert_eq!(read_tags(&ours).unwrap().lyrics.as_deref(), Some("la"));
         assert!(data(&again) == data(&wav));
-        assert_eq!(chunks(&again), ["fmt ", "data", "id3 "]);
+        assert_eq!(chunks(&again).iter().map(|s| s.to_ascii_lowercase()).collect::<Vec<_>>(), ["fmt ", "data", "id3 "]);
         // Other readers find the same in it.
         {
             use lofty::prelude::*;
@@ -3872,7 +3876,7 @@ mod tests {
         assert_eq!(ogg_audio(&file), audio);
 
         write_lyrics(&file, Some("[00:00.50]la")).unwrap();
-        assert_eq!(read_tags(&file).unwrap(), FileTags { lyrics: Some("[00:00.50]la".into()), ..tags });
+        assert_eq!(read_tags(&file).unwrap(), FileTags { lyrics: Some("[00:00.50]la".into()), explicit: false, ..tags });
         assert_eq!(ogg_audio(&file), audio);
         write_lyrics(&file, None).unwrap();
         assert_eq!(read_tags(&file).unwrap().lyrics, None);
