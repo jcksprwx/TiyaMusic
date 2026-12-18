@@ -43,6 +43,6 @@ themes-already-included = { $name } is already included
 themes-failed-unreachable = Couldn't reach the theme site. Check your connection and try again.
 themes-failed-no-site = Installing themes from the site isn't available yet.
 themes-failed-not-found = That theme wasn't found. It may have been removed.
-themes-failed-newer = This theme needs a newer version of ytm-rs.
+themes-failed-newer = This theme needs a newer version of TiyaMusic.
 themes-failed-invalid = That isn't a valid theme file.
 themes-failed-save = Couldn't save the theme.

@@ -1224,7 +1224,6 @@ impl KeptDownload {
 pub const LARGE_DOWNLOAD: usize = 100;
 
 /// Stage of an individual download in flight.
-#[allow(dead_code)]
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum DownloadPhase {
     #[default]
@@ -4485,7 +4484,56 @@ impl Backend {
             }
         }
         let id = t.id.clone();
-        let path = tokio::task::spawn_blocking(move || crate::downloads::save(&t, &audio, duration_ms, loudness, cover, for_video, folder.as_ref())).await??;
+        let data_dir = self.data_dir.clone();
+        let batch_c = self.batch.clone();
+        let tx_c = self.tx.clone();
+        let wake_c = self.wake.clone();
+        let song_id_c = t.id.clone();
+        let cancel_c = cancel.clone();
+        let path = tokio::task::spawn_blocking(move || {
+            let mut last_pct = -1i32;
+            crate::downloads::save_with_spec(
+                &t,
+                &audio,
+                duration_ms,
+                loudness,
+                cover,
+                for_video,
+                folder.as_ref(),
+                spec,
+                Some(&data_dir),
+                &cancel_c,
+                &mut |stage, p| {
+                    let phase = match stage {
+                        crate::convert::ConvertStage::Decoding
+                        | crate::convert::ConvertStage::Encoding => DownloadPhase::Converting,
+                        crate::convert::ConvertStage::Tagging => DownloadPhase::Tagging,
+                    };
+                    let overall = match stage {
+                        crate::convert::ConvertStage::Decoding => p * 0.45,
+                        crate::convert::ConvertStage::Encoding => 0.45 + p * 0.45,
+                        crate::convert::ConvertStage::Tagging => 0.90 + p * 0.10,
+                    };
+                    let pct = (overall * 100.0) as i32;
+                    if (pct - last_pct).abs() >= 4 || stage == crate::convert::ConvertStage::Tagging {
+                        last_pct = pct;
+                        let mut q = batch_c.lock().unwrap();
+                        let in_run = q.wanted.contains_key(&song_id_c);
+                        if let Some(a) = q.active.get_mut(&song_id_c) {
+                            a.phase = phase;
+                            a.progress = overall;
+                        }
+                        let _ = tx_c.send(q.active_snapshot());
+                        if in_run {
+                            let _ = tx_c.send(q.snapshot());
+                        }
+                        drop(q);
+                        wake_c();
+                    }
+                },
+            )
+        })
+        .await??;
         // Downloaded now: that's what plays, and a copy kept on disk would only take room.
         crate::audio_cache::remove(&self.data_dir, &id);
         Ok((path, true))
