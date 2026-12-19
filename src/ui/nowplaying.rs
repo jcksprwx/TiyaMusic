@@ -177,7 +177,7 @@ fn backdrop(
         && app
             .video
             .as_ref()
-            .is_some_and(|(_, player)| player.is_some()))
+            .is_some_and(|(_, player, _)| player.is_some()))
     .then_some(());
     let over =
         ((app.art_brightness - b.auto_dim_from) / (1.0 - b.auto_dim_from).max(0.01)).max(0.0);
@@ -3489,7 +3489,7 @@ fn video_fullscreen(app: &mut App, ui: &mut Ui, rect: Rect, track: &crate::model
     let playing_at = app
         .video
         .as_ref()
-        .and_then(|(_, p)| p.as_ref())
+        .and_then(|(_, p, _)| p.as_ref())
         .map(crate::video::Player::height)
         .filter(|&h| h > 0);
     quality_button(app, &mut right, playing_at);
@@ -3862,11 +3862,13 @@ pub(super) fn set_video_quality(app: &mut App, height: u32) {
         return;
     }
     app.video_quality = height;
-    if let Some((id, player)) = &mut app.video {
+    if let Some((id, player, wanted)) = &mut app.video {
         *player = None;
+        *wanted = Default::default();
         app.backend.request(crate::backend::Req::VideoStream {
             video_id: id.clone(),
             max_height: height,
+            wanted: std::sync::Arc::downgrade(wanted),
         });
     }
 }
@@ -3882,15 +3884,17 @@ pub(super) fn video_frame(
     if app.window_hidden || (app.mini.busy() && !super::mini::video_active()) {
         return None;
     }
-    if app.video.as_ref().is_none_or(|(id, _)| *id != track.id) {
-        app.video = Some((track.id.clone(), None));
+    if app.video.as_ref().is_none_or(|(id, ..)| *id != track.id) {
+        let wanted = std::sync::Arc::default();
         app.video_frame = None;
         app.video_content = None;
         app.glow = None;
         app.backend.request(crate::backend::Req::VideoStream {
             video_id: track.id.clone(),
             max_height: app.video_quality,
+            wanted: std::sync::Arc::downgrade(&wanted),
         });
+        app.video = Some((track.id.clone(), None, wanted));
     }
     // On its way at another quality: the last picture stays up meanwhile.
     let Some(player) = app.video.as_ref()?.1.as_ref() else {

@@ -944,8 +944,8 @@ pub struct App {
     show_video: bool,
     /// The tallest a music video plays at, one of [`VIDEO_QUALITIES`].
     video_quality: u32,
-    /// The video on show or on its way, by id.
-    video: Option<(String, Option<crate::video::Player>)>,
+    /// The video on show or on its way, by id. Its lookup goes on while the `Arc` is here.
+    video: Option<(String, Option<crate::video::Player>, std::sync::Arc<()>)>,
     video_frame: Option<egui::TextureHandle>,
     /// Full screen fills the screen with the video, past the black bars that came with it.
     video_fill: bool,
@@ -2887,7 +2887,7 @@ impl eframe::App for App {
         let video = self.shown_video().is_some_and(|t| {
             self.video
                 .as_ref()
-                .is_some_and(|(id, p)| *id == t.id && p.as_ref().is_some_and(|p| !p.failed()))
+                .is_some_and(|(id, p, _)| *id == t.id && p.as_ref().is_some_and(|p| !p.failed()))
         });
         if let Some(a) = &mut self.awake {
             a.set(crate::awake::Keep::of(playing, video, self.keep_screen_on));
