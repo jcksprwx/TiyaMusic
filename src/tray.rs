@@ -79,57 +79,6 @@ pub struct Tray {
 }
 
 impl Tray {
-<<<<<<< HEAD
-    /// `wake` is called (from the UI thread's message loop) after each click.
-    pub fn new(
-        icon: &crate::appicon::Variant,
-        wake: impl Fn() + Send + Sync + Clone + 'static,
-    ) -> anyhow::Result<Self> {
-        // The handlers are process-wide and can only be set once.
-        static HANDLERS: Once = Once::new();
-        HANDLERS.call_once(|| {
-            let w = wake.clone();
-            TrayIconEvent::set_event_handler(Some(move |e: TrayIconEvent| {
-                match e {
-                    TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } => {
-                        push(Cmd::Click, &w);
-                    }
-                    TrayIconEvent::Click { .. } | TrayIconEvent::DoubleClick { .. } => interact(&w),
-                    _ => {}
-                }
-            }));
-            MenuEvent::set_event_handler(Some(move |e: MenuEvent| match e.id.as_ref() {
-                "play" => push(Cmd::PlayPause, &wake),
-                "next" => push(Cmd::Next, &wake),
-                "prev" => push(Cmd::Prev, &wake),
-                "recognize" => push(Cmd::Recognize, &wake),
-                "toggle" => push(Cmd::Toggle, &wake),
-                "quit" => push(Cmd::Quit, &wake),
-                _ => {}
-            }));
-        });
-
-        let png = icon
-            .rgba(32)
-            .ok_or_else(|| anyhow::anyhow!("icon doesn't decode"))?;
-        #[cfg(not(target_os = "linux"))]
-        return Ok(Self {
-            icon: build(png)?,
-            shown: false,
-            now: Now::default(),
-        });
-        #[cfg(target_os = "linux")]
-        {
-            gtk_thread::show(png)?;
-            Ok(Self {
-                shown: false,
-                now: Now::default(),
-            })
-        }
-    }
-
-    /// Say "Hide YT Music" while the window is on screen, else "Show YT Music".
-=======
     /// `wake` is called (from the UI thread's message loop / tray thread) after each click.
     /// `wait` (Linux): with no tray yet, keep the icon ready for when there is one, as at
     /// sign-in, where the app can start before the desktop's tray does. Without it that's
@@ -183,8 +132,7 @@ impl Tray {
         self.online.load(Ordering::Relaxed)
     }
 
-    /// Say "Hide Aeri" while the window is on screen, else "Show Aeri".
->>>>>>> 16125f21 (Tray: the Linux icon no longer needs AppIndicator or GTK (#1109))
+    /// Say "Hide TiyaMusic" while the window is on screen, else "Show TiyaMusic".
     pub fn set_shown(&mut self, shown: bool) {
         if shown == self.shown {
             return;
@@ -217,32 +165,6 @@ impl Tray {
     }
 }
 
-<<<<<<< HEAD
-impl Icon {
-    fn set_shown(&self, shown: bool) {
-        self.toggle.set_text(if shown {
-            crate::tr!("window-tray-hide")
-        } else {
-            crate::tr!("window-tray-show")
-        });
-    }
-
-    fn set_now(&self, now: &Now) {
-        self.song.set_text(now.song.as_deref().map_or_else(
-            || crate::tr!("player-nothing-playing").to_owned(),
-            menu_song,
-        ));
-        self.play.set_text(if now.playing {
-            crate::tr!("ui-pause")
-        } else {
-            crate::tr!("ui-play")
-        });
-        // Nothing to play, skip or go back to.
-        for item in [&self.play, &self.next, &self.prev] {
-            item.set_enabled(now.song.is_some());
-        }
-        let _ = self.icon.set_tooltip(Some(tooltip(now.song.as_deref())));
-=======
 #[cfg(target_os = "linux")]
 type Change = Box<dyn FnOnce(&mut LinuxTray) + Send>;
 
@@ -252,16 +174,11 @@ type Change = Box<dyn FnOnce(&mut LinuxTray) + Send>;
 fn failed(e: ksni::Error, wait: bool) -> anyhow::Error {
     if wait {
         return e.into();
->>>>>>> 16125f21 (Tray: the Linux icon no longer needs AppIndicator or GTK (#1109))
     }
     log::warn!("tray: {e}");
     Unsupported(crate::tr!("settings-tray-no-host").to_owned()).into()
 }
 
-<<<<<<< HEAD
-/// "TiyaMusic", with the song under it. Windows cuts a tooltip off at 127 characters
-/// (UTF-16 ones), so a long one ends in "…" there instead.
-=======
 /// The song for a tooltip that may read it as markup. Only one with a "<" is escaped:
 /// KDE shows the rest as plain text, where "&amp;" would stay "&amp;".
 #[cfg(target_os = "linux")]
@@ -272,10 +189,9 @@ fn tooltip_song(song: &str) -> String {
     song.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
-/// "Aeri", with the song under it, on Windows and macOS. Windows cuts a tooltip off at
+/// "TiyaMusic", with the song under it, on Windows and macOS. Windows cuts a tooltip off at
 /// 127 characters (UTF-16 ones), so a long one ends in "…" there instead.
 #[cfg(any(not(target_os = "linux"), test))]
->>>>>>> 16125f21 (Tray: the Linux icon no longer needs AppIndicator or GTK (#1109))
 fn tooltip(song: Option<&str>) -> String {
     let Some(song) = song else {
         return "TiyaMusic".to_owned();
@@ -314,214 +230,6 @@ fn cut(s: &str, max: usize, len: impl Fn(&str) -> usize) -> String {
     out
 }
 
-<<<<<<< HEAD
-#[cfg(target_os = "linux")]
-impl Drop for Tray {
-    fn drop(&mut self) {
-        gtk_thread::hide();
-    }
-}
-
-fn build(png: image::RgbaImage) -> anyhow::Result<Icon> {
-    let song = MenuItem::with_id("song", crate::tr!("player-nothing-playing"), false, None);
-    let play = MenuItem::with_id("play", crate::tr!("ui-play"), false, None);
-    let next = MenuItem::with_id("next", crate::tr!("ui-next"), false, None);
-    let prev = MenuItem::with_id("prev", crate::tr!("ui-previous"), false, None);
-    let toggle = MenuItem::with_id("toggle", crate::tr!("window-tray-show"), true, None);
-    let menu = Menu::with_items(&[
-        &song,
-        &play,
-        &next,
-        &prev,
-        &PredefinedMenuItem::separator(),
-        &MenuItem::with_id("recognize", crate::tr!("recognize-song"), true, None),
-        &toggle,
-        &MenuItem::with_id("quit", crate::tr!("window-quit"), true, None),
-    ])?;
-    let (w, h) = png.dimensions();
-    #[allow(unused_mut)]
-    let mut builder = TrayIconBuilder::new()
-        .with_icon(tray_icon::Icon::from_rgba(png.into_raw(), w, h)?)
-        .with_tooltip("TiyaMusic")
-        .with_menu(Box::new(menu))
-        .with_menu_on_left_click(false);
-    #[cfg(target_os = "linux")]
-    if crate::update::flatpak()
-        && let Some(dir) = flatpak_icon_dir(
-            std::env::var_os("XDG_RUNTIME_DIR"),
-            std::env::var_os("FLATPAK_ID"),
-        )
-    {
-        builder = builder.with_temp_dir_path(dir);
-    }
-    let icon = builder.build()?;
-    Ok(Icon {
-        icon,
-        song,
-        play,
-        next,
-        prev,
-        toggle,
-    })
-}
-
-/// Where a Flatpak keeps the icon's picture. The tray, outside the sandbox, reads it from
-/// a file, and by default that's in `$XDG_RUNTIME_DIR/tray-icon`, which the host can't
-/// see unless the Flatpak is given it. The app's own `$XDG_RUNTIME_DIR/app/<its id>` is
-/// shared with the host at the same path, so the icon shows with no extra permission and
-/// doesn't share a folder with other apps' icons.
-#[cfg(target_os = "linux")]
-fn flatpak_icon_dir(
-    runtime: Option<std::ffi::OsString>,
-    id: Option<std::ffi::OsString>,
-) -> Option<std::path::PathBuf> {
-    let (runtime, id) = (
-        runtime.filter(|r| !r.is_empty())?,
-        id.filter(|i| !i.is_empty())?,
-    );
-    Some(
-        std::path::Path::new(&runtime)
-            .join("app")
-            .join(id)
-            .join("tray-icon"),
-    )
-}
-
-#[cfg(target_os = "linux")]
-mod gtk_thread {
-    use std::cell::RefCell;
-    use std::panic::AssertUnwindSafe;
-    use std::sync::OnceLock;
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::mpsc::RecvTimeoutError;
-    use std::time::Duration;
-
-    use super::{Icon, Unsupported};
-
-    thread_local! {
-        static ICON: RefCell<Option<Icon>> = const { RefCell::new(None) };
-    }
-
-    /// Start GTK's thread once; an error if GTK can't start (no display).
-    fn start() -> anyhow::Result<()> {
-        static STARTED: OnceLock<Result<(), String>> = OnceLock::new();
-        STARTED
-            .get_or_init(|| {
-                let (tx, rx) = std::sync::mpsc::channel();
-                std::thread::Builder::new()
-                    .name("gtk".into())
-                    .spawn(move || match gtk::init() {
-                        Ok(()) => {
-                            let _ = tx.send(Ok(()));
-                            gtk::main();
-                        }
-                        Err(e) => {
-                            let _ = tx.send(Err(e.to_string()));
-                        }
-                    })
-                    .map_err(|e| e.to_string())?;
-                rx.recv().map_err(|e| e.to_string())?
-            })
-            .clone()
-            .map_err(|e| Unsupported(crate::tr!("settings-tray-no-gtk", error = e)).into())
-    }
-
-    /// The names libappindicator-sys 0.9.0 loads the AppIndicator library by, in its
-    /// order (its `LIB`, with the `backcompat` names it has by default).
-    const APPINDICATOR: [&std::ffi::CStr; 4] = [
-        c"libayatana-appindicator3.so.1",
-        c"libappindicator3.so.1",
-        c"libayatana-appindicator3.so",
-        c"libappindicator3.so",
-    ];
-
-    /// Load the AppIndicator library before tray-icon does: libappindicator-sys panics if
-    /// it can't, and that panic, on GTK's thread, would end the app. Loaded the same way
-    /// (same names, order and flags, from the same executable), so its own load then finds
-    /// this one, which stays loaded. A failure isn't remembered: installing the library
-    /// and turning the setting on again tries again.
-    fn load_appindicator() -> Result<(), String> {
-        static LOADED: AtomicBool = AtomicBool::new(false);
-        if LOADED.load(Ordering::Relaxed) {
-            return Ok(());
-        }
-        let mut errors = Vec::new();
-        for name in APPINDICATOR {
-            // SAFETY: `name` is a C string. This is the library tray-icon loads anyway
-            // (running its initializers); the handle is never closed.
-            if !unsafe { libc::dlopen(name.as_ptr(), libc::RTLD_LAZY | libc::RTLD_LOCAL) }.is_null()
-            {
-                LOADED.store(true, Ordering::Relaxed);
-                return Ok(());
-            }
-            // SAFETY: dlerror's message is a C string, valid until the next dl* call on this thread.
-            let e = unsafe { libc::dlerror() };
-            errors.push(if e.is_null() {
-                name.to_string_lossy().into_owned()
-            } else {
-                unsafe { std::ffi::CStr::from_ptr(e) }
-                    .to_string_lossy()
-                    .into_owned()
-            });
-        }
-        Err(errors.join("; "))
-    }
-
-    /// Run `f` on GTK's thread. A panic can't unwind out of GLib's callback (it would end
-    /// the app), so it stops here; the panic hook has logged it.
-    fn invoke(f: impl FnOnce() + Send + 'static) {
-        gtk::glib::MainContext::default().invoke(move || {
-            let _ = std::panic::catch_unwind(AssertUnwindSafe(f));
-        });
-    }
-
-    pub fn show(png: image::RgbaImage) -> anyhow::Result<()> {
-        if let Err(e) = load_appindicator() {
-            log::warn!("tray: no AppIndicator library: {e}");
-            return Err(Unsupported(crate::tr!("settings-tray-no-appindicator").to_owned()).into());
-        }
-        start()?;
-        let (tx, rx) = std::sync::mpsc::channel();
-        invoke(move || {
-            let res = super::build(png).map(|icon| ICON.with(|i| *i.borrow_mut() = Some(icon)));
-            let _ = tx.send(res.map_err(|e| e.to_string()));
-        });
-        match rx.recv_timeout(Duration::from_secs(5)) {
-            Ok(res) => res.map_err(|e| anyhow::anyhow!(e)),
-            Err(RecvTimeoutError::Timeout) => {
-                Err(anyhow::anyhow!("GTK didn't make the icon within 5 s"))
-            }
-            Err(RecvTimeoutError::Disconnected) => Err(anyhow::anyhow!("making the icon panicked")),
-        }
-    }
-
-    pub fn set_shown(shown: bool) {
-        invoke(move || {
-            ICON.with(|i| {
-                if let Some(i) = &*i.borrow() {
-                    i.set_shown(shown);
-                }
-            })
-        });
-    }
-
-    pub fn set_now(now: super::Now) {
-        invoke(move || {
-            ICON.with(|i| {
-                if let Some(i) = &*i.borrow() {
-                    i.set_now(&now);
-                }
-            })
-        });
-    }
-
-    pub fn hide() {
-        invoke(|| ICON.with(|i| drop(i.borrow_mut().take())));
-    }
-}
-
-=======
->>>>>>> 16125f21 (Tray: the Linux icon no longer needs AppIndicator or GTK (#1109))
 fn push(cmd: Cmd, wake: &impl Fn()) {
     INTERACTING.store(true, Ordering::Relaxed);
     PENDING.lock().unwrap().push(cmd);
@@ -627,7 +335,7 @@ mod desktop {
         let (w, h) = png.dimensions();
         let icon = TrayIconBuilder::new()
             .with_icon(tray_icon::Icon::from_rgba(png.into_raw(), w, h)?)
-            .with_tooltip("Aeri")
+            .with_tooltip("TiyaMusic")
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
             .build()?;
@@ -678,7 +386,7 @@ impl ksni::Tray for LinuxTray {
     }
 
     fn title(&self) -> String {
-        "Aeri".to_owned()
+        "TiyaMusic".to_owned()
     }
 
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
@@ -687,7 +395,7 @@ impl ksni::Tray for LinuxTray {
 
     fn tool_tip(&self) -> ksni::ToolTip {
         ksni::ToolTip {
-            title: "Aeri".to_owned(),
+            title: "TiyaMusic".to_owned(),
             description: self.now.song.as_deref().map(tooltip_song).unwrap_or_default(),
             ..Default::default()
         }
@@ -773,27 +481,6 @@ impl ksni::Tray for LinuxTray {
 mod tests {
     use super::*;
 
-<<<<<<< HEAD
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn a_flatpak_keeps_its_icon_in_its_own_runtime_folder() {
-        let dir = flatpak_icon_dir(
-            Some("/run/user/1000".into()),
-            Some("io.github.grapedjuice.ytm-rs".into()),
-        );
-        assert_eq!(
-            dir.as_deref(),
-            Some(std::path::Path::new(
-                "/run/user/1000/app/io.github.grapedjuice.ytm-rs/tray-icon"
-            ))
-        );
-        // Without either, the library's own default.
-        assert!(flatpak_icon_dir(None, Some("x".into())).is_none());
-        assert!(flatpak_icon_dir(Some("/run/user/1000".into()), Some("".into())).is_none());
-    }
-
-=======
->>>>>>> 16125f21 (Tray: the Linux icon no longer needs AppIndicator or GTK (#1109))
     #[test]
     fn tooltip_fits_windows() {
         assert_eq!(tooltip(None), "TiyaMusic");
@@ -836,7 +523,7 @@ mod tests {
     fn linux_tooltip_has_the_name_once_and_the_song_as_written() {
         use ksni::Tray as _;
         let mut tray = LinuxTray::new(image::RgbaImage::new(1, 1), Default::default(), || {});
-        assert_eq!((tray.tool_tip().title.as_str(), tray.tool_tip().description.as_str()), ("Aeri", ""));
+        assert_eq!((tray.tool_tip().title.as_str(), tray.tool_tip().description.as_str()), ("TiyaMusic", ""));
         tray.now.song = Some("This & That — Artist".to_owned());
         assert_eq!(tray.tool_tip().description, "This & That — Artist");
         tray.now.song = Some("<b>This</b> & That — Artist".to_owned());
@@ -863,23 +550,4 @@ mod tests {
             format!("{}…", "a".repeat(58))
         );
     }
-<<<<<<< HEAD
-
-    /// `gtk_thread::APPINDICATOR` is libappindicator-sys 0.9.0's list of names: another
-    /// version must be read again before this is changed.
-    #[test]
-    fn appindicator_names_are_from_the_locked_version() {
-        let lock: Vec<&str> = include_str!("../Cargo.lock")
-            .lines()
-            .map(str::trim)
-            .collect();
-        let versions: Vec<&str> = lock
-            .windows(2)
-            .filter(|w| w[0] == "name = \"libappindicator-sys\"")
-            .map(|w| w[1])
-            .collect();
-        assert_eq!(versions, ["version = \"0.9.0\""]);
-    }
-=======
->>>>>>> 16125f21 (Tray: the Linux icon no longer needs AppIndicator or GTK (#1109))
 }
