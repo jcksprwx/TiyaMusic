@@ -12,7 +12,6 @@
   glib-networking,
   gsettings-desktop-schemas,
   gtk3,
-  libayatana-appindicator,
   libGL,
   libx11,
   libxkbcommon,
@@ -52,7 +51,6 @@ rustPlatform.buildRustPackage {
     glib-networking
     gsettings-desktop-schemas
     gtk3
-    libayatana-appindicator
     libGL
     libx11
     libxkbcommon
@@ -71,7 +69,6 @@ rustPlatform.buildRustPackage {
     gappsWrapperArgs+=(
       --prefix LD_LIBRARY_PATH : "${
         lib.makeLibraryPath [
-          libayatana-appindicator
           libGL
           libx11
           libxkbcommon
