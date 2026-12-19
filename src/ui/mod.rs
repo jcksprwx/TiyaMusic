@@ -3556,31 +3556,14 @@ impl eframe::App for App {
                     // The page first, running under the glass, then what's over it.
                     let panel = ui.max_rect();
                     let row_h = app_style.search_look.height.max(42.0) + 6.0;
-                    let top = if under_top {
-                        screen.top()
-                    } else {
-                        panel.top() + row_h
-                    };
-                    let bottom = if under_bar {
-                        screen.bottom()
-                    } else {
-                        panel.bottom()
-                    };
-                    let page_rect = egui::Rect::from_min_max(
-                        egui::pos2(panel.left(), top),
-                        egui::pos2(panel.right(), bottom),
-                    );
-                    self.page_insets = [
-                        if under_top {
-                            panel.top() + row_h - screen.top()
-                        } else {
-                            0.0
-                        },
-                        if under_bar { self.bar_height() } else { 0.0 },
-                    ];
-                    let mut page_ui =
-                        ui.new_child(egui::UiBuilder::new().scope_id(page_id).max_rect(page_rect));
-                    page_ui.set_clip_rect(page_rect);
+                    let top = if under_top { screen.top() } else { panel.top() + row_h };
+                    let bottom = if under_bar { screen.bottom() } else { panel.bottom() };
+                    let page_rect = egui::Rect::from_min_max(egui::pos2(panel.left(), top), egui::pos2(panel.right(), bottom));
+                    self.page_insets = [if under_top { panel.top() + row_h - screen.top() } else { 0.0 }, if under_bar { self.bar_height() } else { 0.0 }];
+                    let mut page_ui = ui.new_child(egui::UiBuilder::new().scope_id(page_id).max_rect(page_rect));
+                    // Clipped at the panel's own left edge, not the page's: a cover's shadow
+                    // spreads into the margin there, as it does without the glass.
+                    page_ui.set_clip_rect(page_rect.with_min_x(ui.clip_rect().left()));
                     pages::page(self, &mut page_ui, now);
                     if under_top {
                         // Dragging the window still works over what's scrolled up there.
