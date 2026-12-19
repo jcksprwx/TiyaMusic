@@ -859,12 +859,20 @@ uniform float u_contrast;
 uniform float u_fade;
 uniform float u_bright;
 uniform float u_feather;
+uniform float u_tame;
 void main() {
   vec3 c = at(mix(u_src.xy, u_src.zw, v_uv)).rgb;
   float gray = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(gray), c, u_saturate);
   c = clamp((c - 0.5) * u_contrast + 0.5, 0.0, 1.0);
   c = min(c * u_bright, vec3(1.0));
+  // Bright spots rolled off towards mid-gray, dark ones left as they are, so light controls
+  // over the glass stay readable without a dark shade over everything.
+  float hi = max(max(c.r, c.g), c.b);
+  if (u_tame > 0.0 && hi > 0.25) {
+    float rolled = 0.25 + (hi - 0.25) / (1.0 + (hi - 0.25) / 0.35);
+    c *= mix(1.0, rolled / hi, u_tame);
+  }
   vec2 p = (v_uv - 0.5) * u_size;
   vec2 q = abs(p) - u_size * 0.5 + u_radius;
   float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - u_radius;
@@ -904,6 +912,8 @@ struct Edges {
     contained: bool,
     /// Fades out at the left and right ends over this many points.
     feather: f32,
+    /// How much of its highlights it rolls off, 0 to 1.
+    tame: f32,
 }
 
 const LEVELS: usize = 6;
@@ -920,8 +930,8 @@ struct GlassGl {
     down: GlassProgram,
     up: GlassProgram,
     show: GlassProgram,
-    /// u_size, u_radius, u_opacity, u_saturate, u_contrast, u_fade, u_bright, u_feather.
-    show_loc: [Option<glow::UniformLocation>; 8],
+    /// u_size, u_radius, u_opacity, u_saturate, u_contrast, u_fade, u_bright, u_feather, u_tame.
+    show_loc: [Option<glow::UniformLocation>; 9],
     vao: glow::VertexArray,
     fbo: glow::Framebuffer,
     tex: [glow::Texture; LEVELS],
@@ -1031,22 +1041,8 @@ fn make_glass(gl: &glow::Context) -> anyhow::Result<GlassGl> {
                 step: gl.get_uniform_location(p, "u_step"),
             })
         };
-        let (down, up, show) = (
-            program(GLASS_DOWN)?,
-            program(GLASS_UP)?,
-            program(GLASS_SHOW)?,
-        );
-        let show_loc = [
-            "u_size",
-            "u_radius",
-            "u_opacity",
-            "u_saturate",
-            "u_contrast",
-            "u_fade",
-            "u_bright",
-            "u_feather",
-        ]
-        .map(|n| gl.get_uniform_location(show.program, n));
+        let (down, up, show) = (program(GLASS_DOWN)?, program(GLASS_UP)?, program(GLASS_SHOW)?);
+        let show_loc = ["u_size", "u_radius", "u_opacity", "u_saturate", "u_contrast", "u_fade", "u_bright", "u_feather", "u_tame"].map(|n| gl.get_uniform_location(show.program, n));
         let vao = gl.create_vertex_array().map_err(anyhow::Error::msg)?;
         let fbo = gl.create_framebuffer().map_err(anyhow::Error::msg)?;
         let mut tex = Vec::new();
@@ -1085,16 +1081,13 @@ pub fn frost(painter: &egui::Painter, rect: egui::Rect, f: Frost) {
 /// beside the panel doesn't smear in. With `feather` points, it also fades out at its left
 /// and right ends.
 pub fn frost_contained(painter: &egui::Painter, rect: egui::Rect, f: Frost, feather: f32) {
-    frost_with(
-        painter,
-        rect,
-        f,
-        1.0,
-        Edges {
-            contained: true,
-            feather,
-        },
-    );
+    frost_with(painter, rect, f, 1.0, Edges { contained: true, feather, tame: 0.0 });
+}
+
+/// `frost_contained` for glass with controls on it: its highlights rolled off by `tame` (0 to
+/// 1) so bright art blurred under them doesn't wash them out, while dark parts stay as dark.
+pub fn frost_under_controls(painter: &egui::Painter, rect: egui::Rect, f: Frost, feather: f32, tame: f32) {
+    frost_with(painter, rect, f, 1.0, Edges { contained: true, feather, tame });
 }
 
 /// `frost`, with `brightness()` in the filter too.
@@ -1350,16 +1343,7 @@ unsafe fn draw_frost(gl: &glow::Context, g: &mut GlassGl, info: &egui::PaintCall
             [0.0, 0.0],
         );
         let ppp = info.pixels_per_point;
-        let [
-            size,
-            radius,
-            opacity,
-            saturate,
-            contrast,
-            fade,
-            brightness,
-            feather,
-        ] = g.show_loc.each_ref();
+        let [size, radius, opacity, saturate, contrast, fade, brightness, feather, tame] = g.show_loc.each_ref();
         gl.uniform_2_f32(size.as_ref(), vp.width_px as f32, vp.height_px as f32);
         gl.uniform_1_f32(
             radius.as_ref(),
@@ -1371,6 +1355,7 @@ unsafe fn draw_frost(gl: &glow::Context, g: &mut GlassGl, info: &egui::PaintCall
         gl.uniform_1_f32(fade.as_ref(), f.fade * ppp);
         gl.uniform_1_f32(brightness.as_ref(), bright);
         gl.uniform_1_f32(feather.as_ref(), edges.feather * ppp);
+        gl.uniform_1_f32(tame.as_ref(), edges.tame.clamp(0.0, 1.0));
         gl.draw_arrays(glow::TRIANGLES, 0, 3);
     }
 }
