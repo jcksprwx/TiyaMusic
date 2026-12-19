@@ -33,7 +33,7 @@ pub const KEYS: &[&str] = &[
     "download_org_subfolders", "download_subfolder_mode", "download_track_number", "download_album_name",
     "download_artist_name", "download_embed_lyrics", "download_separate_lyrics", "download_separate_lyrics_format", "sources_downloads",
     // Storage
-    "audio_cache", "audio_cache_gb",
+    "audio_cache", "audio_cache_gb", "listening_history",
     // Look
     "language", "appearance", "custom_accent", "theme", "font", "accent_controls", "anim_bg", "bg_speed", "bg_brightness",
     "anim_speed", "flat_bg", "flat_color", "glass_on", "classic_titlebar", "reactive_bg", "visualizer", "dim_bright",

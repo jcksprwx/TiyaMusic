@@ -197,6 +197,17 @@ impl App {
             }
             return;
         }
+        if let Some(Dialog::ConfirmClearHistory) = &self.dialog {
+            match confirm(ctx, crate::tr!("dialog-clear-history-title"), crate::tr!("dialog-clear-history-body"), crate::tr!("settings-clear"), crate::tr!("settings-clear-history")) {
+                Some(true) => {
+                    self.listening.clear();
+                    self.dialog = None;
+                }
+                Some(false) => self.dialog = None,
+                None => {}
+            }
+            return;
+        }
         if let Some(Dialog::ConfirmSource(source)) = &self.dialog {
             let body = crate::tr!("dialog-add-source-body", name = source.name.as_str(), host = source.host());
             match question(ctx, crate::tr!("dialog-add-source-title"), &body, crate::tr!("dialog-add-source"), self.accent_color()) {
@@ -306,6 +317,7 @@ impl App {
             Dialog::ConfirmClearCache => crate::tr!("settings-clear-cache"),
             Dialog::DownloadFormat { .. } => crate::tr!("dialog-download-format-title"),
             Dialog::ConfirmDownload { .. } => crate::tr!("settings-download"),
+            Dialog::ConfirmClearHistory => crate::tr!("settings-clear-history"),
             Dialog::ConfirmSource(_) => crate::tr!("dialog-add-source"),
             Dialog::ConfirmAddDuplicates { .. } => crate::tr!("dialog-add-duplicates-title"),
             Dialog::Collaborate { .. } => crate::tr!("ui-collaborate"),
@@ -341,6 +353,7 @@ impl App {
                 Dialog::ConfirmDelete { .. }
                 | Dialog::ConfirmDeleteUpload { .. }
                 | Dialog::ConfirmClearCache
+                | Dialog::ConfirmClearHistory
                 | Dialog::ConfirmSource(_)
                 | Dialog::AlbumCover(_) => 6,
             },
@@ -855,6 +868,7 @@ impl App {
                             | Dialog::ConfirmDelete { .. }
                             | Dialog::ConfirmDeleteUpload { .. }
                             | Dialog::ConfirmClearCache
+                            | Dialog::ConfirmClearHistory
                             | Dialog::ConfirmSource(_)
                             | Dialog::AlbumCover(_) => unreachable!("drawn on their own, above"),
                         }

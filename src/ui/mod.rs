@@ -515,6 +515,8 @@ enum Dialog {
         count: usize,
         spec: crate::convert::DownloadSpec,
     },
+    /// Clearing the listening history (Settings › Storage), asked about first.
+    ConfirmClearHistory,
     /// Adding one of the user's own audio sources (Settings › Playback › Sources), each
     /// asked about first.
     ConfirmSource(crate::sources::UserSource),
@@ -928,6 +930,9 @@ pub struct App {
     /// Settings › Storage › Keep played songs on disk, and the size it's kept to (GB).
     audio_cache: bool,
     audio_cache_gb: u32,
+    /// Settings › Storage › Keep listening history, and the history itself.
+    listening_on: bool,
+    listening: crate::history::History,
     /// Settings › Playback › Find speakers on your network, which network speakers need.
     local_network: bool,
     backup_prompt: BackupPrompt,
@@ -1502,6 +1507,9 @@ impl App {
         backend.set_playback_client(playback_client);
         let ytdlp_path = get("ytdlp_path").unwrap_or_default();
         crate::ytdlp::set_custom_path(Some(&ytdlp_path));
+        // On unless turned off: it stays on this computer. Test instances keep nothing.
+        let listening_on = get("listening_history").is_none_or(|v| v == "1");
+        let listening = crate::history::History::start(backend.data_dir(), audio.status.clone(), listening_on && crate::backend::reports_plays());
         let audio_cache = get("audio_cache").is_some_and(|v| v == "1");
         let audio_cache_gb = get("audio_cache_gb").and_then(|v| v.parse().ok()).filter(|g| crate::audio_cache::CAPS_GB.contains(g)).unwrap_or(crate::audio_cache::DEFAULT_GB);
         backend.set_audio_cache(if audio_cache { crate::audio_cache::cap_bytes(audio_cache_gb) } else { 0 });
@@ -1701,6 +1709,8 @@ impl App {
             ytdlp_updating: Default::default(),
             audio_cache,
             audio_cache_gb,
+            listening_on,
+            listening,
             local_network: get("local_network").is_some_and(|v| v == "1"),
             backup_prompt: BackupPrompt::default(),
             reveal_backup_setting: false,
@@ -3020,6 +3030,7 @@ impl eframe::App for App {
         self.sync_discord(ctx);
         self.sync_song_notification(ctx);
         self.sync_scrobbles();
+        self.sync_history();
         self.sync_server_queue(refocused, now);
         self.tick_updates(ctx, now);
         let np = widgets::NowPlaying {
@@ -3729,6 +3740,7 @@ impl eframe::App for App {
     fn on_exit(&mut self, gl: Option<&eframe::glow::Context>) {
         self.analytics.shutdown();
         self.settle_now();
+        self.listening.quit();
         if let (Some(bg), Some(gl)) = (&self.bg, gl) {
             bg.destroy(gl);
             crate::shader::destroy_glass(gl);
@@ -3824,6 +3836,7 @@ impl App {
         storage.set_string("playback_client", self.playback_client.key().to_owned());
         storage.set_string("ytdlp_path", self.ytdlp_path.clone());
         storage.set_string("audio_cache", b(self.audio_cache));
+        storage.set_string("listening_history", b(self.listening_on));
         storage.set_string("audio_cache_gb", self.audio_cache_gb.to_string());
         storage.set_string("local_network", b(self.local_network));
         storage.set_string("play_songs", b(self.play_songs));
