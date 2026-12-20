@@ -42,6 +42,7 @@ mod link;
 mod listenbrainz;
 mod locale;
 mod login;
+mod lookups;
 mod lyrics;
 mod lyrics_cache;
 mod m4a;
