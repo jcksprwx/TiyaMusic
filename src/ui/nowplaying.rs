@@ -501,17 +501,9 @@ fn body(app: &mut App, ui: &mut Ui, now: f64) {
         && app.playing_as().is_none()
         && app.song_video().is_some();
     let switch = look.now_playing.show_video_switch
-        && super::playback::shows_video_switch(
-            songs_only,
-            app.video_choice(),
-            track.has_video(),
-            app.playing_as().is_some(),
-            song_video_found,
-            app.jam.active(),
-        );
-    if switch {
-        song_video_switch(app, ui, header);
-    }
+        && super::playback::shows_video_switch(songs_only, app.video_choice(), track.has_video(), app.playing_as().is_some(), song_video_found, app.jam.active());
+    // Keep the switch in place. Only give up its space while the sliding controls cover it.
+    let switch_at = switch.then(|| song_video_switch_at(app, ui, header).0);
     // Its actions (like, download, share…) are for what's heard: a song version
     // standing in for the music video.
     let heard = app.playing_track().cloned().unwrap_or_else(|| track.clone());
@@ -520,12 +512,29 @@ fn body(app: &mut App, ui: &mut Ui, now: f64) {
     // notch is the page's again (the account button): they don't come back to the header
     // meanwhile.
     audio_details_sheet(app, ui, &track, area, now);
-    if super::titlebar::notch_shown(ui.ctx()) {
+    let extras = if super::titlebar::notch_shown(ui.ctx()) {
         if app.np_open {
-            notch_header(app, ui, &heard, lyrics_menu, no_lyrics, video_mode);
+            notch_header(app, ui, &heard, lyrics_menu, no_lyrics, video_mode, switch_at)
+        } else {
+            Rect::NOTHING
         }
-        return;
+        }
+    } else {
+        classic_header(app, ui, header, &heard, lyrics_menu, no_lyrics, video_mode, switch_at)
+    };
+    if switch && clears_switch(extras, switch_at) {
+        song_video_switch(app, ui, header);
     }
+}
+
+// Don't open the controls on the way up to Song/Video. Once open, their buttons
+// must stay reachable even where the switch used to be.
+fn extras_hovered(pointer: Option<egui::Pos2>, near: Rect, switch_at: Option<Rect>, open: bool) -> bool {
+    pointer.is_some_and(|p| near.contains(p) && (open || switch_at.is_none_or(|s| !s.intersects(near) || p.x > s.right() + 8.0)))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn classic_header(app: &mut App, ui: &mut Ui, header: Rect, heard: &crate::model::Track, lyrics_menu: bool, no_lyrics: bool, video_mode: bool, switch_at: Option<Rect>) -> Rect {
     // Its own id: the covers and cards drawn before it come and go, which would shift its buttons' ids (and lose focus).
     let mut hui = ui.new_child(
         egui::UiBuilder::new()
@@ -555,50 +564,38 @@ fn body(app: &mut App, ui: &mut Ui, now: f64) {
     hui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         ui.add_space(super::titlebar::right_gap(ui.ctx(), ui.max_rect(), 0.0));
         let menu_right = ui.cursor().right();
-        options_menu(app, ui, &heard, lyrics_menu, false);
+        options_menu(app, ui, heard, lyrics_menu, false);
         // Just the ⋯ menu until the pointer comes near it; then Lyrics, Up next and full
         // screen slide out to its left, and stay while one of them has keyboard focus.
         // Their full width and whether one has focus, from the last frame they showed.
         let id = egui::Id::unique("np-header-extras-state");
-        let (full_w, focused) = ui
-            .ctx()
-            .data(|d| d.get_temp::<(f32, bool)>(id))
-            .unwrap_or((220.0, false));
+        let (full_w, focused, open) = ui.ctx().data(|d| d.get_temp::<(f32, bool, bool)>(id)).unwrap_or((220.0, false, false));
         // Around the ⋯ button and where they'll show, a little below the header too.
-        let near = Rect::from_min_max(
-            pos2(ui.cursor().right() - full_w - 48.0, header.top()),
-            pos2(menu_right + 24.0, header.bottom() + 24.0),
-        );
-        let hovered = ui
-            .input(|i| i.pointer.hover_pos())
-            .is_some_and(|p| near.contains(p));
+        let near = Rect::from_min_max(pos2(ui.cursor().right() - full_w - 48.0, header.top()), pos2(menu_right + 24.0, header.bottom() + 24.0));
+        let hovered = extras_hovered(ui.input(|i| i.pointer.hover_pos()), near, switch_at, open);
         let t = theme::anim_bool(ui.ctx(), "np-header-extras", hovered || focused, 0.2);
         if t <= 0.0 {
-            ui.ctx().data_mut(|d| d.insert_temp(id, (full_w, false)));
-            return;
+            ui.ctx().data_mut(|d| d.insert_temp(id, (full_w, false, false)));
+            return Rect::NOTHING;
         }
         ui.add_space(8.0);
+        let right = ui.cursor().right();
         let (w, focused) = header_extras(app, ui, full_w, t, t, false, no_lyrics, video_mode);
-        ui.ctx().data_mut(|d| d.insert_temp(id, (w, focused)));
-    });
+        ui.ctx().data_mut(|d| d.insert_temp(id, (w, focused, true)));
+        Rect::from_x_y_ranges(right - full_w * t..=right, header.y_range())
+    }).inner
 }
 
 /// Now playing's buttons in the notches: the close arrow in its own at the top left, the
 /// ⋯ menu in the window buttons', and Lyrics, Up next and full screen sliding out beside
 /// it when the pointer comes near.
-fn notch_header(
-    app: &mut App,
-    ui: &mut Ui,
-    heard: &crate::model::Track,
-    lyrics_menu: bool,
-    no_lyrics: bool,
-    video_mode: bool,
-) {
+#[allow(clippy::too_many_arguments)]
+fn notch_header(app: &mut App, ui: &mut Ui, heard: &crate::model::Track, lyrics_menu: bool, no_lyrics: bool, video_mode: bool, switch_at: Option<Rect>) -> Rect {
     use super::titlebar::{NOTCH_BUTTON, Side, notch_button, notch_ui};
     // Now playing's first pass only measures it and draws nothing: the notch would show
     // room for buttons that aren't there.
     if ui.is_sizing_pass() {
-        return;
+        return Rect::NOTHING;
     }
     if let Some(mut n) = notch_ui(ui, Side::Start, NOTCH_BUTTON.x)
         && notch_button(
@@ -615,13 +612,8 @@ fn notch_header(
     // Their full width, whether one has focus, and where the pointer brings them out, as
     // they were last frame.
     let state_id = egui::Id::unique("np-notch-extras");
-    let (full_w, focused, near, menu_open, shown) = ui
-        .ctx()
-        .data(|d| d.get_temp::<(f32, bool, Rect, bool, f32)>(state_id))
-        .unwrap_or((220.0, false, Rect::NOTHING, false, 0.0));
-    let hovered = ui
-        .input(|i| i.pointer.hover_pos())
-        .is_some_and(|p| near.contains(p));
+    let (full_w, focused, near, menu_open, shown) = ui.ctx().data(|d| d.get_temp::<(f32, bool, Rect, bool, f32)>(state_id)).unwrap_or((220.0, false, Rect::NOTHING, false, 0.0));
+    let hovered = extras_hovered(ui.input(|i| i.pointer.hover_pos()), near, switch_at, shown > 0.0);
     let want = hovered || focused || menu_open;
     // The notch makes room first and they fade in once it has; going, they fade out
     // first and then it closes up. Nothing shows half cut off by its edge.
@@ -630,9 +622,7 @@ fn notch_header(
     // The ⋯ button, a gap, and as much room as the notch has made for them.
     const GAP: f32 = 6.0;
     let shown_w = if t > 0.0 { GAP + full_w * t } else { 0.0 };
-    let Some(mut n) = notch_ui(ui, Side::End, NOTCH_BUTTON.x + shown_w) else {
-        return;
-    };
+    let Some(mut n) = notch_ui(ui, Side::End, NOTCH_BUTTON.x + shown_w) else { return Rect::NOTHING };
     let slot = n.max_rect();
     // Its actions (like, download, share…) are for what's heard: a song version standing
     // in for the music video.
@@ -651,8 +641,8 @@ fn notch_header(
     } else {
         (full_w, false)
     };
-    ui.ctx()
-        .data_mut(|d| d.insert_temp(state_id, (full_w, focused, near, open, shown)));
+    ui.ctx().data_mut(|d| d.insert_temp(state_id, (full_w, focused, near, open, shown)));
+    slot
 }
 
 /// Lyrics, Up next (and Comments) and full screen, sliding out `t` of their `full_w`
@@ -779,6 +769,10 @@ fn header_extras(
     (ui.min_rect().width(), focused)
 }
 
+/// Whether a header control keeps a little clear of the Song/Video switch at `switch_at`.
+fn clears_switch(control: Rect, switch_at: Option<Rect>) -> bool {
+    switch_at.is_none_or(|s| !control.intersects(s.expand(8.0)))
+}
 /// Where now playing's side panel is in sliding in or out.
 struct PanelMotion {
     /// The panel showing, or the one that was while the Art tab hides it.
@@ -5299,6 +5293,20 @@ fn audio_pipeline_view(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn hovering_the_switch_does_not_open_the_controls_but_open_tabs_stay_reachable() {
+        use egui::{Rect, pos2, vec2};
+        let switch = Rect::from_min_size(pos2(390.0, 6.0), vec2(170.0, 44.0));
+        let near = Rect::from_min_max(pos2(360.0, 0.0), pos2(850.0, 70.0));
+        let hovered = |x, y, open| super::extras_hovered(Some(pos2(x, y)), near, Some(switch), open);
+        assert!(!hovered(500.0, 60.0, false));
+        assert!(!hovered(500.0, 15.0, false));
+        assert!(hovered(810.0, 15.0, false));
+        assert!(hovered(500.0, 15.0, true));
+        assert!(!hovered(500.0, 100.0, true));
+        assert!(super::extras_hovered(Some(switch.center()), near, None, false));
+        assert!(super::extras_hovered(Some(switch.center()), near, Some(switch.translate(vec2(0.0, 400.0))), false));
+    }
     use super::{is_portrait, lyrics_panel_wanted, overwrite};
     use egui::{Vec2, vec2};
 
