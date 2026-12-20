@@ -747,11 +747,7 @@ fn header_extras(
     }
     let up = chip(ui, crate::tr!("ui-up-next"), app.np_tab == NpTab::UpNext);
     if up.clicked() {
-        app.np_tab = if app.np_tab == NpTab::UpNext {
-            NpTab::Art
-        } else {
-            NpTab::UpNext
-        };
+        app.toggle_queue();
     }
     // A song without lyrics: the chip is off and does nothing, but the choice stays
     // Lyrics so the next song that has them shows them.
