@@ -95,6 +95,7 @@ fn block_count(total: u64) -> usize {
 }
 
 /// What a download fetches.
+#[derive(Clone)]
 pub enum Media {
     /// One file, in ranges: `FIRST` bytes, then `BLOCK`s.
     File(String),
@@ -230,6 +231,9 @@ pub struct Shared {
     /// Told once when the download fails on HTTP 403s that fresh URLs didn't get past. Held
     /// while it runs: no other worker's failure is heard before it's done.
     on_refused: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    /// Told once when the download fails, whatever the cause, before a reader hears of it.
+    /// Held while it runs, as `on_refused` is.
+    on_failed: Mutex<Option<Box<dyn FnOnce() + Send>>>,
     /// `on_refused` was told.
     refusal_told: std::sync::atomic::AtomicBool,
     /// What the audio is and where it came from, for audio cache & Song info.
@@ -322,6 +326,7 @@ impl Shared {
             changed: tokio::sync::Notify::new(),
             failed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             on_refused: Mutex::new(None),
+            on_failed: Mutex::new(None),
             refusal_told: std::sync::atomic::AtomicBool::new(false),
             info: std::sync::OnceLock::new(),
             client: std::sync::OnceLock::new(),
@@ -549,6 +554,11 @@ impl Shared {
         *self.on_refused.lock().unwrap() = Some(Box::new(f));
     }
 
+    /// Runs `f` when the download fails, as it fails: before a reader hears of it.
+    pub fn on_failed(&self, f: impl FnOnce() + Send + 'static) {
+        *self.on_failed.lock().unwrap() = Some(Box::new(f));
+    }
+
     /// `on_refused` was told: this download's refusal is on record.
     pub fn refusal_told(&self) -> bool {
         self.refusal_told.load(std::sync::atomic::Ordering::Acquire)
@@ -696,6 +706,11 @@ impl Shared {
             tell();
             self.refusal_told
                 .store(true, std::sync::atomic::Ordering::Release);
+        }
+        drop(hook);
+        let mut hook = self.on_failed.lock().unwrap();
+        if let Some(tell) = hook.take() {
+            tell();
         }
         drop(hook);
         FAIL_FROM.store(usize::MAX, std::sync::atomic::Ordering::Relaxed);
