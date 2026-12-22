@@ -3517,24 +3517,23 @@ impl eframe::App for App {
                     egui::vec2(w, screen.height() - self.bar_height()),
                 );
                 self.queue_float = Some(r);
-                egui::Area::new(queue_float_layer().id).order(egui::Order::Middle).fixed_pos(r.min).show(&ctx, |ui| {
-                        ui.allocate_rect(r, egui::Sense::click_and_drag());
-                        ui.painter().rect_filled(r, 0.0, theme::panel(0.94));
-                        // Its top is still the window's top: the window moves by it, around the heading.
-                        titlebar::drag_area(
-                            ui,
-                            egui::Rect::from_min_size(
-                                r.min,
-                                egui::vec2(r.width(), titlebar::HEIGHT),
-                            ),
-                            "queue-float",
-                        );
-                        let mut inner = ui.new_child(
-                            egui::UiBuilder::new().max_rect(r.shrink2(egui::vec2(14.0, 16.0))),
-                        );
-                        inner.set_clip_rect(r);
-                        shell::queue_drawer(self, &mut inner);
-                    });
+                // Read before the drawer draws: a click closes its menus as they're drawn. The first
+                // sees one the sidebar already closed that way, the second one yet to draw.
+                let covered = ctx.any_popup_open() || egui::Popup::is_any_open(&ctx) || ctx.memory(|m| m.top_modal_layer()).is_some();
+                egui::Area::new(queue_float_layer().id).order(egui::Order::Middle).constrain(false).fixed_pos(r.min).show(&ctx, |ui| {
+                    ui.allocate_rect(r, egui::Sense::click_and_drag());
+                    ui.painter().rect_filled(r, 0.0, theme::panel(0.94));
+                    // Its top is still the window's top: the window moves by it, around the heading.
+                    titlebar::drag_area(ui, egui::Rect::from_min_size(r.min, egui::vec2(r.width(), titlebar::HEIGHT)), "queue-float");
+                    let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(r.shrink2(egui::vec2(14.0, 16.0))));
+                    inner.set_clip_rect(r);
+                    shell::queue_drawer(self, &mut inner);
+                });
+                // A click on the page closes it; the player bar, menus and dialogs don't.
+                let clicked = ctx.input(|i| i.pointer.primary_clicked().then(|| i.pointer.interact_pos()).flatten());
+                if !covered && clicked.is_some_and(|p| p.y < r.bottom() && ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background)) {
+                    self.queue_open = false;
+                }
             } else if q > 0.01 {
                 // As wide as it was dragged, leaving the page room beside it.
                 let room = screen.width() - side_w - shell::QUEUE_PAGE_MIN;
