@@ -20,6 +20,7 @@ mod audio_cache;
 mod cache;
 mod canvas;
 mod convert;
+mod covers;
 mod deeplink;
 mod destination;
 mod discord;
