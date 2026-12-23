@@ -49,6 +49,8 @@ settings-no-channel = { $name }（チャンネルなし）
 settings-another-channel = 別のチャンネル
 settings-channel-not-during-transfer = 転送中は利用できません
 settings-switching = 切り替え中…
+settings-music-premium = 自分のアカウントは YouTube Music Premium です
+settings-music-premium-desc = Music Premium でログインしていると曲の開始が遅い場合にオンにしてください。高速な内蔵プレイヤーで開始し、YouTube に拒否された場合は通常の方法で再生します。
 
 ## Playback
 
@@ -178,7 +180,31 @@ settings-reverb-room-size = 部屋の大きさ
 settings-reverb-room = 部屋
 settings-reverb-hall = ホール
 settings-reverb-big-hall = 大きなホール
-settings-playback-speed-jam-note = 一緒に聴くセッション中は通常の速度に戻り、全員が同じ曲を同じ速度で聴きます。
+settings-playback-speed-jam-note = 「一緒に聴く」セッション中は通常の再生速度に戻り、全員が同じ曲を聴けるようにします。
+
+## Sources: audio sources the listener adds themselves, asked for a song before YouTube Music. TiyaMusic comes with none.
+
+settings-sources = 音源の取得元
+settings-sources-empty = 独自の音源の取得元を追加すると、そこで利用できる曲を再生できます。TiyaMusic 自体は音源の取得元を提供していません。
+settings-sources-note = YouTube Music よりも先に、上から順に取得元を確認します。変更は次の曲から適用されます。
+settings-sources-downloads = 追加した取得元からダウンロード
+settings-sources-downloads-desc = 追加した取得元で利用できる曲は、そこからダウンロードします。ダウンロード形式が MP3 の場合を除き、元のファイル形式のまま保存します。ロスレス音源はファイルサイズが10倍以上になることがあり、自動ダウンロードにも適用されます。
+settings-source-address = 取得元のアドレス
+settings-source-add = 追加
+settings-source-kept-note = アドレスは Windows 資格情報マネージャーに保存されます。利用できない場合は、自分だけが読み取れるファイルに保存されます。
+settings-source-kept-note-system = アドレスはシステムのキーリングに保存されます。利用できない場合は、自分だけが読み取れるファイルに保存されます。
+# { $name }: what the source calls itself. { $host }: the host name in its address.
+settings-source-added = { $name }（{ $host }）を追加しました。
+# Under the source address, when it can't be added.
+settings-source-bad-address = 音源の取得元として有効なアドレスではありません。
+settings-source-insecure = https:// のアドレスを使用してください。暗号化されていない http:// は、このパソコンまたは自宅のネットワークでのみ利用できます。
+settings-source-unreachable = 指定したアドレスに接続できませんでした。サービスが停止しているか、ネットワークまたはインターネット接続事業者によってブロックされている可能性があります。
+settings-source-not-a-source = 指定したアドレスから音源の取得元として有効な応答がありませんでした。
+settings-source-no-search = この取得元は曲の検索に対応していないため、利用できません。
+settings-source-declined = この取得元は TiyaMusic からのリクエストを受け付けていません。
+settings-source-already-added = この取得元はすでに追加されています。
+settings-source-save-failed = 音源の取得元を保存できませんでした：{ $error }
+settings-source-answered = この取得元は応答しました。
 
 ## Music videos
 
