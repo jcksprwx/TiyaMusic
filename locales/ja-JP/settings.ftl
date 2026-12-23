@@ -122,9 +122,10 @@ settings-couldnt-play-on = { $name } では再生できませんでした: こ�
 settings-windows-default = Windows の既定
 settings-system-default = システムの既定
 settings-not-connected = { $name }（未接続）
-settings-normalization-off-desc = 曲を元の音量で再生します。「ノーマル」で音量をそろえ、「静か」でさらに低い音量にそろえます。
-settings-normalization-normal-desc = 曲の音量をそろえます。YouTube Music と同様に大きな音は抑え、小さな音は最大 6 dB 上げます。
-settings-normalization-quiet-desc = 曲の音量を低いレベルでそろえます。大きな音をさらに抑えるので、小さな音を上げる必要がほとんどありません。
+settings-normalization-off-desc = 曲を元の音量で再生します。「ノーマル」は曲ごとの音量をそろえ、「ラウド」はさらに高い音量でそろえ、「静か」はさらに低い音量でそろえます。
+settings-normalization-loud-desc = 曲ごとの音量を高めにそろえます。ノーマルより 3 dB 大きく、音量の大きい曲は控えめに抑え、音量の小さい曲は最大 6 dB 増幅します。
+settings-normalization-normal-desc = 曲ごとの音量をそろえます。YouTube Music と同様に音量の大きい曲は抑え、音量の小さい曲は最大 6 dB 増幅します。
+settings-normalization-quiet-desc = 曲ごとの音量を低めにそろえます。音量の大きい曲をさらに抑えるため、音量の小さい曲を増幅する必要がほとんどありません。
 # After the level's description, while a song plays: what normalization does to it. { $db } is a number of decibels, such as 3.2.
 settings-normalization-song-no-figure = この曲: YouTube からラウドネス値が取得できないため、そのまま再生します。
 settings-normalization-song-level = この曲: すでに目標レベルです。
@@ -165,7 +166,7 @@ settings-0-db = 0 dB
 ## Speed and effects
 
 settings-playback-speed = 速度とエフェクト
-settings-playback-speed-desc = 曲を速くまたは遅く、別のキーで、またはリバーブ付きで再生します。プレーヤーバーのボタンからも操作できます。歌詞は同期したままです。ytm-rs を起動するたびに通常に戻ります。
+settings-playback-speed-desc = 曲を速くまたは遅く、別のキーで、またはリバーブ付きで再生します。プレーヤーバーのボタンからも操作できます。歌詞は同期したままです。TiyaMusic を起動するたびに通常に戻ります。
 settings-speed = 速度
 settings-keep-pitch = 音程を保つ
 settings-keep-pitch-desc = 高くも低くもならずに速く、または遅くします。オフだとレコードのように速さと一緒に音程が変わります。
@@ -349,11 +350,11 @@ settings-app-icon-warp = ワープ
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = この PC の Stream Deck プラグインから再生を操作できるようにします。
 settings-lastfm-connected = 再生履歴を { $name } のプロフィールに Scrobble しています。
-settings-lastfm-allow = ブラウザーで開いた Last.fm のページで ytm-rs を許可してください。
+settings-lastfm-allow = ブラウザーで開いた Last.fm のページで TiyaMusic を許可してください。
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm の承認が時間内に完了しませんでした
 settings-lastfm-desc = 再生履歴を Last.fm のプロフィールに Scrobble します。
-# When this copy of ytm-rs was built without a Last.fm API key, as builds from source are.
+# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
 settings-disconnect = 接続を解除
 settings-connect = 接続
@@ -396,8 +397,8 @@ settings-window = ウィンドウ
 settings-open-on = 起動時のページ
 settings-open-on-desc = 起動時に開くページです。「ダウンロード」以外のライブラリ タブにはログインが必要です。未ログイン時はホームを開きます。
 settings-home = ホーム
-settings-close-to-tray-desc-linux = 通知領域にアイコンを表示します。× を押すとウィンドウを隠し、再生は続きます。アイコンのメニューで表示、非表示、終了を選べます。システムのメディア コントロールで曲をクリックしても戻れます。Ctrl+Q で終了します。
-settings-close-to-tray-desc = 通知領域にアイコンを表示します。× を押すとウィンドウを隠し、再生は続きます。アイコンをクリックするとウィンドウが戻ります。右クリックで表示、非表示、終了を選べます。
+settings-close-to-tray-desc-linux = 通知領域にアイコンを表示します。× を押すとウィンドウを隠し、再生は続きます。アイコンをクリックすると表示と非表示を切り替え、メニューから表示、非表示、終了を選べます。GNOME など一部のデスクトップでは、クリックでメニューが開きます。システムのメディアコントロールで曲をクリックしても戻れます。Ctrl+Q で終了します。
+settings-close-to-tray-desc = 通知領域にアイコンを表示します。× を押すとウィンドウを隠し、再生は続きます。アイコンをクリックするとウィンドウの表示と非表示を切り替えます。右クリックで表示、非表示、終了を選べます。
 settings-close-to-tray = 閉じると通知領域に格納
 settings-autostart = サインイン時に開く
 settings-autostart-desc = コンピューターにサインインしたときにアプリを起動します。「トレイに格納」を選ぶと「トレイに閉じる」もオンになります。
@@ -407,7 +408,9 @@ settings-autostart-minimized = 最小化
 settings-autostart-tray = 通知領域に格納
 settings-autostart-failed = 自動起動の設定を変更できませんでした：{ $error }
 settings-tray-click-plays = 通知領域のアイコンで再生 / 一時停止
-settings-tray-click-plays-desc = アイコンをクリックすると、ウィンドウを表示する代わりに、少し遅れて再生または一時停止します。ダブルクリックするか、再生できる曲がない状態でクリックするとウィンドウが表示されます。
+settings-tray-click-plays-desc = アイコンをクリックすると、ウィンドウの表示を切り替える代わりに、少し遅れて再生または一時停止します。ダブルクリックするか、再生できる曲がない状態でクリックすると、ウィンドウの表示が切り替わります。
+# Under Close to tray on Linux, when the desktop has no tray to put the icon in.
+settings-tray-no-host = このデスクトップにはアイコンを置く通知領域がありません。GNOME では AppIndicator 拡張機能が追加します。
 settings-song-notifications-desc = ウィンドウが最小化されている、通知領域に格納されている、または他のウィンドウの背後にあるときに新しい曲が始まると、曲名、アーティスト名、カバー画像を通知します。
 settings-song-notifications-unavailable = インストール版が必要です。Windows はスタートメニューに登録されたアプリの通知のみ表示します。
 settings-song-notifications = 曲の切り替え通知
@@ -505,6 +508,22 @@ settings-clearing = 削除中…
 settings-measuring = 計算中…
 settings-cache = キャッシュ
 settings-clear-cache = キャッシュを削除
+settings-audio-cache = 再生した曲をディスクにキャッシュする
+settings-audio-cache-desc = 再生した曲をキャッシュに保存し、再生し直すときの再ダウンロードを省きます。ダウンロード済みの曲が優先されます。オフにしても、キャッシュを削除するまでは保存済みの曲が残ります。
+settings-audio-cache-limit = 再生した曲のキャッシュ上限
+# How much the songs kept on disk take up, of the most they may. { $used } and { $limit } are sizes, such as 312 MB and 2 GB.
+settings-audio-cache-used = { $used } / { $limit } 使用済み
+settings-history = 再生履歴を残す
+settings-history-desc = 再生した曲と、どれだけ聴いたかを記録し、再生統計に使います。このパソコンにだけ残り、どこにも送信されません。オフにすると、新しい記録は残りません。
+settings-history-data = 再生履歴
+settings-clear-history = 履歴を消去
+settings-export-history = 履歴をエクスポート
+settings-history-cleared = 再生履歴を消去しました
+# { $count } is how many plays were written to the file.
+settings-history-exported = { $count ->
+    [one] 再生を { $count } 件エクスポートしました
+   *[other] 再生を { $count } 件エクスポートしました
+    }
 
 ## Keyboard shortcuts
 
@@ -558,7 +577,7 @@ settings-restart-to-update = 再起動してアップデート
 settings-download = ダウンロード
 settings-check-now = 今すぐ確認
 settings-another-copy = 別のインストール
-settings-another-copy-desc = ytm-rs は { $kind } からもインストールされています。削除コマンド：{ $cmd }
+settings-another-copy-desc = TiyaMusic は { $kind } からもインストールされています。削除コマンド：{ $cmd }
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = .deb パッケージ
 settings-another-copy-arch = Arch パッケージ
@@ -572,7 +591,7 @@ settings-copy = コピー
 settings-copy-version-tip = ダブルクリックでバージョンをコピー
 settings-version-copied = バージョンをコピーしました
 settings-log-files = ログファイル
-settings-log-files-desc = バグ報告に添付するための、今回の ytm-rs.log と前回の ytm-rs.prev.log。
+settings-log-files-desc = バグ報告に添付するための、今回の TiyaMusic.log と前回の TiyaMusic.prev.log。
 settings-about-lyrics-sources = Better Lyrics API: LRCLIB、QQ、KuGou、Better Lyrics TTML
 settings-about-themes-credit = Better Lyrics のテーマ ストアから移植。各カードに作者を記載しています。
 settings-background = 背景
