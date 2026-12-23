@@ -445,13 +445,12 @@ impl App {
                 self.backend.request(Req::RemoveRating { video_id, was_disliked: true });
             }
             Action::RemoveLike(track) => self.request_unlike(Unlike::Rating(track)),
-            Action::Hide(id, hide) => {
-                // A hidden song staged to follow gapless is dropped (`sync_staged`).
-                let hidden = std::sync::Arc::make_mut(&mut self.hidden_tracks);
+            // A hidden song staged to follow gapless is dropped (`sync_staged`).
+            Action::Hide(t, hide) => self.change_hidden(|h| h.set_song(&t, hide)),
+            Action::HideArtist { ids, name, hide } => {
+                self.change_hidden(|h| h.set_artist(&ids, &name, hide));
                 if hide {
-                    hidden.insert(id);
-                } else {
-                    hidden.remove(&id);
+                    self.toast(crate::tr!("status-artist-hidden", name = name.as_str()));
                 }
             }
             Action::Share(target) => {
@@ -895,6 +894,12 @@ impl App {
         length
             .is_some_and(|d| at < Duration::from_secs(d.into()))
             .then_some(at)
+    }
+
+    /// Hide or unhide songs and artists, in the lists' filter too.
+    pub(super) fn change_hidden(&mut self, change: impl FnOnce(&mut super::hidden::Hidden)) {
+        change(std::sync::Arc::make_mut(&mut self.hiding));
+        self.find.hiding = std::sync::Arc::clone(&self.hiding);
     }
 
     /// An album's or playlist's songs after the current one (`next`), in their order, or at
