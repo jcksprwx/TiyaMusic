@@ -157,6 +157,20 @@ impl App {
         if self.dialog.is_none() && !self.mini.busy() {
             self.dialog = self.done_adds.next_question();
         }
+        // Then a theme link's.
+        if self.themes.link_waits() {
+            let open = self.something_open(ctx) || self.mini.busy() || ctx.memory(|m| m.top_modal_layer()).is_some();
+            if let Some(question) = self.themes.next_question(open) {
+                self.dialog = Some(question);
+            }
+        }
+        // Then the one about themes with an update.
+        if self.themes.updates.waits() {
+            let open = self.something_open(ctx) || self.mini.busy() || ctx.memory(|m| m.top_modal_layer()).is_some();
+            if let Some(question) = self.themes.updates.next_question(open) {
+                self.dialog = Some(question);
+            }
+        }
         if self.dialog.is_none() {
             if !self.download_confirmations.is_empty() {
                 self.draw_download_confirmation(ctx);
@@ -170,7 +184,8 @@ impl App {
             return;
         }
         self.draw_active_dialog(ctx);
-        if self.dialog.is_none() && (!self.download_confirmations.is_empty() || self.done_adds.waiting()) {
+        // What waited for it is next, the window about an update of the app too.
+        if self.dialog.is_none() {
             ctx.request_repaint();
         }
     }
@@ -308,6 +323,7 @@ impl App {
             return;
         }
         let mut done = false;
+        let updates;
         let heading = match &dialog {
             Dialog::PickPlaylist { .. } => crate::tr!("ui-add-playlist"),
             Dialog::NewPlaylist { .. } => crate::tr!("ui-new-playlist"),
@@ -323,6 +339,10 @@ impl App {
             Dialog::Collaborate { .. } => crate::tr!("ui-collaborate"),
             Dialog::SongInfo { .. } => crate::tr!("ui-song-info"),
             Dialog::Description { title, .. } => title.as_str(),
+            Dialog::ThemeUpdates(asked) => {
+                updates = super::theme_updates::updates_heading(asked);
+                updates.as_str()
+            }
             Dialog::ManualLyrics(_) => crate::tr!("dialog-lyrics-title"),
             Dialog::AlbumCover(_) => crate::tr!("ui-preview-album-cover"),
         }.to_owned();
@@ -350,12 +370,8 @@ impl App {
                 Dialog::DownloadFormat { .. }
                 | Dialog::ConfirmDownload { .. }
                 | Dialog::ManualLyrics(_) => 9,
-                Dialog::ConfirmDelete { .. }
-                | Dialog::ConfirmDeleteUpload { .. }
-                | Dialog::ConfirmClearCache
-                | Dialog::ConfirmClearHistory
-                | Dialog::ConfirmSource(_)
-                | Dialog::AlbumCover(_) => 6,
+                Dialog::ThemeUpdates(_) => 10,
+                Dialog::ConfirmDelete { .. } | Dialog::ConfirmDeleteUpload { .. } | Dialog::ConfirmClearCache | Dialog::ConfirmClearHistory | Dialog::ConfirmSource(_) | Dialog::ConfirmTheme(_) | Dialog::AlbumCover(_) => 6,
             },
         ));
         // The same modal card as "Delete playlist?" and the update dialog.
@@ -872,16 +888,59 @@ impl App {
                             | Dialog::ConfirmSource(_)
                             | Dialog::AlbumCover(_) => unreachable!("drawn on their own, above"),
                         }
-                    });
+                        ui.add_space(16.0);
+                        text_field(ui, crate::tr!("dialog-name"), title, false, crate::tr!("dialog-playlist-name"));
+                        ui.add_space(16.0);
+                        text_field(ui, crate::tr!("dialog-description"), description, true, crate::tr!("dialog-optional-description"));
+                        ui.add_space(16.0);
+                        field_label(ui, crate::tr!("dialog-visibility"));
+                        privacy_picker(ui, privacy);
+                        ui.add_space(26.0);
+                        let (ok, _, cancel) = dialog_buttons(ui, crate::tr!("settings-save"), None, !title.trim().is_empty(), accent);
+                        if ok {
+                            let cover = cover.as_ref().map(|c| match c {
+                                NewCover::Picked(_, jpeg) => CoverChange::Set(jpeg.to_vec()),
+                                NewCover::Removed => CoverChange::Remove,
+                            });
+                            self.backend.request(Req::EditPlaylist { id: id.clone(), title: title.trim().to_owned(), description: description.clone(), privacy: privacy.clone(), cover });
+                            done = true;
+                        }
+                        done |= cancel;
+                    }
+                    Dialog::ConfirmAddDuplicates { playlist_id, playlist_title, tracks, duplicates } => {
+                        let body = duplicates_body(playlist_title, duplicates);
+                        ui.add(egui::Label::new(egui::RichText::new(body).font(theme::regular(14.0)).color(theme::text_dim())).wrap().selectable(true));
+                        ui.add_space(22.0);
+                        // Of several songs, adding just the new ones is the likely answer.
+                        let (add, skip, cancel) = if tracks.len() > 1 {
+                            let (skip, add, cancel) = dialog_buttons(ui, crate::tr!("dialog-skip-duplicates"), Some(crate::tr!("dialog-add-anyway")), true, accent);
+                            (add, skip, cancel)
+                        } else {
+                            dialog_buttons(ui, crate::tr!("dialog-add-anyway"), None, true, accent)
+                        };
+                        if add || skip {
+                            let how = if add { Duplicates::Add } else { Duplicates::Skip };
+                            self.add_to_playlist(playlist_id.clone(), tracks, how, false);
+                        }
+                        done = add || skip || cancel;
+                    }
+                    Dialog::Collaborate { info, busy, confirm_off, .. } => done = self.collaborate_dialog(ui, info, busy, confirm_off, accent),
+                    Dialog::SongInfo { track, credits } => {
+                        let audio = self.stream_info_for(&track.id);
+                        done = song_info_dialog(ui, track, credits, audio.as_ref());
+                    }
+                    Dialog::Description { text, .. } => done = description_dialog(ui, text),
+                    Dialog::ThemeUpdates(asked) => done = self.theme_updates_dialog(ui, asked, accent),
+                    Dialog::DownloadFormat { .. } | Dialog::ConfirmDownload { .. } | Dialog::ManualLyrics(_) | Dialog::ConfirmDelete { .. } | Dialog::ConfirmDeleteUpload { .. } | Dialog::ConfirmClearCache | Dialog::ConfirmClearHistory | Dialog::ConfirmSource(_) | Dialog::ConfirmTheme(_) | Dialog::AlbumCover(_) => unreachable!("drawn on their own, above"),
+                }
             });
-        let dismissed = modal.should_close() || ctx.input(|i| i.key_pressed(egui::Key::Escape));
+        });
+        let dismissed = dismissed(&modal);
         if !done && !dismissed {
             self.dialog = Some(dialog);
-        } else if let Dialog::EditPlaylist {
-            cover: Some(NewCover::Picked(uri, _)),
-            ..
-        } = &dialog
-        {
+        } else if let Dialog::ThemeUpdates(asked) = &dialog {
+            self.themes.updates.saw(asked);
+        } else if let Dialog::EditPlaylist { cover: Some(NewCover::Picked(uri, _)), .. } = &dialog {
             ctx.forget_image(uri);
         }
     }
@@ -1981,6 +2040,12 @@ fn question(ctx: &egui::Context, heading: &str, body: &str, label: &str, accent:
     }
 }
 
+/// Whether `modal` was closed without an answer. Escape is for the one on top only: under
+/// another, it stays.
+fn dismissed<T>(modal: &egui::ModalResponse<T>) -> bool {
+    modal.should_close() || modal.is_top_modal && modal.response.ctx.input(|i| i.key_pressed(egui::Key::Escape))
+}
+
 /// A question like "Delete playlist?" as a modal card, its answer in red: Some(true)
 /// yes, Some(false) cancel, None still open. `name` is the button's, for screen readers.
 fn confirm(
@@ -2309,6 +2374,30 @@ mod tests {
         let mut dialog = Some(Dialog::Description { title: "t".into(), text: "x".into() });
         forget_account(&mut dialog, &mut DoneAdds::default());
         assert!(dialog.is_some());
+    }
+
+    /// Escape closes one dialog at a time: the one under another isn't answered with it,
+    /// whichever of the two was opened first.
+    #[test]
+    fn escape_is_for_the_dialog_on_top() {
+        for order in [["a", "b"], ["b", "a"]] {
+            let ctx = egui::Context::default();
+            let mut open = order.to_vec();
+            let mut frame = |escape: bool| {
+                let key = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+                let input = egui::RawInput { events: escape.then_some(key).into_iter().collect(), ..Default::default() };
+                let mut out = ctx.run_ui(input, |ui| {
+                    open.retain(|id| !super::dismissed(&egui::Modal::new(egui::Id::unique(*id)).show(ui.ctx(), |ui| ui.label("modal"))));
+                });
+                out.textures_delta.clear();
+                open.clone()
+            };
+            frame(false);
+            assert_eq!(frame(false), order);
+            assert_eq!(frame(true), order[..1]);
+            assert_eq!(frame(false), order[..1]);
+            assert!(frame(true).is_empty());
+        }
     }
 
     #[test]

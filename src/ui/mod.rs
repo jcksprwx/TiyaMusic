@@ -16,6 +16,7 @@ mod cover_fade;
 mod related;
 mod suggested;
 mod theme_store;
+mod theme_updates;
 mod dev;
 mod dialogs;
 mod find;
@@ -522,6 +523,11 @@ enum Dialog {
     /// Adding one of the user's own audio sources (Settings › Playback › Sources), each
     /// asked about first.
     ConfirmSource(crate::sources::UserSource),
+    /// Installing or switching to the theme of this id, which came by a link, asked about
+    /// first. Settings › Themes doesn't ask.
+    ConfirmTheme(String),
+    /// Installed themes with a newer version, asked about once after a launch.
+    ThemeUpdates(Vec<theme_updates::Update>),
     /// An add YouTube Music refused, as some of `tracks` are in the playlist already:
     /// add them anyway, skip those, or not. `duplicates` names them, by title, when known.
     ConfirmAddDuplicates {
@@ -1694,7 +1700,7 @@ impl App {
             picked_uploads: Default::default(),
             picked_cover: Default::default(),
             settings_file: Default::default(),
-            themes: Default::default(),
+            themes: theme_store::Themes::new(theme_updates::Updates::load(get("theme_updates_seen"))),
             imported: None,
             liked: HashSet::new(),
             download_liked: get("download_liked").is_some_and(|v| v == "1"),
@@ -3091,6 +3097,7 @@ impl eframe::App for App {
         self.sync_history();
         self.sync_server_queue(refocused, now);
         self.tick_updates(ctx, now);
+        self.tick_themes(ctx, now);
         let np = widgets::NowPlaying {
             song: self.playing_song(),
             // Autoplay moved on from it, say: its play button starts it again.
@@ -4014,6 +4021,7 @@ impl App {
         if let Some(v) = &self.update_seen {
             storage.set_string("update_seen", v.clone());
         }
+        storage.set_string("theme_updates_seen", self.themes.updates.seen_text());
         storage.set_string("discord_enabled", b(self.discord_enabled));
         storage.set_string(
             "discord",
@@ -4679,6 +4687,14 @@ mod toast_tests {
 #[cfg(test)]
 mod time_tests {
     use super::{fmt_end, fmt_running, fmt_time};
+
+    #[test]
+    fn a_theme_that_no_longer_comes_with_the_app_stays_the_saved_one() {
+        // Drawn as the app's own till it's back, without that being what's saved next.
+        let id = saved_theme(None, &|k| (k == "theme").then(|| "lucid".to_owned()));
+        assert!(crate::preset::is_retired(&id) && crate::preset::find(&id).is_none());
+        assert_eq!((crate::preset::get(&id).id.as_str(), id.as_str()), ("aeri", "lucid"));
+    }
 
     #[test]
     fn hours_are_shown_from_sixty_minutes_up() {
