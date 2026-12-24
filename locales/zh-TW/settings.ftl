@@ -271,9 +271,9 @@ settings-earlier = 早些時候
 ## Lyrics sources
 
 settings-lyrics-sources = 歌詞來源
-settings-lyrics-sources-note = 以此順序嘗試。關閉其中一項即可跳過它；歌詞下方的工具列會為單首歌曲選擇不同的歌詞。
-settings-lower = 降低
-settings-higher = 更高
+settings-lyrics-sources-note = 照這個順序試。關掉一個就跳過它；在正在播放的 ⋯ 選單裡可以幫單首歌換來源。
+settings-lower = 往下
+settings-higher = 往上
 
 ## Appearance
 
@@ -316,9 +316,9 @@ settings-flat-background-colour = 背景顏色
 settings-frosted-glass = 磨砂玻璃
 settings-frosted-glass-desc = 在使用選單和浮動列的主題中，選單和浮動欄會模糊其後面的內容。關閉，它們更堅固一些。
 settings-classic-title-bar = 經典標題列
-settings-classic-title-bar-desc = 視窗按鈕恢復成 2.0.2 之前的樣子：方塊排在右上角，而不是嵌在凹槽裡。正在播放的按鈕和帳戶按鈕回到它們旁邊。
-settings-pulse-with-the-music = 與音樂一起脈動
-settings-pulse-with-the-music-desc = 在背景移動的主題中，背景隨著節拍而膨脹。
+settings-classic-title-bar-desc = 方形視窗按鈕排在右上角，而不是嵌在凹槽裡。正在播放的按鈕和帳戶按鈕在它們旁邊。
+settings-pulse-with-the-music = 跟著音樂跳
+settings-pulse-with-the-music-desc = 背景跟著節拍脹大，背景會動的主題才有效。
 settings-visualizer = 視覺化
 settings-visualizer-desc = 正在播放底部的條形會隨音樂起伏，使用強調色。
 settings-dim-bright-covers = 昏暗明亮的封面
