@@ -540,6 +540,11 @@ impl Collection {
         ytm::is_show(&self.id)
     }
 
+    /// The show this page is of, as an episode names it where a song names its artist.
+    pub fn show(&self) -> Option<model::Link> {
+        self.is_show().then(|| model::Link { name: self.title.clone(), id: Some(self.id.clone()) })
+    }
+
     /// The number of tracks or episodes in this collection.
     pub fn item_count(&self, count: u64) -> String {
         if self.is_show() {
@@ -5818,16 +5823,13 @@ impl Backend {
         )
         .await?;
         let mut have = c.tracks.len();
-        let mut resp = Resp::Collection {
-            load,
-            c,
-            more: token.is_some() && have < limit,
-        };
+        let show = c.show();
+        let mut resp = Resp::Collection { load, c, more: token.is_some() && have < limit };
         while let Some(t) = token.take().filter(|_| have < limit) {
             let _ = self.tx.send(resp);
             self.wake();
             // Failing here, the page keeps what came.
-            let (mut tracks, mut set_ids, next) = ytm::playlist_more(&self.api, &t, me).await?;
+            let (mut tracks, mut set_ids, next) = ytm::playlist_more(&self.api, &t, me, show.as_ref()).await?;
             tracks.truncate(limit - have);
             set_ids.truncate(limit - have);
             have += tracks.len();
