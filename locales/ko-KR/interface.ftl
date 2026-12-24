@@ -26,7 +26,6 @@ ui-artist = 아티스트
 ui-album = 앨범
 ui-title = 제목
 # Song info and Now playing: the playing song's audio. Codec names (Opus, AAC, MP3, FLAC) stay as they are.
-ui-audio-quality = 오디오
 ui-audio-kbps = { $kbps } kbps
 ui-audio-bits = { $bits }비트
 ui-audio-khz = { $khz } kHz

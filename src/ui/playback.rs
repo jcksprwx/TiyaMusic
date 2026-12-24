@@ -131,6 +131,10 @@ fn segments_for(sponsorblock: bool, song_lookup: bool, playing: Option<&Track>) 
     playing.filter(|t| sponsorblock && !song_lookup && t.has_video()).map(|t| t.id.as_str())
 }
 
+fn shown_stream_info(info: Option<crate::quality::StreamInfo>, destination: &crate::destination::Destination, jam_guest: bool) -> Option<crate::quality::StreamInfo> {
+    info.filter(|_| !destination.is_remote() && !jam_guest)
+}
+
 fn needs_extras(lyrics: &Lyrics, target: &str, romanize: bool, translate: bool) -> bool {
     lyrics.lines.iter().any(|x| {
         !x.instrumental
@@ -266,6 +270,11 @@ impl App {
 
     /// The ids a song's row or card lights up for, and a click on it pauses rather than
     /// restarts: the track as listed and the one standing in for it.
+    pub(super) fn stream_info_for(&self, id: &str) -> Option<crate::quality::StreamInfo> {
+        let playing = [self.current_id(), self.playing_id()].contains(&Some(id));
+        playing.then(|| shown_stream_info(self.audio.status.stream_info(self.generation), &self.destination, self.jam.guest())).flatten()
+    }
+
     pub(super) fn playing_song(&self) -> widgets::PlayingSong {
         let id = |t: Option<&Track>| t.map(|t| t.id.clone());
         widgets::PlayingSong([id(self.current()), id(self.playing_as())])
@@ -1978,7 +1987,7 @@ pub(super) fn shifted(at: Duration, ms: i64) -> Duration {
 
 #[cfg(test)]
 mod tests {
-    use super::{as_song_version, asked_of_sources, auto_song_video, from_source, has_song_version, has_stand_in, reopens_for_jam, restored_prefetch, segments_for, shown_stream_info, shows_video_switch, strip_home_videos, video_default, video_follows_gapless, video_on};
+    use super::{as_song_version, asked_of_sources, auto_song_video, from_source, has_song_version, has_stand_in, reopens_for_jam, restored_prefetch, segments_for, shows_video_switch, strip_home_videos, video_default, video_follows_gapless, video_on};
     use crate::model::{Card, Shelf, ShelfKind, Target, Track};
 
     /// Last session's song, paused: fetched ahead as Play will ask for it. As the song version

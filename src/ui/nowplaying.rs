@@ -526,7 +526,6 @@ fn body(app: &mut App, ui: &mut Ui, now: f64) {
         } else {
             Rect::NOTHING
         }
-        }
     } else {
         classic_header(app, ui, header, &heard, lyrics_menu, no_lyrics, video_mode, title_badge, switch_at)
     };
@@ -2750,15 +2749,10 @@ fn cover_column(
     }
 }
 
-/// Song or Video, in the middle of the header, as YouTube Music's own apps have it.
-fn song_video_switch(app: &mut App, ui: &mut Ui, header: Rect) {
+fn song_video_switch_at(app: &App, ui: &Ui, header: Rect) -> (Rect, Rect) {
     let look = app.look().now_playing.switch;
     // In the bottom corner, in some themes, rather than in the middle of the header.
-    let corner_x = if look.at_right {
-        ui.max_rect().right() - 170.0
-    } else {
-        ui.max_rect().left()
-    };
+    let corner_x = if look.at_right { ui.max_rect().right() - 170.0 } else { ui.max_rect().left() };
     let header = if look.at_corner {
         Rect::from_min_size(
             pos2(corner_x, ui.max_rect().bottom() - header.height()),
@@ -2771,7 +2765,13 @@ fn song_video_switch(app: &mut App, ui: &mut Ui, header: Rect) {
         0.0,
         look.y_offset_full.filter(|_| app.fullscreen).unwrap_or(0.0),
     ));
-    let rect = Rect::from_center_size(header.center(), vec2(170.0, header.height()));
+    (Rect::from_center_size(header.center(), vec2(170.0, header.height())), header)
+}
+
+/// Song or Video, in the middle of the header, as YouTube Music's own apps have it.
+fn song_video_switch(app: &mut App, ui: &mut Ui, header: Rect) {
+    let look = app.look().now_playing.switch;
+    let (rect, header) = song_video_switch_at(app, ui, header);
     let mut row = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(rect)

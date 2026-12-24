@@ -197,7 +197,7 @@ settings-0-db = 0 dB
 ## Speed and effects
 
 settings-playback-speed = Velocidad y efectos
-settings-playback-speed-desc = Reproduce canciones más rápido o más despacio, en otra tonalidad o con reverberación, también desde un botón en la barra del reproductor. Las letras siguen sincronizadas. Vuelve a la normalidad cada vez que se inicia ytm-rs.
+settings-playback-speed-desc = Reproduce canciones más rápido o más despacio, en otra tonalidad o con reverberación, también desde un botón en la barra del reproductor. Las letras siguen sincronizadas. Vuelve a la normalidad cada vez que se inicia TiyaMusic.
 settings-speed = Velocidad
 settings-keep-pitch = Mantener el tono
 settings-keep-pitch-desc = Más rápido o más lento sin sonar más agudo o más grave. Desactivado, el tono cambia con la velocidad, como un disco.
@@ -214,7 +214,7 @@ settings-playback-speed-jam-note = Vuelve a lo normal mientras estás en un jam,
 ## Sources
 
 settings-sources = Fuentes
-settings-sources-empty = Añade una fuente de audio propia y las canciones se reproducirán desde ella cuando las tenga. Aeri no proporciona ninguna fuente.
+settings-sources-empty = Añade una fuente de audio propia y las canciones se reproducirán desde ella cuando las tenga. TiyaMusic no proporciona ninguna fuente.
 settings-sources-note = Se consultan en este orden, antes que YouTube Music. Los cambios se aplican a partir de la siguiente canción.
 settings-sources-downloads = Descargar desde fuentes
 settings-sources-downloads-desc = Las canciones que descargues vendrán de tus fuentes cuando las tengan. Se conserva el archivo original salvo que las descargas estén en MP3. Los archivos sin pérdida pueden ocupar diez veces más espacio o incluso más, incluidas las canciones descargadas automáticamente.
@@ -228,7 +228,7 @@ settings-source-insecure = Usa una dirección https://. http:// sin cifrar solo 
 settings-source-unreachable = No se pudo conectar con esa dirección. Puede estar caída o bloqueada por tu red o tu proveedor de internet.
 settings-source-not-a-source = Esa dirección no respondió como una fuente.
 settings-source-no-search = Esa fuente no puede buscar canciones, así que no se puede usar.
-settings-source-declined = Esta fuente no acepta peticiones de Aeri.
+settings-source-declined = Esta fuente no acepta peticiones de TiyaMusic.
 settings-source-already-added = Esa fuente ya está en tu lista.
 settings-source-save-failed = No se pudieron guardar tus fuentes: { $error }
 
@@ -378,7 +378,7 @@ settings-pill-mini-player-desc-needs-opengl = Experimental. Una pastilla pequeñ
 settings-mini-player = Mini reproductor
 settings-pill-mini-player = Mini reproductor en pastilla
 settings-auto-mini-player = Cambiar al mini reproductor al perder el foco
-settings-auto-mini-player-desc = Al cambiar a otra aplicación, la ventana se convierte en el mini reproductor. Volver a Aeri restaura la ventana completa; hacer clic en el mini reproductor lo mantiene.
+settings-auto-mini-player-desc = Al cambiar a otra aplicación, la ventana se convierte en el mini reproductor. Volver a TiyaMusic restaura la ventana completa; hacer clic en el mini reproductor lo mantiene.
 settings-mini-swipe = Deslizar hacia una esquina
 settings-mini-swipe-desc = Deslizar con dos dedos en el panel táctil sobre el mini reproductor lo envía a una esquina de la pantalla, en lugar de cambiar el volumen.
 settings-mini-autohide = Ocultar los controles automáticamente
@@ -426,11 +426,11 @@ settings-app-icon-warp = Distorsión
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Deja que un plugin de Stream Deck en este equipo controle la reproducción.
 settings-lastfm-connected = Haciendo scrobble de lo que reproduces al perfil de { $name }.
-settings-lastfm-allow = Autoriza ytm-rs en la página de Last.fm que se abrió en el navegador.
+settings-lastfm-allow = Autoriza TiyaMusic en la página de Last.fm que se abrió en el navegador.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm no recibió permiso a tiempo
 settings-lastfm-desc = Haz scrobble de lo que reproduces a tu perfil de Last.fm.
-# When this copy of ytm-rs was built without a Last.fm API key, as builds from source are.
+# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
 settings-disconnect = Desconectar
 settings-connect = Conectar
@@ -541,17 +541,6 @@ settings-file-lyrics-desc = Las canciones descargadas llevan la letra que ves pa
 settings-file-lyrics-synced = Sincronizada
 settings-file-lyrics-plain = Solo el texto
 settings-file-lyrics-off = Ninguna
-settings-file-format = Formato de archivo
-settings-file-format-desc = Para las canciones que descargues a partir de ahora. AAC se reproduce casi en todas partes. Opus suena un poco mejor con el mismo tamaño, pero algunos reproductores y dispositivos no lo reproducen.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (convertido)
-settings-file-format-mp3-desc = Para las canciones que descargues a partir de ahora. MP3 funciona en todos los reproductores y dispositivos, pero se convierte desde el flujo de YouTube, así que suena un poco peor que AAC u Opus y los archivos son más grandes.
-settings-no-opus = Si una canción no tiene Opus
-settings-no-opus-desc = Algunas canciones solo están en AAC.
-settings-no-opus-aac = Guardarla en AAC
-settings-no-opus-skip = Omitirla
-
 ## Network
 
 settings-network = Red
@@ -692,7 +681,7 @@ settings-restart-to-update = Reiniciar para actualizar
 settings-download = Descargar
 settings-check-now = Comprobar ahora
 settings-another-copy = Otra copia
-settings-another-copy-desc = ytm-rs también está instalado desde { $kind }. Para quitar esa copia, ejecuta { $cmd }
+settings-another-copy-desc = TiyaMusic también está instalado desde { $kind }. Para quitar esa copia, ejecuta { $cmd }
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = el .deb
 settings-another-copy-arch = el paquete de Arch
@@ -706,7 +695,7 @@ settings-copy = Copiar
 settings-copy-version-tip = Haz doble clic para copiar la versión
 settings-version-copied = Versión copiada
 settings-log-files = Archivos de registro
-settings-log-files-desc = El ytm-rs.log de esta sesión y el ytm-rs.prev.log de la anterior, para adjuntar a un informe de error.
+settings-log-files-desc = El tiyamusic.log de esta sesión y el tiyamusic.prev.log de la anterior, para adjuntar a un informe de error.
 settings-about-lyrics-sources = Better Lyrics API: LRCLIB, QQ, KuGou y Better Lyrics TTML
 settings-about-themes-credit = Adaptado de la tienda de temas Better Lyrics; cada tarjeta acredita a sus creadores
 settings-background = Fondo

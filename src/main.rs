@@ -21,6 +21,7 @@ mod cache;
 mod canvas;
 mod convert;
 mod covers;
+mod dash;
 mod deeplink;
 mod destination;
 mod discord;
@@ -47,6 +48,7 @@ mod lookups;
 mod lyrics;
 mod lyrics_cache;
 mod m4a;
+mod mp3;
 #[cfg(target_os = "macos")]
 mod macos;
 mod media;

@@ -26,7 +26,6 @@ ui-artist = 艺术家
 ui-album = 相册
 ui-title = 标题
 # Song info and Now playing: the playing song's audio. Codec names (Opus, AAC, MP3, FLAC) stay as they are.
-ui-audio-quality = 音频
 ui-audio-kbps = { $kbps } kbps
 ui-audio-bits = { $bits } 位
 ui-audio-khz = { $khz } kHz

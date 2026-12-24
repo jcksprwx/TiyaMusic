@@ -70,6 +70,7 @@ impl Themes {
 
     /// A link to the theme `slug` came, with `showing` open: the newest is the one asked
     /// about, after the one on screen. That one again changes nothing.
+    #[allow(dead_code)]
     fn ask_link(&mut self, slug: String, showing: Option<&Dialog>) {
         if !matches!(showing, Some(Dialog::ConfirmTheme(shown)) if *shown == slug) {
             self.link = Some(slug);

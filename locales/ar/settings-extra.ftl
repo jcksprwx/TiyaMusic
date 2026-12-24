@@ -46,6 +46,6 @@ themes-already-included = { $name } مضمّنة مسبقاً
 themes-failed-unreachable = تعذّر الوصول إلى موقع السمات. تحقق من اتصالك وحاول مرة أخرى.
 themes-failed-no-site = تثبيت السمات من الموقع غير متاح بعد.
 themes-failed-not-found = لم يُعثر على تلك السمة. ربما أُزيلت.
-themes-failed-newer = تحتاج هذه السمة إلى إصدار أحدث من Aeri.
+themes-failed-newer = تحتاج هذه السمة إلى إصدار أحدث من TiyaMusic.
 themes-failed-invalid = هذا ليس ملف سمة صالحاً.
 themes-failed-save = تعذّر حفظ السمة.

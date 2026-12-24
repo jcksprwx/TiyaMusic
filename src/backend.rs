@@ -5423,6 +5423,7 @@ impl Backend {
             user_agent: ua.to_owned(),
             loudness_db: s.loudness_db,
             opus: s.opus,
+            info: None,
         };
         Ok(match source {
             Source::VisionOs => plain(self.visionos_stream(video_id, want).await?, innertube::UA),
@@ -5441,6 +5442,7 @@ impl Backend {
                     user_agent: innertube::UA.to_owned(),
                     loudness_db: s.loudness_db,
                     opus: false,
+                    info: None,
                 }
             }
             Source::WebMusic => {
@@ -5505,13 +5507,13 @@ impl Backend {
                 let (segments, duration_ms) = crate::hls::safari_playlist(&self.http(), &s.url, &s.user_agent).await?;
                 let (starts, urls) = segments.into_iter().unzip();
                 let info = StreamInfo::new(Codec::Aac, s.itag, None, Origin::Stream);
-                ResolvedStream { media: stream::Media::TransportStream(urls), starts: Some(starts), size: 0, duration_ms, user_agent: s.user_agent, loudness_db: None, opus: false, info }
+                ResolvedStream { media: stream::Media::TransportStream(urls), starts: Some(starts), size: 0, duration_ms, user_agent: s.user_agent, loudness_db: None, opus: false, info: Some(info) }
             } else {
                 self.listed.add(video_id, asking_as, std::mem::take(&mut s.videos), std::time::SystemTime::now());
                 // yt-dlp's JSON doesn't carry YouTube's loudness figure.
                 let codec = if s.opus { Codec::Opus } else { Codec::Aac };
                 let info = StreamInfo::new(codec, s.itag, crate::quality::kbps(s.size, s.duration_ms, s.bitrate), Origin::Stream);
-                ResolvedStream { media: stream::Media::File(s.url), starts: None, size: s.size, duration_ms: s.duration_ms, user_agent: s.user_agent, loudness_db: None, opus: s.opus, info }
+                ResolvedStream { media: stream::Media::File(s.url), starts: None, size: s.size, duration_ms: s.duration_ms, user_agent: s.user_agent, loudness_db: None, opus: s.opus, info: Some(info) }
             },
             expires,
         ))
@@ -5553,7 +5555,7 @@ impl Backend {
         let tv::Found { stream: s, user_agent, .. } = found?;
         let expires = ytdlp::expires(&s.url);
         let info = StreamInfo::new(if s.opus { Codec::Opus } else { Codec::Aac }, Some(s.itag), crate::quality::kbps(s.size, s.duration_ms, s.bitrate), Origin::Stream);
-        Ok((ResolvedStream { media: stream::Media::File(s.url), starts: None, size: s.size, duration_ms: s.duration_ms, user_agent: user_agent.to_owned(), loudness_db: s.loudness_db, opus: s.opus, info }, expires))
+        Ok((ResolvedStream { media: stream::Media::File(s.url), starts: None, size: s.size, duration_ms: s.duration_ms, user_agent: user_agent.to_owned(), loudness_db: s.loudness_db, opus: s.opus, info: Some(info) }, expires))
     }
 
     async fn tv_stream(&self, player: &jsc::Player, video_id: &str, want: Want, cancel: ytdlp::Cancel<'_>) -> anyhow::Result<tv::Found> {
@@ -5596,6 +5598,7 @@ impl Backend {
             user_agent: webmusic::UA.to_owned(),
             loudness_db: None,
             opus: false,
+            info: None,
         })
     }
 
@@ -6675,6 +6678,7 @@ impl Source {
             Self::Feed => "Podcast Feed",
             Self::YtDlp | Self::YtDlpAfterBotCheck => "yt-dlp",
             Self::SafariHls => "Safari HLS",
+            Self::Tv => "TV",
             Self::Own => "Custom Source",
         }
     }
@@ -7375,6 +7379,8 @@ struct ResolvedStream {
     loudness_db: Option<f32>,
     /// Opus in WebM; otherwise AAC in MP4, or a podcast feed's file.
     opus: bool,
+    #[allow(dead_code)]
+    info: Option<crate::quality::StreamInfo>,
 }
 
 impl ResolvedStream {

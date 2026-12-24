@@ -537,17 +537,6 @@ settings-file-lyrics-desc = Gedownloade nummers bevatten de songtekst die je zie
 settings-file-lyrics-synced = Gesynchroniseerd
 settings-file-lyrics-plain = Alleen tekst
 settings-file-lyrics-off = Geen
-settings-file-format = Bestandsformaat
-settings-file-format-desc = Voor nummers die je vanaf nu downloadt. AAC speelt bijna overal af. Opus klinkt bij dezelfde grootte iets beter, maar sommige spelers en apparaten spelen het niet af.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (geconverteerd)
-settings-file-format-mp3-desc = Voor nummers die je vanaf nu downloadt. MP3 speelt op elke speler en elk apparaat, maar wordt geconverteerd uit de stream van YouTube, dus klinkt het iets slechter dan AAC of Opus en zijn de bestanden groter.
-settings-no-opus = Als een nummer geen Opus heeft
-settings-no-opus-desc = Een paar nummers zijn er alleen als AAC.
-settings-no-opus-aac = Opslaan als AAC
-settings-no-opus-skip = Overslaan
-
 ## Network
 
 settings-network = Netwerk

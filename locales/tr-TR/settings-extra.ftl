@@ -43,6 +43,6 @@ themes-already-included = { $name } zaten dahil
 themes-failed-unreachable = Tema sitesine ulaşılamadı. Bağlantınızı denetleyip yeniden deneyin.
 themes-failed-no-site = Siteden tema yüklemek henüz kullanılamıyor.
 themes-failed-not-found = Bu tema bulunamadı. Kaldırılmış olabilir.
-themes-failed-newer = Bu tema Aeri'nin daha yeni bir sürümünü gerektiriyor.
+themes-failed-newer = Bu tema TiyaMusic'nin daha yeni bir sürümünü gerektiriyor.
 themes-failed-invalid = Bu geçerli bir tema dosyası değil.
 themes-failed-save = Tema kaydedilemedi.

@@ -78,6 +78,3 @@ status-settings-file-empty = File pengaturan itu tidak berisi pengaturan. Tidak 
 status-settings-file-unreadable = Tidak dapat membaca file itu. Tidak ada yang diubah.
 status-settings-bad-value = File pengaturan itu memiliki nilai yang tidak dapat digunakan aplikasi untuk “{ $setting }”. Tidak ada yang diubah.
 
-status-downloads-moved = Musikmu sekarang ada di folder TiyaMusic
-status-downloads-moved-but = { $count } file tidak bisa dipindahkan dan masih ada di folder lama
-status-downloads-not-moved = Musikmu tidak bisa dipindahkan. Semuanya masih di folder lama.

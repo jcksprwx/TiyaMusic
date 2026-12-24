@@ -15,6 +15,13 @@ use serde::Deserialize;
 /// Id of the app's own look, used when a saved theme no longer exists.
 pub const DEFAULT_ID: &str = "tiyamusic";
 
+const OLD_DEFAULT_ID: &str = "ytm-rs";
+
+/// The id a theme has now, given that one or the one it had before.
+pub fn current_id(id: &str) -> &str {
+    if id == OLD_DEFAULT_ID { DEFAULT_ID } else { id }
+}
+
 /// The themes the app came with until they were only had from the site, by their ids there:
 /// one still in someone's settings is fetched again (`is_retired`).
 const RETIRED: &[&str] = &[

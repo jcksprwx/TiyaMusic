@@ -42,6 +42,6 @@ themes-already-included = { $name } đã có sẵn
 themes-failed-unreachable = Không kết nối được trang chủ đề. Hãy kiểm tra kết nối và thử lại.
 themes-failed-no-site = Cài chủ đề từ trang web chưa khả dụng.
 themes-failed-not-found = Không tìm thấy chủ đề đó. Có thể chủ đề đã bị gỡ.
-themes-failed-newer = Chủ đề này cần phiên bản Aeri mới hơn.
+themes-failed-newer = Chủ đề này cần phiên bản TiyaMusic mới hơn.
 themes-failed-invalid = Đó không phải tệp chủ đề hợp lệ.
 themes-failed-save = Không lưu được chủ đề.

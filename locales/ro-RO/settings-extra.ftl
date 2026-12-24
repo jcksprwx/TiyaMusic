@@ -43,6 +43,6 @@ themes-already-included = Tema „{ $name }” este deja inclusă
 themes-failed-unreachable = Nu s-a putut accesa site-ul de teme. Verifică conexiunea și încearcă din nou.
 themes-failed-no-site = Instalarea temelor de pe site nu este încă disponibilă.
 themes-failed-not-found = Tema nu a fost găsită. Este posibil să fi fost eliminată.
-themes-failed-newer = Această temă necesită o versiune mai nouă de ytm-rs.
+themes-failed-newer = Această temă necesită o versiune mai nouă de TiyaMusic.
 themes-failed-invalid = Fișierul nu conține o temă validă.
 themes-failed-save = Nu s-a putut salva tema.

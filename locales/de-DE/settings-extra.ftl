@@ -43,6 +43,6 @@ themes-already-included = { $name } ist bereits enthalten
 themes-failed-unreachable = Die Design-Website war nicht erreichbar. Prüfe deine Verbindung und versuch es erneut.
 themes-failed-no-site = Designs von der Website zu installieren ist noch nicht verfügbar.
 themes-failed-not-found = Dieses Design wurde nicht gefunden. Es wurde möglicherweise entfernt.
-themes-failed-newer = Dieses Design benötigt eine neuere Version von Aeri.
+themes-failed-newer = Dieses Design benötigt eine neuere Version von TiyaMusic.
 themes-failed-invalid = Das ist keine gültige Designdatei.
 themes-failed-save = Das Design konnte nicht gespeichert werden.

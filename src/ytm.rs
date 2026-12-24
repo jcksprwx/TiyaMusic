@@ -4187,6 +4187,8 @@ fn lockup_target(tap: &Value, title: &str, thumbs: &[Thumb], artists: &[Link], e
             video: has_video(&[tap]),
             explicit,
             stands_for: None,
+            genre: None,
+            year: None,
         }));
     }
     if let Some(id) = tap["watchPlaylistEndpoint"]["playlistId"]

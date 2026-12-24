@@ -42,6 +42,6 @@ themes-already-included = { $name } มีอยู่แล้ว
 themes-failed-unreachable = ติดต่อเว็บไซต์ธีมไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง
 themes-failed-no-site = การติดตั้งธีมจากเว็บไซต์ยังใช้ไม่ได้
 themes-failed-not-found = ไม่พบธีมนั้น อาจถูกลบไปแล้ว
-themes-failed-newer = ธีมนี้ต้องใช้ Aeri เวอร์ชันใหม่กว่า
+themes-failed-newer = ธีมนี้ต้องใช้ TiyaMusic เวอร์ชันใหม่กว่า
 themes-failed-invalid = นั่นไม่ใช่ไฟล์ธีมที่ถูกต้อง
 themes-failed-save = บันทึกธีมไม่ได้

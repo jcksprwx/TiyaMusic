@@ -43,6 +43,6 @@ themes-already-included = { $name } 已经包含在内
 themes-failed-unreachable = 无法连接主题网站。请检查网络后再试。
 themes-failed-no-site = 目前还不能从网站安装主题。
 themes-failed-not-found = 找不到该主题。它可能已被移除。
-themes-failed-newer = 此主题需要更新版本的 Aeri。
+themes-failed-newer = 此主题需要更新版本的 TiyaMusic。
 themes-failed-invalid = 这不是有效的主题文件。
 themes-failed-save = 无法保存主题。

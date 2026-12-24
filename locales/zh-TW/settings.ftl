@@ -513,17 +513,6 @@ settings-file-lyrics-desc = 下載的歌帶上你看到的歌詞，給別的播�
 settings-file-lyrics-synced = 含時間
 settings-file-lyrics-plain = 只有字
 settings-file-lyrics-off = 不要
-settings-file-format = 檔案格式
-settings-file-format-desc = 只對之後下的歌有效。AAC 幾乎哪裡都能播。Opus 同樣大小好聽一點，但有些播放器和裝置播不出來。
-settings-file-format-aac = AAC（.m4a）
-settings-file-format-opus = Opus（.opus）
-settings-file-format-mp3 = MP3（已轉換）
-settings-file-format-mp3-desc = 只對之後下的歌有效。MP3 幾乎哪裡都能播，但它是從 YouTube 的串流轉出來的，所以聽起來比 AAC 或 Opus 差一點，檔也比較大。
-settings-no-opus = 歌沒有 Opus 時
-settings-no-opus-desc = 少數歌只有 AAC。
-settings-no-opus-aac = 存成 AAC
-settings-no-opus-skip = 略過
-
 ## Network
 
 settings-network = 網絡

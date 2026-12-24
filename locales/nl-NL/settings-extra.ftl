@@ -43,6 +43,6 @@ themes-already-included = { $name } is al inbegrepen
 themes-failed-unreachable = De themasite was niet bereikbaar. Controleer je verbinding en probeer het opnieuw.
 themes-failed-no-site = Thema’s van de site installeren is nog niet beschikbaar.
 themes-failed-not-found = Dat thema is niet gevonden. Het is mogelijk verwijderd.
-themes-failed-newer = Dit thema vereist een nieuwere versie van Aeri.
+themes-failed-newer = Dit thema vereist een nieuwere versie van TiyaMusic.
 themes-failed-invalid = Dat is geen geldig themabestand.
 themes-failed-save = Kan het thema niet opslaan.

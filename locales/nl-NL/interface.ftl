@@ -26,7 +26,6 @@ ui-artist = Artiest
 ui-album = Album
 ui-title = Titel
 # Song info and Now playing: the playing song's audio. Codec names (Opus, AAC, MP3, FLAC) stay as they are.
-ui-audio-quality = Audio
 ui-audio-kbps = { $kbps } kbps
 ui-audio-bits = { $bits }-bits
 ui-audio-khz = { $khz } kHz

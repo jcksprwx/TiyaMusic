@@ -90,9 +90,3 @@ status-settings-file-empty = Quel file di impostazioni non contiene impostazioni
 status-settings-file-unreadable = Impossibile leggere quel file. Non è stato cambiato nulla.
 status-settings-bad-value = Quel file di impostazioni ha un valore che l’app non può usare per «{ $setting }». Non è stato cambiato nulla.
 
-status-downloads-moved = La tua musica ora è nella cartella TiyaMusic
-status-downloads-moved-but = { $count ->
-    [one] Non è stato possibile spostare 1 file, che è ancora nella vecchia cartella
-   *[other] Non è stato possibile spostare { $count } file, che sono ancora nella vecchia cartella
-}
-status-downloads-not-moved = Non è stato possibile spostare la tua musica. È ancora nella vecchia cartella.

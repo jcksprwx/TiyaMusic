@@ -537,17 +537,6 @@ settings-file-lyrics-desc = Завантажені треки містять т�
 settings-file-lyrics-synced = З таймінгом
 settings-file-lyrics-plain = Лише текст
 settings-file-lyrics-off = Немає
-settings-file-format = Формат файлу
-settings-file-format-desc = Для треків, які ви завантажите відтепер. AAC відтворюється майже всюди. Opus звучить трохи краще за того ж розміру, але деякі плеєри й пристрої його не відтворюють.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (з конвертацією)
-settings-file-format-mp3-desc = Для треків, які ви завантажите відтепер. MP3 грає на будь-якому плеєрі й пристрої, але його конвертують із потоку YouTube, тож він звучить трохи гірше за AAC чи Opus, а файли більші.
-settings-no-opus = Якщо трек не має Opus
-settings-no-opus-desc = Деякі треки є лише в AAC.
-settings-no-opus-aac = Зберегти в AAC
-settings-no-opus-skip = Пропустити
-
 ## Network
 
 settings-network = Мережа

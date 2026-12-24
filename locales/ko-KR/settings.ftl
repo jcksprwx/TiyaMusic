@@ -537,17 +537,6 @@ settings-file-lyrics-desc = 다운로드한 곡에는 보이는 가사가 들어
 settings-file-lyrics-synced = 시간 맞춤
 settings-file-lyrics-plain = 가사만
 settings-file-lyrics-off = 없음
-settings-file-format = 파일 형식
-settings-file-format-desc = 지금부터 다운로드하는 곡에 적용됩니다. AAC는 거의 어디서나 재생됩니다. Opus는 같은 크기에서 조금 더 좋은 소리를 내지만, 일부 플레이어와 기기에서는 재생되지 않습니다.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3(변환)
-settings-file-format-mp3-desc = 지금부터 받는 곡에 적용됩니다. MP3는 거의 모든 플레이어와 기기에서 재생되지만, YouTube 스트림에서 변환하므로 AAC나 Opus보다 소리가 조금 떨어지고 파일도 더 큽니다.
-settings-no-opus = 곡에 Opus가 없을 때
-settings-no-opus-desc = 일부 곡은 AAC로만 제공됩니다.
-settings-no-opus-aac = AAC로 저장
-settings-no-opus-skip = 건너뛰기
-
 ## Network
 
 settings-network = 회로망

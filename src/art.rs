@@ -651,7 +651,7 @@ mod tests {
     /// that reads the same.
     #[test]
     fn a_backdrop_s_light_is_its_lighter_parts() {
-        let art = |px: Vec<[u8; 4]>| Art { rgba: px.concat(), accent: Color32::WHITE, brightness: 0.0 };
+        let art = |px: Vec<[u8; 4]>| Art { rgba: px.concat(), accent: Color32::WHITE, palette: [Color32::WHITE; 3], brightness: 0.0 };
         let mut px = vec![[20, 20, 20, 255]; 80];
         px.extend([[90, 90, 90, 255]; 20]);
         assert!((art(px).light() - 90.0 / 255.0).abs() < 0.005);

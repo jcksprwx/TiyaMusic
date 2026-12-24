@@ -537,17 +537,6 @@ settings-file-lyrics-desc = Heruntergeladene Titel enthalten den Liedtext, den d
 settings-file-lyrics-synced = Synchron
 settings-file-lyrics-plain = Nur Text
 settings-file-lyrics-off = Keiner
-settings-file-format = Dateiformat
-settings-file-format-desc = Für Titel, die du ab jetzt herunterlädst. AAC läuft fast überall. Opus klingt bei gleicher Größe etwas besser, aber manche Player und Geräte spielen es nicht ab.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (konvertiert)
-settings-file-format-mp3-desc = Für Titel, die du ab jetzt herunterlädst. MP3 läuft auf jedem Player und Gerät, wird aber aus dem Stream von YouTube konvertiert, klingt daher etwas schlechter als AAC oder Opus, und die Dateien sind größer.
-settings-no-opus = Wenn ein Titel kein Opus hat
-settings-no-opus-desc = Einige Titel gibt es nur als AAC.
-settings-no-opus-aac = Als AAC speichern
-settings-no-opus-skip = Überspringen
-
 ## Network
 
 settings-network = Netzwerk

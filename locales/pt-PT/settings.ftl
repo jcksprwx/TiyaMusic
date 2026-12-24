@@ -537,17 +537,6 @@ settings-file-lyrics-desc = As músicas transferidas levam a letra que vê nelas
 settings-file-lyrics-synced = Sincronizada
 settings-file-lyrics-plain = Só o texto
 settings-file-lyrics-off = Nenhuma
-settings-file-format = Formato do ficheiro
-settings-file-format-desc = Para as músicas transferidas a partir de agora. O AAC reproduz-se em quase todo o lado. O Opus soa um pouco melhor com o mesmo tamanho, mas alguns leitores e dispositivos não o reproduzem.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (convertido)
-settings-file-format-mp3-desc = Para músicas transferidas a partir de agora. O MP3 toca em qualquer leitor e dispositivo, mas é convertido do fluxo do YouTube, pelo que soa um pouco pior do que AAC ou Opus e os ficheiros são maiores.
-settings-no-opus = Quando uma música não tem Opus
-settings-no-opus-desc = Algumas músicas só existem em AAC.
-settings-no-opus-aac = Guardar em AAC
-settings-no-opus-skip = Ignorar
-
 ## Network
 
 settings-network = Rede

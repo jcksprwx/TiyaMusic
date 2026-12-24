@@ -96,6 +96,7 @@ ui-copy-link = Copy link
 ui-create = Create
 ui-collaborate = Collaborate
 ui-song-info = Song info
+ui-audio-more = Click for song info
 ui-subscribe = Subscribe
 ui-subscribed = Subscribed
 ui-loading = Loadingâ€¦

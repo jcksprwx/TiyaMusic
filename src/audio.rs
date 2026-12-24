@@ -1063,6 +1063,7 @@ struct Queued {
     fade_out: Arc<AtomicU32>,
     song_ms: Arc<AtomicU64>,
     speed: Arc<tempo::Speed>,
+    rate: u32,
     norm: Arc<AtomicU32>,
     cancelled: Arc<AtomicBool>,
     started: Arc<AtomicBool>,
@@ -2438,7 +2439,6 @@ fn run(
                     continue;
                 };
                 let gain = norm_gain(&status, Some(&s));
-                let rate = rodio::Source::sample_rate(&*next_tempo).get();
                 let (next_fade_out, next_norm) = (Arc::new(AtomicU32::new(0)), Arc::new(AtomicU32::new(gain.to_bits())));
                 let (cancelled, started) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
                 let gate = GaplessGate { generation, cancelled: cancelled.clone(), prev_failed, started: started.clone(), tx: tx.clone() };

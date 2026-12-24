@@ -14,14 +14,8 @@ dialog-add-source-title = Add this source?
 dialog-add-source = Add source
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = Install this theme?
-dialog-theme-link-body = TiyaMusic will download the theme { $id } from the theme gallery and switch to it.
 # { $name }: the installed theme's name.
-dialog-theme-link-replace = It replaces your installed theme { $name }, which has the same ID.
-dialog-theme-link-install = Install theme
 # A link to one of the themes TiyaMusic comes with. { $name }: its name.
-dialog-theme-switch-title = Switch theme?
-dialog-theme-switch-body = Switch to the built-in theme { $name }?
-dialog-theme-switch = Switch
 # After a launch, when installed themes have a newer version. { $name }: the theme's name.
 dialog-theme-update-title = Update { $name }?
 dialog-theme-update-body = A new version of this theme is out. Your settings stay as they are.

@@ -14,14 +14,8 @@ dialog-add-source-title = Ajouter cette source ?
 dialog-add-source = Ajouter la source
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = Installer ce thème ?
-dialog-theme-link-body = TiyaMusic téléchargera le thème { $id } depuis la galerie de thèmes et l’appliquera.
 # { $name }: the installed theme's name.
-dialog-theme-link-replace = Il remplace votre thème installé { $name }, qui a le même identifiant.
-dialog-theme-link-install = Installer le thème
 # A link to one of the themes TiyaMusic comes with. { $name }: its name.
-dialog-theme-switch-title = Changer de thème ?
-dialog-theme-switch-body = Passer au thème intégré { $name } ?
-dialog-theme-switch = Changer
 # { $name }: what the source calls itself. { $host }: the host name in its address.
 dialog-add-source-body = { $name } ({ $host }) recevra le titre et l’artiste des titres que vous lisez et de ceux à suivre, ainsi que de ceux que vous téléchargez si vous activez Télécharger depuis les sources, et pourra voir votre adresse IP, ou celle de votre proxy si vous en utilisez un. TiyaMusic ne fournit ni ne vérifie les sources. N’ajoutez que celles auxquelles vous faites confiance et que vous avez le droit d’utiliser.
 dialog-name = Nom
@@ -102,10 +96,3 @@ dialog-export-csv = Enregistrer en CSV…
 dialog-export-json = Enregistrer en JSON…
 dialog-export-extension = Utilisez l’extension .{ $extension } pour ce format.
 
-dialog-move-downloads-title = TiyaMusic s’appelle désormais TiyaMusic
-dialog-move-downloads-body = Votre musique téléchargée se trouve dans l’ancien dossier. La déplacer dans le nouveau ?
-dialog-move-downloads-from = Ancien dossier
-dialog-move-downloads-to = Nouveau dossier
-dialog-move-downloads = Déplacer vers TiyaMusic
-dialog-move-downloads-keep = Garder l’ancien dossier
-dialog-move-downloads-moving = Déplacement de votre musique…

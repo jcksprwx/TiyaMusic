@@ -537,17 +537,6 @@ settings-file-lyrics-desc = Bài đã tải mang lời bạn thấy, cho trình 
 settings-file-lyrics-synced = Có thời gian
 settings-file-lyrics-plain = Chỉ lời
 settings-file-lyrics-off = Không
-settings-file-format = Định dạng tệp
-settings-file-format-desc = Cho các bài hát tải xuống từ bây giờ. AAC phát được hầu như ở mọi nơi. Opus nghe hay hơn một chút với cùng dung lượng, nhưng một số trình phát và thiết bị không phát được.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (đã chuyển đổi)
-settings-file-format-mp3-desc = Cho các bài hát tải xuống từ bây giờ. MP3 phát được trên mọi trình phát và thiết bị, nhưng được chuyển từ luồng YouTube, nên nghe kém hơn AAC hoặc Opus một chút và tệp lớn hơn.
-settings-no-opus = Khi bài hát không có Opus
-settings-no-opus-desc = Một số bài hát chỉ có AAC.
-settings-no-opus-aac = Lưu dạng AAC
-settings-no-opus-skip = Bỏ qua
-
 ## Network
 
 settings-network = Mạng

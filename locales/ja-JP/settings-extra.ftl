@@ -43,6 +43,6 @@ themes-already-included = 「{ $name }」はすでに含まれています
 themes-failed-unreachable = テーマサイトに接続できませんでした。接続を確認してもう一度お試しください。
 themes-failed-no-site = サイトからのテーマインストールにはまだ対応していません。
 themes-failed-not-found = テーマが見つかりませんでした。削除された可能性があります。
-themes-failed-newer = このテーマを使用するには、より新しいバージョンの ytm-rs が必要です。
+themes-failed-newer = このテーマを使用するには、より新しいバージョンの TiyaMusic が必要です。
 themes-failed-invalid = 有効なテーマファイルではありません。
 themes-failed-save = テーマを保存できませんでした。

@@ -13,14 +13,8 @@ dialog-add-source-title = Adaugi această sursă?
 dialog-add-source = Adaugă sursa
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = Instalezi această temă?
-dialog-theme-link-body = TiyaMusic va descărca tema { $id } din galeria de teme și va trece la ea.
 # { $name }: the installed theme's name.
-dialog-theme-link-replace = Înlocuiește tema instalată { $name }, care are același ID.
-dialog-theme-link-install = Instalează tema
 # A link to one of the themes TiyaMusic comes with. { $name }: its name.
-dialog-theme-switch-title = Schimbi tema?
-dialog-theme-switch-body = Treci la tema inclusă { $name }?
-dialog-theme-switch = Schimbă
 dialog-add-source-body = { $name } ({ $host }) va primi titlul și artistul fiecărei piese pe care o redai, precum și ale pieselor care urmează. Dacă activezi „Descarcă din surse”, va primi aceste informații și pentru piesele pe care le descarci. Sursa îți poate vedea adresa IP sau, dacă folosești un proxy, adresa IP a acestuia. TiyaMusic nu oferă și nu verifică surse. Adaugă doar surse în care ai încredere și pe care ai dreptul să le folosești.
 dialog-name = Nume
 dialog-my-playlist = Playlistul meu

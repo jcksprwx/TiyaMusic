@@ -44,6 +44,6 @@ themes-already-included = { $name } уже входить до набору
 themes-failed-unreachable = Не вдалося зв’язатися із сайтом тем. Перевірте з’єднання і спробуйте ще раз.
 themes-failed-no-site = Установлення тем із сайту поки недоступне.
 themes-failed-not-found = Цю тему не знайдено. Можливо, її видалили.
-themes-failed-newer = Для цієї теми потрібна новіша версія Aeri.
+themes-failed-newer = Для цієї теми потрібна новіша версія TiyaMusic.
 themes-failed-invalid = Це не файл теми.
 themes-failed-save = Не вдалося зберегти тему.

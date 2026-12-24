@@ -42,6 +42,6 @@ themes-already-included = { $name } sudah disertakan
 themes-failed-unreachable = Tidak dapat menghubungi situs tema. Periksa koneksi Anda dan coba lagi.
 themes-failed-no-site = Memasang tema dari situs belum tersedia.
 themes-failed-not-found = Tema itu tidak ditemukan. Mungkin sudah dihapus.
-themes-failed-newer = Tema ini memerlukan versi Aeri yang lebih baru.
+themes-failed-newer = Tema ini memerlukan versi TiyaMusic yang lebih baru.
 themes-failed-invalid = Itu bukan file tema yang valid.
 themes-failed-save = Tidak dapat menyimpan tema.

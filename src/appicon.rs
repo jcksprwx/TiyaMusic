@@ -31,6 +31,7 @@ macro_rules! variant {
 }
 
 pub const DEFAULT: &str = "default";
+const CLASSIC: &str = DEFAULT;
 
 pub static ALL: &[Variant] = &[
     Variant {

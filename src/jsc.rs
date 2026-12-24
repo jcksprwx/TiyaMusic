@@ -228,11 +228,12 @@ impl Solver {
                                     continue;
                                 }
                             }
-                            let (_, rt, ctx) = loaded.as_ref().unwrap();
-                            watchdog(rt);
-                            let _ = reply.send(solve(ctx, n, sig));
                         }
-                        Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return,
+                        let (_, rt, ctx) = loaded.as_ref().unwrap();
+                        watchdog(rt);
+                        let _ = reply.send(solve(ctx, n, sig));
+                    }
+                    Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return,
                     }
                 }
             })?;

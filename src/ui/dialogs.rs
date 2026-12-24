@@ -151,6 +151,17 @@ impl DownloadConfirmations {
 }
 
 impl App {
+    pub(super) fn something_open(&self, ctx: &egui::Context) -> bool {
+        self.dialog.is_some()
+            || self.done_adds.waiting()
+            || !self.download_confirmations.is_empty()
+            || self.backup_prompt == BackupPrompt::Open
+            || self.notes_dialog.is_some()
+            || self.palette.is_open()
+            || self.hotkeys.capturing()
+            || egui::Popup::is_any_open(ctx)
+    }
+
     pub(super) fn draw_dialog(&mut self, ctx: &egui::Context) {
         // Done added to playlists that had some of the songs: their questions, one by one,
         // once nothing else is open.
@@ -344,6 +355,7 @@ impl App {
                 updates.as_str()
             }
             Dialog::ManualLyrics(_) => crate::tr!("dialog-lyrics-title"),
+            Dialog::ConfirmTheme(_) => crate::tr!("dialog-theme-link-title"),
             Dialog::AlbumCover(_) => crate::tr!("ui-preview-album-cover"),
         }.to_owned();
         // A distinct area id per dialog kind. egui keeps an area's previous size when its
@@ -880,58 +892,15 @@ impl App {
                                 }
                                 done |= cancel;
                             }
+                            Dialog::ThemeUpdates(asked) => done = self.theme_updates_dialog(ui, asked, accent),
                             Dialog::ManualLyrics(_)
                             | Dialog::ConfirmDelete { .. }
                             | Dialog::ConfirmDeleteUpload { .. }
                             | Dialog::ConfirmClearCache
                             | Dialog::ConfirmClearHistory
                             | Dialog::ConfirmSource(_)
+                            | Dialog::ConfirmTheme(_)
                             | Dialog::AlbumCover(_) => unreachable!("drawn on their own, above"),
-                        }
-                        ui.add_space(16.0);
-                        text_field(ui, crate::tr!("dialog-name"), title, false, crate::tr!("dialog-playlist-name"));
-                        ui.add_space(16.0);
-                        text_field(ui, crate::tr!("dialog-description"), description, true, crate::tr!("dialog-optional-description"));
-                        ui.add_space(16.0);
-                        field_label(ui, crate::tr!("dialog-visibility"));
-                        privacy_picker(ui, privacy);
-                        ui.add_space(26.0);
-                        let (ok, _, cancel) = dialog_buttons(ui, crate::tr!("settings-save"), None, !title.trim().is_empty(), accent);
-                        if ok {
-                            let cover = cover.as_ref().map(|c| match c {
-                                NewCover::Picked(_, jpeg) => CoverChange::Set(jpeg.to_vec()),
-                                NewCover::Removed => CoverChange::Remove,
-                            });
-                            self.backend.request(Req::EditPlaylist { id: id.clone(), title: title.trim().to_owned(), description: description.clone(), privacy: privacy.clone(), cover });
-                            done = true;
-                        }
-                        done |= cancel;
-                    }
-                    Dialog::ConfirmAddDuplicates { playlist_id, playlist_title, tracks, duplicates } => {
-                        let body = duplicates_body(playlist_title, duplicates);
-                        ui.add(egui::Label::new(egui::RichText::new(body).font(theme::regular(14.0)).color(theme::text_dim())).wrap().selectable(true));
-                        ui.add_space(22.0);
-                        // Of several songs, adding just the new ones is the likely answer.
-                        let (add, skip, cancel) = if tracks.len() > 1 {
-                            let (skip, add, cancel) = dialog_buttons(ui, crate::tr!("dialog-skip-duplicates"), Some(crate::tr!("dialog-add-anyway")), true, accent);
-                            (add, skip, cancel)
-                        } else {
-                            dialog_buttons(ui, crate::tr!("dialog-add-anyway"), None, true, accent)
-                        };
-                        if add || skip {
-                            let how = if add { Duplicates::Add } else { Duplicates::Skip };
-                            self.add_to_playlist(playlist_id.clone(), tracks, how, false);
-                        }
-                        done = add || skip || cancel;
-                    }
-                    Dialog::Collaborate { info, busy, confirm_off, .. } => done = self.collaborate_dialog(ui, info, busy, confirm_off, accent),
-                    Dialog::SongInfo { track, credits } => {
-                        let audio = self.stream_info_for(&track.id);
-                        done = song_info_dialog(ui, track, credits, audio.as_ref());
-                    }
-                    Dialog::Description { text, .. } => done = description_dialog(ui, text),
-                    Dialog::ThemeUpdates(asked) => done = self.theme_updates_dialog(ui, asked, accent),
-                    Dialog::DownloadFormat { .. } | Dialog::ConfirmDownload { .. } | Dialog::ManualLyrics(_) | Dialog::ConfirmDelete { .. } | Dialog::ConfirmDeleteUpload { .. } | Dialog::ConfirmClearCache | Dialog::ConfirmClearHistory | Dialog::ConfirmSource(_) | Dialog::ConfirmTheme(_) | Dialog::AlbumCover(_) => unreachable!("drawn on their own, above"),
                 }
             });
         });
@@ -1562,6 +1531,10 @@ fn lyrics_search_stays(song_changed: bool, body_done: bool, closed: bool) -> boo
 }
 
 fn dialog_buttons(ui: &mut Ui, primary: &str, middle: Option<&str>, enabled: bool, accent: Color32) -> (bool, bool, bool) {
+    dialog_buttons_or(ui, primary, middle, crate::tr!("ui-cancel"), enabled, accent)
+}
+
+pub(super) fn dialog_buttons_or(ui: &mut Ui, primary: &str, middle: Option<&str>, other: &str, enabled: bool, accent: Color32) -> (bool, bool, bool) {
     use egui::{Sense, vec2};
     let (mut ok, mut middle_clicked, mut cancel) = (false, false, false);
     // Just the buttons' height: in a window with room below, a layout given all of it
@@ -1602,7 +1575,7 @@ fn dialog_buttons(ui: &mut Ui, primary: &str, middle: Option<&str>, enabled: boo
         if let Some(pill) = middle {
             middle_clicked = widgets::pill(ui, pill, None, false).clicked();
         }
-        cancel = widgets::pill(ui, crate::tr!("ui-cancel"), None, false).clicked();
+        cancel = widgets::pill(ui, other, None, false).clicked();
     });
     (ok, middle_clicked, cancel)
 }

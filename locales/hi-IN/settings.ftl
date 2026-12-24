@@ -537,17 +537,6 @@ settings-file-lyrics-desc = डाउनलोड किए गानों म�
 settings-file-lyrics-synced = समय के साथ
 settings-file-lyrics-plain = केवल शब्द
 settings-file-lyrics-off = कोई नहीं
-settings-file-format = फ़ाइल फ़ॉर्मैट
-settings-file-format-desc = अब से डाउनलोड होने वाले गानों के लिए। AAC लगभग हर जगह चलता है। Opus उतने ही साइज़ में थोड़ा बेहतर सुनाई देता है, पर कुछ प्लेयर और डिवाइस इसे नहीं चलाते।
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (बदला गया)
-settings-file-format-mp3-desc = अब से डाउनलोड होने वाले गानों के लिए। MP3 हर प्लेयर और डिवाइस पर चलता है, लेकिन यह YouTube की स्ट्रीम से बदला जाता है, इसलिए AAC या Opus से थोड़ा कम अच्छा लगता है और फ़ाइलें बड़ी होती हैं।
-settings-no-opus = जब गाने का Opus न हो
-settings-no-opus-desc = कुछ गाने सिर्फ़ AAC में मिलते हैं।
-settings-no-opus-aac = AAC में सेव करें
-settings-no-opus-skip = छोड़ दें
-
 ## Network
 
 settings-network = नेटवर्क

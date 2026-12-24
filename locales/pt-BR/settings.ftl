@@ -537,17 +537,6 @@ settings-file-lyrics-desc = As músicas baixadas levam a letra que você vê nel
 settings-file-lyrics-synced = Sincronizada
 settings-file-lyrics-plain = Só o texto
 settings-file-lyrics-off = Nenhuma
-settings-file-format = Formato do arquivo
-settings-file-format-desc = Para as músicas baixadas daqui em diante. AAC toca em quase tudo. Opus soa um pouco melhor no mesmo tamanho, mas alguns players e aparelhos não tocam.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (convertido)
-settings-file-format-mp3-desc = Para músicas baixadas daqui em diante. O MP3 toca em qualquer player e aparelho, mas é convertido do stream do YouTube, então soa um pouco pior que AAC ou Opus e os arquivos são maiores.
-settings-no-opus = Quando uma música não tem Opus
-settings-no-opus-desc = Algumas músicas só existem em AAC.
-settings-no-opus-aac = Salvar em AAC
-settings-no-opus-skip = Pular
-
 ## Network
 
 settings-network = Rede

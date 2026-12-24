@@ -26,7 +26,6 @@ ui-artist = אומן
 ui-album = אלבום
 ui-title = כותרת
 # Song info and Now playing: the playing song's audio. Codec names (Opus, AAC, MP3, FLAC) stay as they are.
-ui-audio-quality = שמע
 ui-audio-kbps = { $kbps } kbps
 ui-audio-bits = { $bits }-bit
 ui-audio-khz = { $khz } kHz

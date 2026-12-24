@@ -540,17 +540,6 @@ settings-file-lyrics-desc = שירים שהורדו כוללים את המילי
 settings-file-lyrics-synced = מתוזמנות
 settings-file-lyrics-plain = מילים בלבד
 settings-file-lyrics-off = ללא
-settings-file-format = פורמט קובץ
-settings-file-format-desc = לשירים שיורדו מעתה. AAC מתנגן כמעט בכל מקום. Opus נשמע מעט טוב יותר באותו גודל, אבל חלק מהנגנים והמכשירים לא מנגנים אותו.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (מומר)
-settings-file-format-mp3-desc = לשירים שיורדים מעכשיו. MP3 מתנגן בכל נגן והתקן, אבל הוא מומר מההזרמה של YouTube, ולכן נשמע קצת פחות טוב מ-AAC או Opus והקבצים גדולים יותר.
-settings-no-opus = כששיר אינו זמין ב-Opus
-settings-no-opus-desc = כמה שירים מגיעים רק ב-AAC.
-settings-no-opus-aac = שמירה כ-AAC
-settings-no-opus-skip = דילוג
-
 ## Network
 
 settings-network = רשת

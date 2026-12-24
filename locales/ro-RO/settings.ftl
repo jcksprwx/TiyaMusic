@@ -211,7 +211,7 @@ settings-reverb-hall = Sală
 settings-reverb-big-hall = Sală mare
 settings-playback-speed-jam-note = În timpul unei sesiuni se revine la redarea normală, ca toată lumea să audă aceeași piesă.
 settings-sources = Surse
-settings-sources-empty = Adaugă propria sursă audio. Piesele disponibile acolo se vor reda din acea sursă. ytm-rs nu oferă surse.
+settings-sources-empty = Adaugă propria sursă audio. Piesele disponibile acolo se vor reda din acea sursă. TiyaMusic nu oferă surse.
 settings-sources-note = Sursele sunt verificate în această ordine, înainte de YouTube Music. Modificările se aplică de la următoarea piesă.
 settings-sources-downloads = Descarcă din surse
 settings-sources-downloads-desc = Piesele se descarcă din sursele tale dacă sunt disponibile acolo. Se păstrează fișierul original, cu excepția cazului în care ai ales formatul MP3. Fișierele audio fără pierderi pot ocupa de cel puțin zece ori mai mult spațiu, inclusiv la descărcările automate.
@@ -225,7 +225,7 @@ settings-source-insecure = Folosește o adresă care începe cu https://. Adrese
 settings-source-unreachable = Nu s-a putut stabili conexiunea la această adresă. Este posibil ca sursa să fie indisponibilă sau ca rețeaua ori furnizorul de internet să blocheze conexiunea.
 settings-source-not-a-source = Răspunsul primit de la această adresă nu corespunde unei surse audio.
 settings-source-no-search = Sursa nu poate căuta piese, așa că nu poate fi folosită.
-settings-source-declined = Sursa nu acceptă cereri de la ytm-rs.
+settings-source-declined = Sursa nu acceptă cereri de la TiyaMusic.
 settings-source-already-added = Această sursă este deja în listă.
 settings-source-save-failed = Nu s-au putut salva sursele: { $error }
 

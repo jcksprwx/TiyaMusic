@@ -845,16 +845,6 @@ struct Ask {
     cookie: String,
     format: Format,
 }
-/// What a run of yt-dlp is for.
-struct Ask {
-    /// A JavaScript runtime yt-dlp is told about (`node:<path>`, `quickjs:<path>`) when
-    /// there's no Node or Deno on the `PATH` for it to find.
-    runtime: Option<String>,
-    data_dir: PathBuf,
-    video_id: String,
-    cookie: String,
-    format: Format,
-}
 
 /// A folder for one run's temporary files, which go with it: the onefile binary unpacks
 /// itself (tens of MB) into one, and leaves that behind when it's ended halfway. None if

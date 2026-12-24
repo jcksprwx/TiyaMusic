@@ -42,6 +42,6 @@ themes-already-included = { $name } já está incluído
 themes-failed-unreachable = Não foi possível contactar o sítio de temas. Verifique a ligação e tente novamente.
 themes-failed-no-site = Ainda não é possível instalar temas a partir do sítio.
 themes-failed-not-found = Esse tema não foi encontrado. Pode ter sido removido.
-themes-failed-newer = Este tema precisa de uma versão mais recente do Aeri.
+themes-failed-newer = Este tema precisa de uma versão mais recente do TiyaMusic.
 themes-failed-invalid = Esse não é um ficheiro de tema válido.
 themes-failed-save = Não foi possível guardar o tema.

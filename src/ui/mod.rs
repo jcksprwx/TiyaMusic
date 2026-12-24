@@ -533,7 +533,7 @@ enum Dialog {
     ConfirmSource(crate::sources::UserSource),
     /// Installing or switching to the theme of this id, which came by a link, asked about
     /// first. Settings › Themes doesn't ask.
-    ConfirmTheme(String),
+    ConfirmTheme(#[allow(dead_code)] String),
     /// Installed themes with a newer version, asked about once after a launch.
     ThemeUpdates(Vec<theme_updates::Update>),
     /// An add YouTube Music refused, as some of `tracks` are in the playlist already:
@@ -4761,15 +4761,22 @@ mod toast_tests {
 }
 
 #[cfg(test)]
+fn saved_theme(set: Option<String>, get: &dyn Fn(&str) -> Option<String>) -> String {
+    // The old "Classic theme" switch is the Classic theme now.
+    let id = set.or_else(|| get("default_theme").filter(|v| v == "1").map(|_| "classic".to_owned())).or_else(|| get("theme"));
+    crate::preset::current_id(id.as_deref().unwrap_or(crate::preset::DEFAULT_ID)).to_owned()
+}
+
+#[cfg(test)]
 mod time_tests {
-    use super::{fmt_end, fmt_running, fmt_time};
+    use super::{fmt_end, fmt_running, fmt_time, saved_theme};
 
     #[test]
     fn a_theme_that_no_longer_comes_with_the_app_stays_the_saved_one() {
         // Drawn as the app's own till it's back, without that being what's saved next.
         let id = saved_theme(None, &|k| (k == "theme").then(|| "lucid".to_owned()));
         assert!(crate::preset::is_retired(&id) && crate::preset::find(&id).is_none());
-        assert_eq!((crate::preset::get(&id).id.as_str(), id.as_str()), ("aeri", "lucid"));
+        assert_eq!((crate::preset::get(&id).id.as_str(), id.as_str()), ("tiyamusic", "lucid"));
     }
 
     #[test]

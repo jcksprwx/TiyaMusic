@@ -87,7 +87,7 @@ pub fn ipv4_only() -> bool {
 
 pub fn save_ipv4_only(data_dir: &Path, on: bool) -> anyhow::Result<()> {
     IPV4_ONLY.store(on, std::sync::atomic::Ordering::Relaxed);
-    *HTTP.write().unwrap() = None;
+    *WAYS.http.write().unwrap() = None;
     std::fs::write(data_dir.join("ipv4_only"), if on { "1" } else { "0" })?;
     Ok(())
 }

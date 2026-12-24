@@ -44,6 +44,6 @@ themes-already-included = { $name } jest już dołączony
 themes-failed-unreachable = Nie udało się połączyć ze stroną motywów. Sprawdź połączenie i spróbuj ponownie.
 themes-failed-no-site = Instalowanie motywów ze strony nie jest jeszcze dostępne.
 themes-failed-not-found = Nie znaleziono tego motywu. Mógł zostać usunięty.
-themes-failed-newer = Ten motyw wymaga nowszej wersji Aeri.
+themes-failed-newer = Ten motyw wymaga nowszej wersji TiyaMusic.
 themes-failed-invalid = To nie jest prawidłowy plik motywu.
 themes-failed-save = Nie udało się zapisać motywu.

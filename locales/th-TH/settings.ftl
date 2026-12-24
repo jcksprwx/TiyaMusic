@@ -537,17 +537,6 @@ settings-file-lyrics-desc = เพลงที่ดาวน์โหลดม�
 settings-file-lyrics-synced = ซิงก์เวลา
 settings-file-lyrics-plain = เฉพาะเนื้อเพลง
 settings-file-lyrics-off = ไม่มี
-settings-file-format = รูปแบบไฟล์
-settings-file-format-desc = สำหรับเพลงที่ดาวน์โหลดต่อจากนี้ AAC เล่นได้แทบทุกที่ Opus เสียงดีกว่าเล็กน้อยในขนาดเท่ากัน แต่เครื่องเล่นและอุปกรณ์บางตัวเล่นไม่ได้
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3 (แปลงแล้ว)
-settings-file-format-mp3-desc = สำหรับเพลงที่ดาวน์โหลดต่อจากนี้ MP3 เล่นได้บนเครื่องเล่นและอุปกรณ์ทุกชนิด แต่แปลงจากสตรีมของ YouTube จึงเสียงด้อยกว่า AAC หรือ Opus เล็กน้อย และไฟล์ใหญ่กว่า
-settings-no-opus = เมื่อเพลงไม่มี Opus
-settings-no-opus-desc = บางเพลงมีแค่ AAC
-settings-no-opus-aac = บันทึกเป็น AAC
-settings-no-opus-skip = ข้าม
-
 ## Network
 
 settings-network = เครือข่าย

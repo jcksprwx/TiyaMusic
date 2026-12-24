@@ -25,7 +25,6 @@ ui-video = Videoclip
 ui-artist = Artist
 ui-album = Album
 ui-title = Titlu
-ui-audio-quality = Audio
 ui-audio-kbps = { $kbps } kbps
 ui-audio-bits = { $bits } biți
 ui-audio-khz = { $khz } kHz
