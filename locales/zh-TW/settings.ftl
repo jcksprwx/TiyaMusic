@@ -15,7 +15,25 @@ settings-account = 帳戶
 settings-general = 一般
 settings-keyboard-shortcuts = 鍵盤快速鍵
 settings-about = 關於
-settings-no-match = 沒有與「{ $query }」相符的設置
+settings-content-and-ratings = 內容與評分
+settings-advanced = 進階
+# The headings the categories are grouped under, down the side.
+settings-group-listening = 聆聽
+settings-group-look = 外觀
+settings-group-accounts = 帳戶
+settings-group-app = 應用程式
+settings-group-more = 更多
+settings-section-text = 文字與大小
+settings-section-layout = 版面配置
+settings-section-motion = 動態效果
+settings-section-between-songs = 歌曲之間
+settings-section-translation = 翻譯與羅馬拼音
+# Above the settings a search finds, where a category's name goes otherwise.
+settings-search-results = 搜尋結果
+# Sections: what's shown (Content & ratings), and light or dark and the accent (Themes).
+settings-content = 內容
+settings-colours = 色彩
+settings-no-match = 找不到符合「{ $query }」的設定
 settings-title = 設定
 settings-search-box = 搜尋設定
 settings-clear = 清除
