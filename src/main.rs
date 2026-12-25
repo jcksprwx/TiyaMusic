@@ -7,6 +7,8 @@ mod airplay;
 mod analytics;
 mod appicon;
 mod autostart;
+mod raster;
+mod recap;
 mod chromecast;
 mod rtss;
 mod art;

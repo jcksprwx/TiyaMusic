@@ -40,6 +40,9 @@ mod pointer_hide;
 mod presence;
 mod queue;
 mod ratings;
+mod recap;
+mod recap_cards;
+mod recap_share;
 mod responses;
 mod resume;
 mod row_drag;
@@ -111,6 +114,8 @@ pub enum Page {
     Jam,
     /// Listen again's own page: its longer list, by the browse params its More link carried.
     ListenAgain(Option<String>),
+    /// Recap: listening stats from the history on this computer.
+    Recap,
 }
 
 #[derive(Clone, Copy, PartialEq, Hash, Debug)]
@@ -1294,6 +1299,8 @@ pub struct App {
     hook_preview: hook_preview::HookPreview,
     /// Listen together: the room we're in, if any.
     jam: jam::Session,
+    /// The Recap page, its story and share cards.
+    recap: recap::Recap,
     signing_in: Arc<AtomicBool>,
     cookie_import_open: bool,
     cookie_input: String,
@@ -1619,6 +1626,7 @@ impl App {
             crate::transfer::Transfer::new(backend.data_dir(), Arc::new(move || b.wake()))
         };
         let hotkeys = hotkeys::State::new(backend.data_dir());
+        let recap = recap::Recap::new(backend.data_dir());
         let (pinned_a, pinned_b) = distinct_pins(pinned(get("pinned_a"), get("pinned_a_name")), pinned(get("pinned_b"), get("pinned_b_name")));
         let mut app = Self {
             song_sound: song_sound::SongSound::load(backend.data_dir(), get("podcast_speed").and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).unwrap_or(1.0).clamp(crate::audio::tempo::MIN_SPEED, crate::audio::tempo::MAX_SPEED)),
@@ -2079,6 +2087,7 @@ impl App {
             recognizing: Default::default(),
             hook_preview: Default::default(),
             jam: Default::default(),
+            recap,
             toast: None,
             toast_after_unlike: None,
             undo: None,
@@ -2151,6 +2160,7 @@ impl App {
             Ok("settings") => app.go(Page::Settings),
             Ok("transfer") => app.go(Page::Transfer),
             Ok("jam") => app.go(Page::Jam),
+            Ok("recap") => app.go(Page::Recap),
             Ok(p) if p.starts_with("album:") => app.go(Page::Album(p[6..].to_owned())),
             Ok(p) if p.starts_with("mood:") => app.go(Page::Mood(p[5..].to_owned())),
             Ok(p) if p.starts_with("artist:") => app.go(Page::Artist(p[7..].to_owned())),
@@ -3199,6 +3209,9 @@ impl eframe::App for App {
             ctx.request_repaint_after(Duration::from_secs_f64((t + hold - wall).max(0.0) + 0.01));
         }
         recognize::tick(self, ctx);
+        if self.page != Page::Recap || self.mini.busy() {
+            recap::leave(self);
+        }
         hook_preview::tick(self, ctx);
         // Frame pacing: idle costs nothing. While a song plays, the now-playing view and a
         // page with something moving (the playing row's bars, a drifting background) run at
@@ -3783,6 +3796,7 @@ impl eframe::App for App {
         }
         theme::set_mode(&ctx, bar_light);
         self.draw_dialog(&ctx);
+        recap::overlays(self, &ctx);
         palette::show(self, &ctx);
         hotkeys::capture_dialog(self, &ctx);
         notes::card(self, &ctx);
