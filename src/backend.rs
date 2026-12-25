@@ -3848,7 +3848,10 @@ impl Backend {
         let wake = self.wake.clone();
         // Opening the decoder reads the container header, which blocks on the download.
         // Starting mid-song needs the seekable decoder (it waits for every fragment
-        // header); from the top, the non-seekable one starts sooner.
+        // header); from the top, the non-seekable one starts sooner. A live stream has no
+        // place to go back to: it's picked up where the broadcast is now.
+        let live = shared.is_live();
+        let at = if live { std::time::Duration::ZERO } else { at };
         let seek = !at.is_zero();
         let shared2 = shared.clone();
         // Refused before it started: it opens again, from the next source in line.
@@ -3859,7 +3862,7 @@ impl Backend {
             let mut d = stream::decoder(shared.clone(), seek)?;
             let mut place = |at| rodio::Source::try_seek(&mut d, at).map_err(|e| anyhow::anyhow!("seek: {e}"));
             let mut at = at;
-            if let Some(now) = status.carried_at(generation) {
+            if let Some(now) = status.carried_at(generation).filter(|_| !live) {
                 at = join_preview(now, shared.length_ms(), || status.carried_at(generation), place)?;
             } else if seek {
                 place(at)?;
@@ -3964,8 +3967,8 @@ impl Backend {
         // Only visionOS's own files are what it cuts off: the flag doesn't say a thing of
         // another source's (a Premium account's, yt-dlp's), which the video, asking visionOS
         // anonymously, may set it for. Nor one from a source the user has since switched off
-        // or changed (`sources_changed`).
-        s.error().is_none() && !s.retired() && !(self.visionos_hls.load(Ordering::Relaxed) && s.visionos_file() && !s.is_complete())
+        // or changed (`sources_changed`). Nor a live stream's, opened ahead: it's behind by now.
+        s.error().is_none() && !s.retired() && !s.is_live() && !(self.visionos_hls.load(Ordering::Relaxed) && s.visionos_file() && !s.is_complete())
     }
 
     fn cancel_if_not_current(&self, s: &Arc<Shared>) {
@@ -4418,16 +4421,12 @@ impl Backend {
             Found::Saved(shared) | Found::Own(shared) => return shared,
             Found::Url(source, s) => (source, s),
         };
-        match &s.starts {
-            Some(starts) => log::info!(
-                "stream {video_id}: {} HLS segments from {source:?}",
-                starts.len()
-            ),
-            None => log::info!(
-                "stream {video_id}: {} bytes {} from {source:?}",
-                s.size,
-                s.kind()
-            ),
+        match &s.media {
+            stream::Media::LiveHls(live) => log::info!("stream {video_id}: live HLS ({} initial segments) from {source:?}", live.initial_segments.len()),
+            _ => match &s.starts {
+                Some(starts) => log::info!("stream {video_id}: {} HLS segments from {source:?}", starts.len()),
+                None => log::info!("stream {video_id}: {} bytes {} from {source:?}", s.size, s.kind()),
+            },
         }
         let shared = s.buffer(prefetch);
         shared.set_client(source.label());
@@ -4710,7 +4709,7 @@ impl Backend {
             tries += 1;
             let (source, s) = self.resolve(&t.id, if opus { Want::Opus } else { Want::Aac }, &|| false).await?;
             log::info!("download {}: {} bytes from {source:?}", t.id, s.size);
-            anyhow::ensure!(s.starts.is_none(), "downloads need the file stream");
+            anyhow::ensure!(s.starts.is_none() && !matches!(s.media, stream::Media::LiveHls { .. }), "downloads need the file stream");
             anyhow::ensure!(
                 !matches!(s.media, stream::Media::Feed(_)),
                 "episodes of podcasts added by RSS can't be downloaded"
@@ -5253,6 +5252,9 @@ impl Backend {
                     }
                 }
             }
+            Err(e) if !best && e.is::<innertube::OnlyLive>() && !self.refused(video_id, Source::VisionOsHls) => {
+                Ok((Source::VisionOsHls, self.resolve_from(Source::VisionOsHls, video_id, Want::Aac, cancel).await?))
+            }
             Err(e) => Err(e),
         }
     }
@@ -5418,16 +5420,28 @@ impl Backend {
             }
             Source::VisionOsHls => {
                 let s = self.visionos_hls(video_id).await?;
-                let (starts, urls) = s.segments.into_iter().unzip();
-                ResolvedStream {
-                    media: stream::Media::Segments(urls),
-                    starts: Some(starts),
-                    size: 0,
-                    duration_ms: s.duration_ms,
-                    user_agent: innertube::UA.to_owned(),
-                    loudness_db: s.loudness_db,
-                    opus: false,
-                    info: None,
+                let (starts, urls): (Vec<_>, Vec<_>) = s.segments.into_iter().unzip();
+                // AAC-LC, the same audio as 140; the segments' bitrate isn't given.
+                let info = crate::quality::StreamInfo::new(crate::quality::Codec::Aac, Some(234), None, crate::quality::Origin::Stream);
+                if let Some(live) = s.live {
+                    ResolvedStream {
+                        media: stream::Media::LiveHls(Box::new(stream::LiveHls {
+                            media_url: live.media_url,
+                            media_sequence: live.media_sequence,
+                            target_duration_s: live.target_duration_s,
+                            initial_segments: urls,
+                            transport_stream: live.transport_stream,
+                        })),
+                        starts: None,
+                        size: 0,
+                        duration_ms: 0,
+                        user_agent: innertube::UA.to_owned(),
+                        loudness_db: s.loudness_db,
+                        opus: false,
+                        info: Some(info),
+                    }
+                } else {
+                    ResolvedStream { media: stream::Media::Segments(urls), starts: Some(starts), size: 0, duration_ms: s.duration_ms, user_agent: innertube::UA.to_owned(), loudness_db: s.loudness_db, opus: false, info: Some(info) }
                 }
             }
             Source::WebMusic => {
@@ -6509,9 +6523,10 @@ fn right_length(want: Option<u32>, said: Option<u32>, got: Option<std::time::Dur
 
 /// Whether a buffer a song has played from may be played from again (a replay): all of
 /// it is there, and it isn't a source's that has been switched off or changed since, or
-/// turned out to be no use as it played (`StreamReader::give_up`).
+/// turned out to be no use as it played (`StreamReader::give_up`). Never a live stream's,
+/// which keeps nothing of what has played.
 fn replayable(s: &Shared) -> bool {
-    s.is_complete() && !s.retired() && s.error().is_none()
+    !s.is_live() && s.is_complete() && !s.retired() && s.error().is_none()
 }
 
 /// The playing song's buffer, for the same song lined up to follow it (repeat one), if
@@ -7371,13 +7386,9 @@ struct ResolvedStream {
 impl ResolvedStream {
     /// A buffer laid out for this stream. `head_only`: a prefetch's.
     fn buffer(&self, head_only: bool) -> Arc<Shared> {
-        match (&self.starts, &self.media) {
-            (Some(starts), _) => Shared::segmented(
-                starts.clone(),
-                self.duration_ms,
-                self.loudness_db,
-                head_only,
-            ),
+        let shared = match (&self.starts, &self.media) {
+            (_, stream::Media::LiveHls { .. }) => Shared::live(self.loudness_db),
+            (Some(starts), _) => Shared::segmented(starts.clone(), self.duration_ms, self.loudness_db, head_only),
             (None, stream::Media::Feed(_)) => Shared::feed(self.size, self.duration_ms, head_only),
             (None, _) => Shared::new(
                 self.size,
