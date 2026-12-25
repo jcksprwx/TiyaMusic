@@ -27,6 +27,7 @@ mod dash;
 mod deeplink;
 mod destination;
 mod discord;
+mod dns;
 mod elsewhere;
 #[cfg(target_os = "macos")]
 mod dock_icon;
@@ -169,6 +170,7 @@ fn main() -> eframe::Result {
     trim_heap_periodically();
     update::clean_portable();
     stream::init_dev_hooks();
+    dns::init(&data_dir());
     proxy::init(&data_dir());
     // The user's own audio sources, read from the credential store: off this thread, so
     // the window doesn't wait for it. A song started before they're read plays from YouTube.

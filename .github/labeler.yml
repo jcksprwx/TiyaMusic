@@ -1,5 +1,23 @@
 # Area labels the PR labeler adds from the files a pull request touches.
-# Only paths that belong to one area: changes under src/ are labelled by hand.
+# Shared files support several areas, so they don't trigger a label by themselves.
+# The coverage check reads the hub paths below.
+# hub: src/backend.rs
+# hub: src/dns.rs
+# hub: src/i18n.rs
+# hub: src/innertube.rs
+# hub: src/locale.rs
+# hub: src/main.rs
+# hub: src/model.rs
+# hub: src/proxy.rs
+# hub: src/ui/actions.rs
+# hub: src/ui/dialogs.rs
+# hub: src/ui/mod.rs
+# hub: src/ui/pages.rs
+# hub: src/ui/responses.rs
+# hub: src/ui/widgets.rs
+# hub: src/ytm.rs
+# hub: src/ytmapi.rs
+# hub: locales/en-US/**
 
 # Not en-US: every feature with new text adds strings there.
 "area: translations":
