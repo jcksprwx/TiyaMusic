@@ -386,104 +386,43 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
     let (mut close, mut restart) = (false, false);
     let accent = app.accent_color();
     widgets::modal_extras(ctx, egui::Id::unique("release-notes"));
-    let modal = egui::Modal::new(egui::Id::unique("release-notes"))
-        .frame(surface())
-        .backdrop_color(theme::shade(0.55))
-        .show(ctx, |ui| {
-            let w = 540.0_f32.min(ctx.content_rect().width() - 48.0);
-            ui.set_width(w);
-            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
-            egui::Frame::new()
-                .inner_margin(Margin {
-                    left: 28,
-                    right: 28,
-                    top: 24,
-                    bottom: 18,
-                })
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        widgets::icon_at(
-                            ui,
-                            ui.cursor().min + vec2(8.0, 8.0),
-                            icon::SPARKLES,
-                            15.0,
-                            accent,
-                        );
-                        ui.add_space(22.0);
-                        let label = if available.is_some() {
-                            crate::tr!("window-update-available")
-                        } else if ready {
-                            crate::tr!("window-update-ready")
-                        } else {
-                            crate::tr!("settings-whats-new")
-                        };
-                        let mut j = LayoutJob::default();
-                        j.append(
-                            &label.to_uppercase(),
-                            0.0,
-                            TextFormat {
-                                font_id: theme::semibold(12.0),
-                                color: theme::text_dim(),
-                                extra_letter_spacing: 1.0,
-                                ..Default::default()
-                            },
-                        );
-                        ui.label(j);
-                    });
-                    ui.add_space(8.0);
-                    ui.label(
-                        egui::RichText::new(format!("TiyaMusic {}", d.version))
-                            .font(theme::bold(26.0))
-                            .color(theme::text()),
-                    );
-                    ui.add_space(6.0);
-                    let sub = if available.is_some() {
-                        crate::tr!(
-                            "window-notes-status",
-                            version = crate::update::current_version(),
-                            step = crate::update::package_step()
-                        )
-                    } else if ready {
-                        crate::tr!("window-installed-when-closed", version = d.version.as_str())
-                    } else if d.version == crate::update::current_version() {
-                        crate::tr!("window-current-version").to_owned()
-                    } else {
-                        // An update's dialog whose state a later check has moved on.
-                        crate::tr!("window-release-available", version = d.version.as_str())
-                    };
-                    ui.label(
-                        egui::RichText::new(sub)
-                            .font(theme::regular(13.5))
-                            .color(theme::text_dim()),
-                    );
-                });
-            hline(ui);
-            let max_h = (ctx.content_rect().height() - 330.0).clamp(160.0, 460.0);
-            egui::ScrollArea::vertical()
-                .max_height(max_h)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    egui::Frame::new()
-                        .inner_margin(Margin {
-                            left: 28,
-                            right: 28,
-                            top: 18,
-                            bottom: 18,
-                        })
-                        .show(ui, |ui| {
-                            match &body {
-                                Some(md) => show(ui, &parse(md), 14.0),
-                                None => {
-                                    ui.horizontal(|ui| {
-                                        widgets::loader(ui);
-                                        ui.add_space(8.0);
-                                        ui.label(
-                                            egui::RichText::new(crate::tr!("window-loading-notes"))
-                                                .color(theme::text_dim()),
-                                        );
-                                    });
-                                }
-                            }
+    let modal = egui::Modal::new(egui::Id::unique("release-notes")).frame(surface()).backdrop_color(theme::shade(0.55)).show(ctx, |ui| {
+        let w = 540.0_f32.min(ctx.content_rect().width() - 48.0);
+        ui.set_width(w);
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 24, bottom: 18 }).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                widgets::icon_at(ui, ui.cursor().min + vec2(8.0, 8.0), icon::SPARKLES, 15.0, accent);
+                ui.add_space(22.0);
+                let label = if available.is_some() { crate::tr!("window-update-available") } else if ready { crate::tr!("window-update-ready") } else { crate::tr!("settings-whats-new") };
+                let mut j = LayoutJob::default();
+                j.append(&crate::i18n::upper(label), 0.0, TextFormat { font_id: theme::semibold(12.0), color: theme::text_dim(), extra_letter_spacing: 1.0, ..Default::default() });
+                ui.label(j);
+            });
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new(format!("Aeri {}", d.version)).font(theme::bold(26.0)).color(theme::text()));
+            ui.add_space(6.0);
+            let sub = if available.is_some() {
+                crate::tr!("window-notes-status", version = crate::update::current_version(), step = crate::update::package_step())
+            } else if ready {
+                crate::tr!("window-installed-when-closed", version = d.version.as_str())
+            } else if d.version == crate::update::current_version() {
+                crate::tr!("window-current-version").to_owned()
+            } else {
+                // An update's dialog whose state a later check has moved on.
+                crate::tr!("window-release-available", version = d.version.as_str())
+            };
+            ui.label(egui::RichText::new(sub).font(theme::regular(13.5)).color(theme::text_dim()));
+        });
+        hline(ui);
+        let max_h = (ctx.content_rect().height() - 330.0).clamp(160.0, 460.0);
+        egui::ScrollArea::vertical().max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
+            egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 18, bottom: 18 }).show(ui, |ui| {
+                match &body {
+                    Some(md) => show(ui, &parse(md), 14.0),
+                    None => {
+                        ui.horizontal(|ui| {
+                            widgets::loader(ui);
                             ui.add_space(8.0);
                             github_link(ui);
                         });
