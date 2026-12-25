@@ -15,7 +15,21 @@ dialog-add-source = Thêm nguồn
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = Cài chủ đề này?
 # { $name }: the installed theme's name.
+dialog-theme-link-replace = Chủ đề này thay thế chủ đề đã cài { $name }, vốn có cùng ID.
+dialog-theme-link-install = Cài chủ đề
 # A link to one of the themes TiyaMusic comes with. { $name }: its name.
+dialog-theme-switch-title = Đổi chủ đề?
+dialog-theme-switch-body = Chuyển sang chủ đề có sẵn { $name }?
+dialog-theme-switch = Đổi
+dialog-theme-update-title = Cập nhật { $name }?
+dialog-theme-update-body = Đã có phiên bản mới của giao diện này. Các cài đặt của bạn vẫn được giữ nguyên.
+dialog-theme-update-changelog = Có gì mới: { $text }
+dialog-theme-updates-title = Cập nhật giao diện
+dialog-theme-update = Cập nhật
+dialog-theme-update-all = Cập nhật tất cả
+dialog-theme-updates-later = Để sau
+dialog-theme-updating = Đang cập nhật…
+dialog-theme-updated = Đã cập nhật
 # { $name }: what the source calls itself. { $host }: the host name in its address.
 dialog-add-source-body = { $name } ({ $host }) sẽ nhận tiêu đề và nghệ sĩ của các bài hát bạn phát và các bài tiếp theo, cùng các bài bạn tải xuống nếu bạn bật Tải xuống từ nguồn, và có thể thấy địa chỉ IP của bạn, hoặc IP của proxy nếu bạn dùng. TiyaMusic không cung cấp hay kiểm tra nguồn. Chỉ thêm những nguồn bạn tin tưởng và có quyền sử dụng.
 dialog-name = Tên

@@ -15,7 +15,21 @@ dialog-add-source = 加入來源
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = 安裝這個主題？
 # { $name }: the installed theme's name.
+dialog-theme-link-replace = 它會取代已安裝、且 ID 相同的主題 { $name }。
+dialog-theme-link-install = 安裝主題
 # A link to one of the themes TiyaMusic comes with. { $name }: its name.
+dialog-theme-switch-title = 切換主題？
+dialog-theme-switch-body = 切換到內建主題 { $name }？
+dialog-theme-switch = 切換
+dialog-theme-update-title = 要更新 { $name } 嗎？
+dialog-theme-update-body = 這個主題有新版本了。你的設定會維持原樣。
+dialog-theme-update-changelog = 更新內容：{ $text }
+dialog-theme-updates-title = 主題更新
+dialog-theme-update = 更新
+dialog-theme-update-all = 全部更新
+dialog-theme-updates-later = 暫時不要
+dialog-theme-updating = 更新中…
+dialog-theme-updated = 已更新
 # { $name }: what the source calls itself. { $host }: the host name in its address.
 dialog-add-source-body = { $name }（{ $host }）會收到你正在播和接下來要播的歌的歌名和藝人；如果打開「從來源下載」，也會收到你下載的歌。它還看得到你的 IP，有用 Proxy 的話就是 Proxy 的 IP。TiyaMusic 不提供也不檢查來源。只加你信得過、而且有權使用的來源。
 dialog-name = 名稱

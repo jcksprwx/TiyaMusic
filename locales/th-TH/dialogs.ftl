@@ -15,7 +15,21 @@ dialog-add-source = เพิ่มแหล่ง
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = ติดตั้งธีมนี้หรือไม่
 # { $name }: the installed theme's name.
+dialog-theme-link-replace = ธีมนี้จะแทนที่ธีมที่ติดตั้งไว้ { $name } ซึ่งมีรหัสเดียวกัน
+dialog-theme-link-install = ติดตั้งธีม
 # A link to one of the themes TiyaMusic comes with. { $name }: its name.
+dialog-theme-switch-title = สลับธีมหรือไม่
+dialog-theme-switch-body = สลับไปใช้ธีมที่มีมาให้ { $name } หรือไม่
+dialog-theme-switch = สลับ
+dialog-theme-update-title = อัปเดต { $name } หรือไม่?
+dialog-theme-update-body = มีธีมเวอร์ชันใหม่พร้อมใช้งาน การตั้งค่าของคุณจะยังคงเหมือนเดิม
+dialog-theme-update-changelog = มีอะไรใหม่: { $text }
+dialog-theme-updates-title = การอัปเดตธีม
+dialog-theme-update = อัปเดต
+dialog-theme-update-all = อัปเดตทั้งหมด
+dialog-theme-updates-later = ไว้ทีหลัง
+dialog-theme-updating = กำลังอัปเดต…
+dialog-theme-updated = อัปเดตแล้ว
 # { $name }: what the source calls itself. { $host }: the host name in its address.
 dialog-add-source-body = { $name } ({ $host }) จะได้รับชื่อเพลงและศิลปินของเพลงที่คุณเล่นและเพลงถัดไป รวมถึงเพลงที่คุณดาวน์โหลดหากเปิดดาวน์โหลดจากแหล่ง และอาจเห็นที่อยู่ IP ของคุณ หรือของพร็อกซีหากคุณใช้ TiyaMusic ไม่ได้จัดหาหรือตรวจสอบแหล่ง เพิ่มเฉพาะแหล่งที่คุณไว้ใจและมีสิทธิ์ใช้
 dialog-name = ชื่อ

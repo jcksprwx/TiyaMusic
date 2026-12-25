@@ -15,7 +15,21 @@ dialog-add-source = Добавить источник
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = Установить эту тему?
 # { $name }: the installed theme's name.
+dialog-theme-link-replace = Она заменит установленную тему { $name } с тем же ID.
+dialog-theme-link-install = Установить тему
 # A link to one of the themes TiyaMusic comes with. { $name }: its name.
+dialog-theme-switch-title = Сменить тему?
+dialog-theme-switch-body = Переключиться на встроенную тему { $name }?
+dialog-theme-switch = Сменить
+dialog-theme-update-title = Обновить { $name }?
+dialog-theme-update-body = Вышла новая версия этой темы. Ваши настройки останутся прежними.
+dialog-theme-update-changelog = Что нового: { $text }
+dialog-theme-updates-title = Обновления тем
+dialog-theme-update = Обновить
+dialog-theme-update-all = Обновить все
+dialog-theme-updates-later = Не сейчас
+dialog-theme-updating = Обновление…
+dialog-theme-updated = Обновлено
 # { $name }: what the source calls itself. { $host }: the host name in its address.
 dialog-add-source-body = { $name } ({ $host }) получит название и исполнителя треков, которые вы слушаете, и тех, что стоят далее, а также тех, что вы скачиваете, если включено «Скачивать из источников», и может видеть ваш IP-адрес или адрес прокси, если вы им пользуетесь. TiyaMusic не предоставляет и не проверяет источники. Добавляйте только те, которым доверяете и которые имеете право использовать.
 dialog-name = Название

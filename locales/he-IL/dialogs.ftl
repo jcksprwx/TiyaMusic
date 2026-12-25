@@ -15,7 +15,21 @@ dialog-add-source = הוספת מקור
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = להתקין את ערכת הנושא הזו?
 # { $name }: the installed theme's name.
+dialog-theme-link-replace = היא מחליפה את ערכת הנושא המותקנת { $name }, שיש לה אותו מזהה.
+dialog-theme-link-install = התקנת ערכת נושא
 # A link to one of the themes TiyaMusic comes with. { $name }: its name.
+dialog-theme-switch-title = להחליף ערכת נושא?
+dialog-theme-switch-body = לעבור לערכת הנושא המובנית { $name }?
+dialog-theme-switch = החלפה
+dialog-theme-update-title = לעדכן את { $name }?
+dialog-theme-update-body = יצאה גרסה חדשה לערכת העיצוב הזו. ההגדרות שלך נשארות כפי שהן.
+dialog-theme-update-changelog = מה חדש: { $text }
+dialog-theme-updates-title = עדכוני ערכות עיצוב
+dialog-theme-update = עדכן
+dialog-theme-update-all = עדכן הכול
+dialog-theme-updates-later = לא עכשיו
+dialog-theme-updating = מעדכן…
+dialog-theme-updated = עודכן
 # { $name }: what the source calls itself. { $host }: the host name in its address.
 dialog-add-source-body = אל { $name } ({ $host }) יישלחו הכותרת והאומן של השירים שאתם מפעילים ושל אלה שבתור, וגם של אלה שתורידו אם תפעילו הורדה ממקורות, והוא יכול לראות את כתובת ה-IP שלכם, או של הפרוקסי אם אתם משתמשים באחד. TiyaMusic לא מספק מקורות ולא בודק אותם. יש להוסיף רק מקורות שאתם סומכים עליהם ויש לכם זכות להשתמש בהם.
 dialog-name = שם
