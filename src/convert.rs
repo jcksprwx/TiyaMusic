@@ -4,7 +4,7 @@
 //! Built-in codecs cover all five output formats without requiring any external binary
 //! on Windows 10/11:
 //! - **M4A:** Preserves YouTube's native AAC-in-MP4 stream (default, zero re-encoding).
-//! - **MP3:** `mp3lame-encoder` (LAME C library, statically linked, LGPL-3.0).
+//! - **MP3:** Pure-Rust `rusty_mp3` encoder.
 //! - **OPUS:** Pure-Rust `rusty_opus::OpusEncoder` wrapped in RFC 7845 Ogg Opus.
 //! - **FLAC:** Pure-Rust `flacenc` 16-bit lossless compression.
 //! - **WAV:** Pure-Rust 16-bit signed LE PCM RIFF/WAVE.
@@ -228,7 +228,7 @@ impl DownloadSpec {
 /// Encoder execution backend.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum ConversionBackend {
-    /// Built-in static Rust/LAME encoders (default; works without FFmpeg installed).
+    /// Built-in static pure-Rust encoders (default; works without FFmpeg installed).
     #[default]
     Builtin,
     /// External `ffmpeg` executable (validated for presence and codec support).
@@ -787,68 +787,47 @@ fn encode_mp3(
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(f32),
 ) -> anyhow::Result<()> {
-    use mp3lame_encoder::{Bitrate, Builder, FlushNoGap, InterleavedPcm, Quality};
+    anyhow::ensure!(
+        matches!(kbps, 128 | 192 | 256 | 320),
+        "unsupported MP3 bitrate: {kbps} kbps"
+    );
 
     let ch = pcm.channels.min(2);
+    let mpeg1_rate = matches!(pcm.sample_rate, 32_000 | 44_100 | 48_000);
     let pcm_fixed;
-    let src = if pcm.channels != ch || pcm.sample_rate < 8000 {
+    let src = if pcm.channels != ch || !mpeg1_rate {
         pcm_fixed = resample_pcm(pcm.clone(), ch, 44_100, cancel)?;
         &pcm_fixed
     } else {
         pcm
     };
 
-    let brate = match kbps {
-        320 => Bitrate::Kbps320,
-        256 => Bitrate::Kbps256,
-        192 => Bitrate::Kbps192,
-        128 => Bitrate::Kbps128,
-        _ => anyhow::bail!("unsupported MP3 bitrate: {kbps} kbps"),
-    };
+    let mut encoder = rusty_mp3::Mp3Encoder::new(rusty_mp3::Mp3EncoderConfig {
+        bitrate_kbps: kbps,
+        vbr_quality: None,
+    });
 
-    let mut builder =
-        Builder::new().ok_or_else(|| anyhow::anyhow!("couldn't create MP3 encoder"))?;
-    builder
-        .set_num_channels(ch as u8)
-        .map_err(|e| anyhow::anyhow!("mp3 channels: {e:?}"))?;
-    builder
-        .set_sample_rate(src.sample_rate)
-        .map_err(|e| anyhow::anyhow!("mp3 sample rate: {e:?}"))?;
-    builder
-        .set_brate(brate)
-        .map_err(|e| anyhow::anyhow!("mp3 bitrate: {e:?}"))?;
-    builder
-        .set_quality(Quality::Best)
-        .map_err(|e| anyhow::anyhow!("mp3 quality: {e:?}"))?;
-    let mut encoder = builder
-        .build()
-        .map_err(|e| anyhow::anyhow!("mp3 init: {e:?}"))?;
-
-    let i16_samples: Vec<i16> = src.samples.iter().copied().map(f32_to_i16).collect();
     let chunk_len = (1152 * 16 * ch as usize).max(ch as usize);
-    let total = i16_samples.len().max(1);
-    let mut out = Vec::with_capacity(total / 4);
+    let total = src.samples.len().max(1);
     let mut written_samples = 0usize;
 
-    for chunk in i16_samples.chunks(chunk_len) {
+    for chunk in src.samples.chunks(chunk_len) {
         if cancel.load(Ordering::Relaxed) {
             anyhow::bail!("cancelled");
         }
-        out.reserve(mp3lame_encoder::max_required_buffer_size(chunk.len()));
         encoder
-            .encode_to_vec(InterleavedPcm(chunk), &mut out)
-            .map_err(|e| anyhow::anyhow!("mp3 encode: {e:?}"))?;
+            .push_pcm_f32(chunk, ch, src.sample_rate)
+            .map_err(|e| anyhow::anyhow!("mp3 encode: {e}"))?;
         written_samples += chunk.len();
         on_progress((written_samples as f32 / total as f32).clamp(0.0, 0.95));
     }
 
-    out.reserve(7200);
-    encoder
-        .flush_to_vec::<FlushNoGap>(&mut out)
-        .map_err(|e| anyhow::anyhow!("mp3 flush: {e:?}"))?;
+    encoder.finish();
 
-    let mut file = std::fs::File::create(out_path)?;
-    file.write_all(&out)?;
+    let mut file = std::io::BufWriter::new(std::fs::File::create(out_path)?);
+    while let Ok(packet) = encoder.next_packet() {
+        file.write_all(&packet)?;
+    }
     file.flush()?;
     on_progress(1.0);
     Ok(())

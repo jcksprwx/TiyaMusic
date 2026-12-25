@@ -34,7 +34,6 @@ rodio = { version = "0.23.0", default-features = false, features = ["playback", 
 rusty_mp3 = "1.2.5"
 flacenc = "0.5.1"
 lofty = "0.25.5"
-mp3lame-encoder = "0.3.0"
 rquickjs = "0.15.0"
 roxmltree = "0.21.1"
 serde = { version = "1.0.229", features = ["derive"] }
