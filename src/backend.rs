@@ -146,9 +146,10 @@ pub enum Req {
     HookPreview { track: Track, seq: u64, whole: bool },
     /// An artist's picture, for the badge on Discord's card: `id`'s, looked up by `name`.
     ArtistPicture { id: String, name: String },
-    /// Romanization and translation for the lyric lines of one source. `generation` comes
-    /// back with the answer, so one about lines the lyrics no longer are is never shown.
-    LyricsExtras { video_id: String, source: String, lines: Vec<String>, lang: Option<String>, target: String, translate: bool, generation: u64 },
+    /// Romanization and translation for the lyric lines of one source. `roman` and
+    /// `translate`: which of them is showing. `generation` comes back with the answer, so
+    /// one about lines the lyrics no longer are is never shown.
+    LyricsExtras { video_id: String, source: String, lines: Vec<String>, lang: Option<String>, target: String, roman: bool, translate: bool, generation: u64 },
     /// Process cover art for the background; `key` is echoed back. `None`: the song has
     /// no cover (answered at once, with none).
     Art {
@@ -2558,9 +2559,9 @@ impl Backend {
                         id,
                     }
                 }
-                Req::LyricsExtras { video_id, source, lines, lang, target, translate, generation } => {
+                Req::LyricsExtras { video_id, source, lines, lang, target, roman, translate, generation } => {
                     let key = format!("{video_id}_{source}");
-                    let Some(extras) = self.translate.extras(&key, &lines, lang.as_deref(), &target, translate).await else { return Ok(None) };
+                    let Some(extras) = self.translate.extras(&key, &lines, lang.as_deref(), &target, roman, translate).await else { return Ok(None) };
                     Resp::LyricsExtras { video_id, source, target, extras, generation }
                 }
                 Req::Art { key, url } => {

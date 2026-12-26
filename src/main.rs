@@ -36,6 +36,7 @@ mod fullscreen;
 mod hls;
 mod hotkeys;
 mod images;
+mod japanese;
 mod innertube;
 mod jam;
 mod jsc;
