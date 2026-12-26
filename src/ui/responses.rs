@@ -14,6 +14,7 @@ use crate::ytm::{HomePage, Scope};
 use crate::remote::{Cmd, RepeatMode};
 
 use super::dialogs::DownloadConfirmation;
+use super::playback::strip_not_interested;
 use super::{Action, App, Dialog, HomeState, LibTab, ListenAgainState, Page, PlayingAs, Repeat, Sleep, SongCredits, dev_var};
 
 impl App {
@@ -316,6 +317,7 @@ impl App {
             Resp::HomeMore(page) => {
                 if let Some(h) = &mut self.home {
                     h.shelves.extend(page.shelves);
+                    strip_not_interested(&mut h.shelves, &self.not_interested.gone);
                     h.continuation = page.continuation;
                     h.loading_more = None;
                 }
@@ -409,6 +411,17 @@ impl App {
                     // Picked up by the next visit to Home.
                     self.home_stale = true;
                 }
+            }
+            // Its error shows by itself.
+            Resp::NotInterested { target, ok: false } => self.not_interested.finish(&target, false),
+            Resp::NotInterested { target, ok: true } => {
+                self.not_interested.finish(&target, true);
+                // Taken out here: asking for Home again would shuffle the page.
+                if let Some(h) = &mut self.home {
+                    strip_not_interested(&mut h.shelves, &self.not_interested.gone);
+                }
+                super::HomeCache::take_out(self.backend.data_dir(), &target);
+                self.toast(crate::tr!("status-not-interested"));
             }
             Resp::Suggest { query, round, terms, mut hits } => {
                 if round == self.suggest_round && self.search_text.trim() == query {
@@ -935,6 +948,7 @@ impl App {
                                 .take(24),
                         );
                     }
+                    strip_not_interested(&mut h.shelves, &self.not_interested.gone);
                 }
             }
             Resp::LikeProgress {
@@ -1291,7 +1305,7 @@ impl App {
     }
 
     /// The home feed, replacing the one shown.
-    fn on_home(&mut self, page: HomePage) {
+    fn on_home(&mut self, mut page: HomePage) {
         // Until the account menu answers (Req::Account).
         if self.account_avatar.is_none() {
             self.account_avatar = page
@@ -1300,6 +1314,8 @@ impl App {
                 .find(|s| s.own)
                 .and_then(|s| s.strap_thumb.clone());
         }
+        // One asked for before an item was turned down, or that has it all the same.
+        strip_not_interested(&mut page.shelves, &self.not_interested.gone);
         let mut chips = page.chips;
         // The feed marks the active mood itself; keep the bar when it doesn't send chips.
         if chips.is_empty() {
@@ -1641,6 +1657,7 @@ impl App {
         self.logged_in = v;
         super::saved::reset(v);
         self.library_removals = Default::default();
+        self.not_interested = Default::default();
         self.switch_offline_playlists();
         self.channels = None;
         self.channels_asked = None;
