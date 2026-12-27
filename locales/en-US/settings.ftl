@@ -688,6 +688,12 @@ settings-save-separate-lyrics-desc = Also export a standalone .lrc or .txt lyric
 settings-separate-lyrics-format = Separate lyrics format
 settings-separate-lyrics-lrc = LRC
 settings-separate-lyrics-txt = TXT
+settings-opus-as-ogg = Save Opus downloads as .ogg
+settings-opus-as-ogg-desc = Use the .ogg file extension instead of .opus for better compatibility with other players. No conversion happens; audio, cover art, metadata, and lyrics stay identical.
+settings-opus-as-ogg-prompt = Rename { $count } existing .opus file(s) to .ogg too?
+settings-opus-as-ogg-rename = Rename now
+settings-opus-as-ogg-keep = Keep as .opus
+settings-opus-as-ogg-renamed = Renamed { $count } .opus file(s) to .ogg.
 
 ## Network
 

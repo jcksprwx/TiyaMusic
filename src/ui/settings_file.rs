@@ -29,7 +29,7 @@ pub const KEYS: &[&str] = &[
     "ratings_player_button", "ratings_list_icons", "ratings_dim_disliked", "ratings_skip_disliked", "ratings_confirm_unlike",
     "ratings_unlike_notices", "ratings_dislike_notices", "ratings_unlike_hold_ms",
     // Downloads
-    "download_liked", "keep_downloaded_playlists", "kept_cleanup", "download_folder_per_list", "download_folder_per_artist", "download_lyrics", "download_format", "download_quality",
+    "download_liked", "keep_downloaded_playlists", "kept_cleanup", "download_folder_per_list", "download_folder_per_artist", "download_lyrics", "download_format", "download_quality", "download_opus_as_ogg",
     "download_org_subfolders", "download_subfolder_mode", "download_track_number", "download_album_name",
     "download_artist_name", "download_embed_lyrics", "download_separate_lyrics", "download_separate_lyrics_format", "sources_downloads",
     // Storage

@@ -1690,6 +1690,7 @@ impl App {
         };
         crate::downloads::set_file_org(dl_org);
         crate::downloads::set_per_artist(get("download_folder_per_artist").is_some_and(|v| v == "1"));
+        crate::downloads::set_opus_as_ogg(get("download_opus_as_ogg").is_some_and(|v| v == "1"));
         crate::downloads::set_cleanup(get("kept_cleanup").is_some_and(|v| v == "1"));
         crate::sources::set_downloads(get("sources_downloads").is_some_and(|v| v == "1"));
         crate::lastfm::init(backend.data_dir());
@@ -4220,6 +4221,7 @@ impl App {
         let dl_spec = crate::downloads::default_spec();
         storage.set_string("download_format", dl_spec.format.key().to_owned());
         storage.set_string("download_quality", dl_spec.quality.key().to_owned());
+        storage.set_string("download_opus_as_ogg", b(crate::downloads::opus_as_ogg()));
         let dl_org = crate::downloads::file_org();
         storage.set_string("download_org_subfolders", b(dl_org.organize_subfolders));
         storage.set_string(
