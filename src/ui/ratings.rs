@@ -569,26 +569,12 @@ pub(super) fn row(
     (rating, icons, dim)
 }
 
-pub(super) fn player_button(
-    app: &mut App,
-    ui: &Ui,
-    rect: Rect,
-    track: &Track,
-    size: f32,
-    visible: bool,
-) {
-    let disliked = app.ratings.get(&track.id) == Some(SongRating::Dislike);
-    let name = if disliked {
-        crate::tr!("ui-remove-dislike")
-    } else {
-        crate::tr!("ui-dislike-song")
-    };
-    let resp = widgets::named(
-        ui.interact(rect, ui.scope_id().with("dislike"), Sense::click()),
-        name,
-    )
-    .on_hover_text(name)
-    .on_hover_cursor(egui::CursorIcon::PointingHand);
+pub(super) fn player_button(app: &mut App, ui: &Ui, rect: Rect, track: &Track, size: f32, visible: bool) {
+    let disliked = app.heard_disliked();
+    let name = if disliked { crate::tr!("ui-remove-dislike") } else { crate::tr!("ui-dislike-song") };
+    let resp = widgets::named(ui.interact(rect, ui.scope_id().with("dislike"), Sense::click()), name)
+        .on_hover_text(name)
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
     let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.15);
     let a = theme::anim_bool(
         ui.ctx(),

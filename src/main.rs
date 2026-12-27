@@ -9,6 +9,7 @@ mod appicon;
 mod autostart;
 mod raster;
 mod recap;
+mod aerilink;
 mod chromecast;
 mod rtss;
 mod art;
