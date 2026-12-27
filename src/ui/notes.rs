@@ -383,7 +383,7 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
     // Only while that version is still the one downloaded: a later check moves the
     // state on (an Available one to Checking), and Restart would then install nothing.
     let ready = app.updater.as_ref().is_some_and(|u| matches!(u.state(), crate::update::State::Ready { version, .. } if d.ready && version == d.version));
-    let (mut close, mut restart) = (false, false);
+    let (mut close, mut restart, mut dismiss_update) = (false, false, false);
     let accent = app.accent_color();
     widgets::modal_extras(ctx, egui::Id::unique("release-notes"));
     let modal = egui::Modal::new(egui::Id::unique("release-notes")).frame(surface()).backdrop_color(theme::shade(0.55)).show(ctx, |ui| {
@@ -427,44 +427,39 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
                             github_link(ui);
                         });
                 });
-            hline(ui);
-            egui::Frame::new()
-                .inner_margin(Margin {
-                    left: 28,
-                    right: 28,
-                    top: 16,
-                    bottom: 16,
-                })
-                .show(ui, |ui| {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.spacing_mut().item_spacing.x = 10.0;
-                        if let Some(url) = &deb_url {
-                            if widgets::pill(ui, crate::tr!("settings-download"), None, true)
-                                .clicked()
-                            {
-                                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
-                                close = true;
-                            }
-                            close |= widgets::pill(ui, crate::tr!("window-later"), None, false)
-                                .clicked();
-                        } else if available.is_some() {
-                            close = widgets::pill(ui, crate::tr!("ui-close"), None, true).clicked();
-                        } else if ready {
-                            restart = widgets::pill(
-                                ui,
-                                crate::tr!("settings-restart-to-update"),
-                                None,
-                                true,
-                            )
-                            .clicked();
-                            close = widgets::pill(ui, crate::tr!("window-later"), None, false)
-                                .clicked();
-                        } else {
-                            close = widgets::pill(ui, crate::tr!("ui-close"), None, true).clicked();
-                        }
-                    });
-                });
+        hline(ui);
+        egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 16, bottom: 16 }).show(ui, |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                if let Some(url) = &deb_url {
+                    if widgets::pill(ui, crate::tr!("settings-download"), None, true).clicked() {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+                        close = true;
+                    }
+                    if widgets::pill(ui, crate::tr!("window-later"), None, false).clicked() {
+                        close = true;
+                        dismiss_update = true;
+                    }
+                } else if available.is_some() {
+                    if widgets::pill(ui, crate::tr!("ui-close"), None, true).clicked() {
+                        close = true;
+                        dismiss_update = true;
+                    }
+                } else if ready {
+                    restart = widgets::pill(ui, crate::tr!("settings-restart-to-update"), None, true).clicked();
+                    if widgets::pill(ui, crate::tr!("window-later"), None, false).clicked() {
+                        close = true;
+                        dismiss_update = true;
+                    }
+                } else {
+                    close = widgets::pill(ui, crate::tr!("ui-close"), None, true).clicked();
+                }
+            });
         });
+    });
+    if dismiss_update {
+        app.update_dismissed = Some(d.version.clone());
+    }
     if close || modal.should_close() {
         app.notes_dialog = None;
         // A question may have waited for it.
