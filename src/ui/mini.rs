@@ -2468,20 +2468,11 @@ fn pill_row(
             ui.painter().circle_filled(center, 13.0, theme::glass(0.12));
         }
         let active_lyrics = key == "lyrics" && app.mini.lyrics;
-        let color = if active_lyrics {
-            app.accent_color()
-        } else if hot {
-            theme::text()
-        } else {
-            theme::text_dim()
-        };
-        icon_at(
-            ui,
-            center,
-            glyph,
-            if key == "close" { 13.0 } else { 16.0 },
-            color.gamma_multiply(reveal),
-        );
+        let color = if active_lyrics { app.accent_color() } else if hot { theme::text() } else { theme::text_dim() };
+        icon_at(ui, center, glyph, if key == "close" { 13.0 } else { 16.0 }, color.gamma_multiply(reveal));
+        if active_lyrics {
+            ui.painter().circle_filled(center + vec2(0.0, 12.5), 2.0, color.gamma_multiply(reveal));
+        }
         if resp.clicked() {
             match key {
                 "prev" if enabled => app.prev(),
