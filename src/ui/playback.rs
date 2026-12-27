@@ -283,8 +283,14 @@ impl App {
         self.playing_track().map(|t| t.id.as_str())
     }
 
-    /// The ids a song's row or card lights up for, and a click on it pauses rather than
-    /// restarts: the track as listed and the one standing in for it.
+    /// Whether the current play is a live stream, once it has started (paused too). Not
+    /// while a phone plays, whose song this computer's player knows nothing of.
+    pub(super) fn is_live(&self) -> bool {
+        !self.phone_plays() && self.audio.status.is_live(self.generation)
+    }
+
+    /// What the audio playing here is (codec, bitrate, where it came from), once the song
+    /// has started; for `id` only when that's the song playing (as listed, or standing in).
     pub(super) fn stream_info_for(&self, id: &str) -> Option<crate::quality::StreamInfo> {
         let playing = [self.current_id(), self.playing_id()].contains(&Some(id));
         playing.then(|| shown_stream_info(self.audio.status.stream_info(self.generation), &self.destination, self.jam.guest() || self.phone_plays())).flatten()
@@ -1328,14 +1334,13 @@ impl App {
     /// The playing track's title, artist and length for the system's media controls,
     /// with the listed track's art (what the app shows too).
     pub(super) fn show_in_media(&mut self, shown: &Track) {
-        let Some(track) = self.current().cloned() else {
-            return;
-        };
+        let Some(track) = self.current().cloned() else { return };
+        let live = self.is_live();
         let Some(m) = &mut self.media else { return };
         // Windows fetches a cover URL on its own, using its own proxy and DNS settings only.
         let by_url = matches!(crate::proxy::active(), crate::proxy::Setting::System) && !crate::proxy::dns_active();
         let art = if crate::covers::hidden() { None } else { backend::art_url(&track) };
-        m.set_track(&shown.title, &shown.artist_line(), shown.album.as_ref().map(|a| a.name.as_str()), art.as_deref().filter(|_| by_url), shown.duration);
+        m.set_track(&shown.title, &shown.artist_line(), shown.album.as_ref().map(|a| a.name.as_str()), art.as_deref().filter(|_| by_url), shown.duration.filter(|&d| d > 0 && !live));
         if !by_url && let Some(url) = art {
             self.fetch_media_cover(track.id.clone(), url);
         }
@@ -1557,12 +1562,7 @@ impl App {
 
     /// Stage the next track's decoder ahead of the current song's end for gapless handoff.
     pub(super) fn stage_next(&mut self, after: u64) {
-        if after != self.generation
-            || !self.gapless
-            || self.crossfade
-            || self.jam.guest()
-            || !self.audio.status.started(after)
-        {
+        if after != self.generation || !self.gapless || self.crossfade || self.jam.guest() || self.is_live() || !self.audio.status.started(after) {
             return;
         }
         // A-B repeat goes back before the end: no next song to fetch on every pass.
@@ -1610,6 +1610,7 @@ impl App {
         let matches = self.gapless
             && !self.crossfade
             && !self.jam.guest()
+            && !self.is_live()
             && staged.after == self.generation
             && staged.repeat_one == repeat_one
             && expected.is_some_and(|t| t.id == staged.track.id && self.wants_song_version(t) == staged.want_song && self.video_ahead(t).is_some() == staged.want_video);
@@ -2052,7 +2053,7 @@ impl App {
         if self.ask_phone(crate::aerilink::Cmd::Prev) {
             return;
         }
-        if self.audio.status.position() > Duration::from_secs(3) {
+        if !self.is_live() && self.audio.status.position() > Duration::from_secs(3) {
             self.seek_to(Duration::ZERO);
             return;
         }
@@ -2062,6 +2063,9 @@ impl App {
     }
 
     pub(super) fn seek_to(&mut self, at: Duration) {
+        if self.is_live() {
+            return;
+        }
         self.seek_wheel_seeked(at.as_secs_f32());
         if self.ask_phone(crate::aerilink::Cmd::Seek(at)) {
             return;
