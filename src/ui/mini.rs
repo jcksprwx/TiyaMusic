@@ -1938,6 +1938,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
         };
         let lresp = named(lresp, name).on_hover_cursor(egui::CursorIcon::PointingHand);
         let gesture = super::ratings::like_gesture(ui, &lresp, (), liked, None);
+        super::ratings::likes_tip(&lresp, &t.id, None, gesture.hint);
         let lh = theme::anim_bool(&ctx, lresp.id.with("h"), lresp.hovered(), 0.15);
         let pop = theme::anim_bool(&ctx, ("liked", &t.id), liked, 0.3);
         ui.painter()
@@ -3244,6 +3245,7 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
         };
         let lresp = named(lresp, name).on_hover_cursor(egui::CursorIcon::PointingHand);
         let gesture = super::ratings::like_gesture(ui, &lresp, (), liked, None);
+        super::ratings::likes_tip(&lresp, &t.id, None, gesture.hint);
         let lh = theme::anim_bool(&ctx, lresp.id.with("h"), lresp.hovered(), 0.15);
         let pop = theme::anim_bool(&ctx, ("liked", &t.id), liked, 0.3);
         ui.painter()

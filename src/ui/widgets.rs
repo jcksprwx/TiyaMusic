@@ -2631,9 +2631,7 @@ pub fn song_action_icons(ui: &mut Ui, t: &Track, liked: bool, acts: &mut Vec<Act
         ui.spacing_mut().item_spacing.x = gap;
         let cell = |ui: &mut Ui, label: &str| {
             let (r, resp) = ui.allocate_exact_size(vec2(w, 36.0), Sense::click());
-            let resp = named(resp, label)
-                .on_hover_text(label)
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
+            let resp = named(resp, label).on_hover_cursor(egui::CursorIcon::PointingHand);
             let m = crate::preset::active().app.menu_look;
             if resp.hovered() {
                 ui.painter()
@@ -2652,6 +2650,7 @@ pub fn song_action_icons(ui: &mut Ui, t: &Track, liked: bool, acts: &mut Vec<Act
             crate::tr!("ui-like-song")
         };
         let (r, resp, color) = cell(ui, label);
+        let mut hint = false;
         let like = if liked {
             let gesture =
                 super::ratings::like_gesture(ui, &resp, super::ratings::rating_id(t), true, None);
@@ -2659,11 +2658,14 @@ pub fn song_action_icons(ui: &mut Ui, t: &Track, liked: bool, acts: &mut Vec<Act
             if gesture.hint {
                 super::ratings::unlike_hint(ui, &resp);
             }
+            hint = gesture.hint;
             gesture.activate
         } else {
             icon_at(ui, r.center(), icon::HEART, 16.0, color);
             resp.clicked()
         };
+        // The song itself, as the player's heart: it's for what's heard.
+        super::ratings::likes_tip(&resp, &t.id, Some(label), hint);
         if like {
             acts.push(Action::Like(t.clone(), !liked));
             ui.close();
@@ -2671,6 +2673,7 @@ pub fn song_action_icons(ui: &mut Ui, t: &Track, liked: bool, acts: &mut Vec<Act
         // Each closes the menu, as its row does.
         let icon = |ui: &mut Ui, glyph: char, label: &str| {
             let (r, resp, color) = cell(ui, label);
+            let resp = resp.on_hover_text(label);
             icon_at(ui, r.center(), glyph, 16.0, color);
             let picked = resp.clicked();
             if picked {
@@ -3570,8 +3573,12 @@ pub fn track_row_with_artist_links(ui: &mut Ui, t: &Track, o: &RowOpts, video_id
         }
         if gesture.hint {
             super::ratings::unlike_hint(ui, &button);
-        } else if rating != SongRating::Like {
+        }
+        if rating == SongRating::Dislike {
             button.clone().on_hover_text(label);
+        } else {
+            let label = (rating == SongRating::Indifferent).then_some(label);
+            super::ratings::likes_tip(&button, super::ratings::rating_id(t), label, gesture.hint);
         }
         if gesture.activate {
             acts.push(match rating {

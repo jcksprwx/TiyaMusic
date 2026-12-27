@@ -2,6 +2,7 @@
 //! after a dropped download, SponsorBlock, the art and lyrics that follow a song, and
 //! the session kept across launches and devices.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -133,15 +134,10 @@ fn segments_for(sponsorblock: bool, song_lookup: bool, playing: Option<&Track>) 
     playing.filter(|t| sponsorblock && !song_lookup && t.has_video()).map(|t| t.id.as_str())
 }
 
-<<<<<<< HEAD
-fn shown_stream_info(info: Option<crate::quality::StreamInfo>, destination: &crate::destination::Destination, jam_guest: bool) -> Option<crate::quality::StreamInfo> {
-    info.filter(|_| !destination.is_remote() && !jam_guest)
-=======
 /// The audio's details where they're this app's: not while a speaker of its own plays it
 /// (Cast, AirPlay) or a phone does, nor for a Jam guest, who hears the host's song.
 fn shown_stream_info(info: Option<crate::quality::StreamInfo>, destination: &crate::destination::Destination, elsewhere: bool) -> Option<crate::quality::StreamInfo> {
     info.filter(|_| !destination.is_remote() && !elsewhere)
->>>>>>> 604e3c05 (Connections: Aeri Link lets your PC and phone control each other and move the music between them (#1387))
 }
 
 fn needs_extras(lyrics: &Lyrics, target: &str, romanize: bool, translate: bool) -> bool {
@@ -524,16 +520,9 @@ impl App {
         // Radio from the song playing: it goes on playing, and the radio replaces what
         // was to come, as YouTube Music's Start radio does. Clicking its card (which
         // starts a song's radio) does the same rather than starting it over.
-<<<<<<< HEAD
-        let seed = if self.playing_song().is(&t.id) {
-            let Some(cur) = self.queue.keep_current() else {
-                return;
-            };
-=======
         // (Not on a phone, which is given a whole queue, or one song at a time.)
         let seed = if self.playing_song().is(&t.id) && !self.phone_plays() {
             let Some(cur) = self.queue.keep_current() else { return };
->>>>>>> 604e3c05 (Connections: Aeri Link lets your PC and phone control each other and move the music between them (#1387))
             super::jam::queue_replaced(self);
             self.queue_source = None;
             self.queue_list = None;
@@ -726,22 +715,9 @@ impl App {
         if self.playing() {
             self.listened_at = crate::unix_secs();
         }
-<<<<<<< HEAD
-        let idle = !self.playing() && !self.buffering && !self.jam.active() && self.smoke.is_none();
-        let due = self
-            .queue_checked
-            .is_none_or(|t| refocused && now - t > 60.0);
-        if self.pick_up_queue
-            && self.logged_in
-            && idle
-            && due
-            && std::env::var_os("YTM_SMOKE").is_none()
-        {
-=======
         let idle = !self.playing() && !self.buffering && !self.jam.active() && !self.phone_plays() && self.smoke.is_none();
         let due = self.queue_checked.is_none_or(|t| refocused && now - t > 60.0);
         if self.pick_up_queue && self.logged_in && idle && due && std::env::var_os("YTM_SMOKE").is_none() {
->>>>>>> 604e3c05 (Connections: Aeri Link lets your PC and phone control each other and move the music between them (#1387))
             self.queue_checked = Some(now);
             self.backend.request(Req::ServerQueue);
         }
@@ -750,15 +726,8 @@ impl App {
     /// Take up what another device was playing, paused at its start like a restored
     /// session, when it played there after anything played here.
     pub(super) fn adopt_server_queue(&mut self, q: crate::ytm::ServerQueue) {
-<<<<<<< HEAD
-        let Some(track) = q.tracks.get(q.index).cloned() else {
-            return;
-        };
-        let idle = !self.playing() && !self.buffering && !self.jam.active();
-=======
         let Some(track) = q.tracks.get(q.index).cloned() else { return };
         let idle = !self.playing() && !self.buffering && !self.jam.active() && !self.phone_plays();
->>>>>>> 604e3c05 (Connections: Aeri Link lets your PC and phone control each other and move the music between them (#1387))
         // A minute's slack: this app's own plays reach that queue too.
         let hidden = self.hide_explicit && track.explicit;
         if !self.pick_up_queue
@@ -848,20 +817,7 @@ impl App {
                 // The audio thread's pause doesn't hold back a song still loading: it would
                 // start once it came. Call it off, to wait where it was for Play.
                 if self.buffering {
-<<<<<<< HEAD
-                    let at = self.audio.status.position();
-                    self.generation += 1;
-                    self.audio
-                        .status
-                        .wanted_gen
-                        .store(self.generation, Ordering::Relaxed);
-                    self.audio.send(AudioCmd::Stop);
-                    self.seek_drag = None;
-                    self.resume_counts = at.is_zero();
-                    self.hold_interrupted_track(at);
-=======
                     self.call_off_loading(self.audio.status.position());
->>>>>>> 604e3c05 (Connections: Aeri Link lets your PC and phone control each other and move the music between them (#1387))
                 }
             }
             _ => {}
@@ -968,17 +924,8 @@ impl App {
             mixed: self.queue.saved_mixed(),
             hidden_asked: self.queue.hidden_asked,
             position_ms: self.audio.status.position().as_millis() as u64,
-<<<<<<< HEAD
-            duration_ms: self.audio.status.duration_ms.load(Ordering::Relaxed),
-            listened_at: if self.playing() {
-                crate::unix_secs()
-            } else {
-                self.listened_at
-            },
-=======
             duration_ms: self.audio.status.duration().map_or(0, |d| d.as_millis() as u64),
             listened_at: if self.playing() { crate::unix_secs() } else { self.listened_at },
->>>>>>> 604e3c05 (Connections: Aeri Link lets your PC and phone control each other and move the music between them (#1387))
             playing_as: self.playing_as().cloned(),
             list: self.queue_list.clone(),
             source_title: self.queue_source.as_ref().and_then(|s| self.source_label_and_name(s)).map(|(_, name)| name),
@@ -1057,13 +1004,7 @@ impl App {
     /// The video on show, when one is: the music video playing, or the one picked on a
     /// song's switch. Lyrics are timed to the song, so they don't go with it.
     pub(super) fn shown_video(&self) -> Option<&Track> {
-<<<<<<< HEAD
-        let t = self
-            .playing_track()
-            .filter(|t| t.has_video() && !self.jam.active())?;
-=======
         let t = self.playing_track().filter(|t| t.has_video() && !self.jam.active() && !self.phone_plays())?;
->>>>>>> 604e3c05 (Connections: Aeri Link lets your PC and phone control each other and move the music between them (#1387))
         (self.video_on() || self.playing_as().is_some()).then_some(t)
     }
 
@@ -1227,17 +1168,10 @@ impl App {
         self.note_where_left();
         // Noted again once it's playing: one that fails to start has got nowhere.
         self.left_from = None;
-<<<<<<< HEAD
-        let Some(track) = self.current().cloned() else {
-            return;
-        };
-        self.note_list_place(&track.id);
-=======
         let Some(track) = self.current().cloned() else { return };
         if !self.phone_plays() {
             self.note_list_place(&track.id);
         }
->>>>>>> 604e3c05 (Connections: Aeri Link lets your PC and phone control each other and move the music between them (#1387))
         // A link's time goes before where it was left (#597).
         let linked = if at.is_zero() && !swap && !kept {
             self.link_start(&track.id, track.duration)
@@ -1423,11 +1357,14 @@ impl App {
             return;
         }
         let Some(id) = self.playing_id().filter(|id| crate::jam::is_video_id(id) && !self.heatmaps.contains_key(*id)).map(str::to_owned) else { return };
-        // A few hundred bytes each: a long run's worth is let go at once.
-        if self.heatmaps.len() >= 500 {
-            self.heatmaps.clear();
-            self.likes.clear();
-        }
+        self.request_watch_info(id);
+    }
+
+    /// Ask for the "Most replayed" graph and like count of the video `id`, which aren't known.
+    pub(super) fn request_watch_info(&mut self, id: String) {
+        let playing = self.playing_id().map(str::to_owned);
+        make_room(&mut self.heatmaps, playing.as_deref());
+        make_room(&mut self.likes, playing.as_deref());
         self.heatmaps.insert(id.clone(), None);
         self.likes.insert(id.clone(), None);
         self.backend.request(Req::Heatmap { video_id: id });
@@ -2246,10 +2183,28 @@ pub(super) fn shifted(at: Duration, ms: i64) -> Duration {
     Duration::from_millis((at.as_millis() as i64).saturating_add(ms).max(0) as u64)
 }
 
+/// A few hundred bytes an entry: a long run's worth is let go at once, all but `playing`'s,
+/// which is on screen.
+fn make_room<T>(map: &mut HashMap<String, T>, playing: Option<&str>) {
+    if map.len() >= 500 {
+        map.retain(|id, _| Some(id.as_str()) == playing);
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{as_song_version, asked_of_sources, auto_song_video, from_source, has_song_version, has_stand_in, reopens_for_jam, restored_prefetch, segments_for, shows_video_switch, strip_home_videos, strip_not_interested, video_default, video_follows_gapless, video_on};
+    use super::{HashMap, as_song_version, asked_of_sources, auto_song_video, from_source, has_song_version, has_stand_in, make_room, reopens_for_jam, restored_prefetch, segments_for, shown_stream_info, shows_video_switch, strip_home_videos, strip_not_interested, video_default, video_follows_gapless, video_on};
     use crate::model::{Card, Shelf, ShelfKind, Target, Track};
+
+    #[test]
+    fn a_full_map_is_let_go_but_for_what_plays() {
+        let mut map: HashMap<String, u32> = (0..499).map(|i| (i.to_string(), i)).collect();
+        make_room(&mut map, Some("7"));
+        assert_eq!(map.len(), 499);
+        map.insert("499".into(), 499);
+        make_room(&mut map, Some("7"));
+        assert_eq!(map.into_iter().collect::<Vec<_>>(), [("7".to_owned(), 7)]);
+    }
 
     /// Last session's song, paused: fetched ahead as Play will ask for it. As the song version
     /// that was playing, when it goes on partway in; from the top, looked up as ever.
