@@ -534,10 +534,12 @@ impl App {
             super::jam::queue_replaced(self);
             self.queue_source = None;
             self.queue_list = None;
+            self.played_search = None;
             cur
         } else {
             self.queue_source = None;
             self.queue_list = None;
+            self.played_search = None;
             // Marked before the song starts, so its autoplay top-up doesn't ask for the
             // song's own radio in place of a list's mix.
             self.radio_pending = Some(self.radio_asks + 1);
@@ -761,6 +763,7 @@ impl App {
         self.video_pref = None;
         self.queue_source = None;
         self.queue_list = None;
+        self.played_search = None;
         self.listened_at = q.watched_at;
         self.audio.send(AudioCmd::Stop);
         self.hold_at_start(&track);
@@ -886,6 +889,7 @@ impl App {
         self.video_pref = None;
         self.queue_source = None;
         self.queue_list = None;
+        self.played_search = None;
         if g.playing {
             return self.play_current_at(g.pos, false);
         }
