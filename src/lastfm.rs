@@ -416,6 +416,9 @@ async fn call(
 }
 
 fn open_browser(url: &str) {
+    if crate::open::blocked() {
+        return;
+    }
     #[cfg(windows)]
     unsafe {
         use windows::Win32::UI::Shell::ShellExecuteW;
