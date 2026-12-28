@@ -73,10 +73,20 @@ settings-pick-up-queue = Подхватывать очередь с других
 settings-pick-up-queue-desc = Когда здесь ничего не играет, подтянуть очередь, которую вы слушали в последний раз на телефоне или в другом месте, на паузе. Нужен Premium.
 settings-resume-on-open = Возобновлять воспроизведение при открытии приложения
 settings-resume-on-open-desc = Продолжает последний трек с места, где вы остановились, в том числе когда приложение запускается в трее при входе в систему.
+settings-shuffle-mode = Режим перемешивания
+settings-shuffle-mode-desc = «Сбалансированный» равномерно распределяет исполнителей и альбомы по очереди. «Чистая случайность» просто перемешивает треки без разделения исполнителей.
+settings-shuffle-mode-balanced = Сбалансированный
+settings-shuffle-mode-random = Чистая случайность
 settings-shuffle-unplayed-albums = Перемешивать только непроигранные треки альбома
 settings-shuffle-unplayed-albums-desc = Когда вы включаете перемешивание во время альбома, дальше перемешиваются только треки, которые ещё не начинали играть в этой очереди.
 settings-smart-shuffle = Умное перемешивание
-settings-smart-shuffle-desc = В режиме перемешивания к очереди добавляются похожие треки, один после каждых трёх. Они пропадают, когда перемешивание выключают.
+settings-smart-shuffle-desc = Позволяет переключать перемешивание в режим «Умное перемешивание», добавляя похожие на текущий треки после каждых трёх. Отключение убирает добавленные рекомендации и оставляет двухпозиционный переключатель перемешивания.
+settings-shuffle-off = Перемешивание выключено
+settings-shuffle-tip-off = Перемешивание выключено (нажмите, чтобы включить)
+settings-shuffle-tip-off-menu = Нажмите, чтобы перемешать · Правый клик — параметры
+settings-shuffle-tip-on = Перемешивание включено (нажмите, чтобы выключить)
+settings-shuffle-tip-on-smart = Перемешивание включено (нажмите для Умного перемешивания)
+settings-shuffle-tip-smart = Умное перемешивание включено (нажмите, чтобы выключить)
 settings-gapless-playback = Воспроизведение без пауз
 settings-gapless-playback-desc = Воспроизводит треки подряд без паузы — для альбомов и концертных записей, которые идут слитно.
 settings-crossfade-songs = Плавный переход между треками
@@ -94,7 +104,11 @@ settings-skip-silence-desc = Если во второй половине тре�
 settings-keep-screen-on = Не выключать экран во время воспроизведения музыки
 settings-keep-screen-on-desc = Пока играет трек, приложение просит систему не гасить экран, как при просмотре клипа. В любом случае музыка не даёт компьютеру уснуть.
 settings-double-click-play = Двойной щелчок для воспроизведения
-settings-double-click-play-desc = Одиночный щелчок по треку в списке выделяет его, а не включает; двойной щелчок запускает воспроизведение.
+settings-double-click-play-desc = Одиночный щелчок подсвечивает строку трека без входа в режим выбора; двойной щелчок (или щелчок по значку воспроизведения на обложке) запускает воспроизведение. Ctrl+щелчок, Shift+щелчок или кнопка «Выбрать» по-прежнему выделяют строки.
+settings-queue-up-next = Добавленные в очередь играют следующими
+settings-queue-up-next-desc = Ставит добавленные в очередь треки перед оставшимися треками плейлиста и автовоспроизведения в порядке добавления.
+settings-hide-disconnected-outputs = Скрывать недоступные аудиовыходы
+settings-hide-disconnected-outputs-desc = Скрывает отключённые аудиовыходы HDMI и DisplayPort, к которым не подключён монитор.
 settings-hide-explicit-songs = Скрывать треки с пометкой E
 settings-hide-explicit-songs-desc = Убирает треки с пометкой E из списков, поиска, очереди и автовоспроизведения. Текущий трек доиграет до конца.
 settings-hidden-artists = Скрытые исполнители
@@ -203,10 +217,10 @@ settings-0-db = 0 дБ
 ## Speed and effects
 
 settings-playback-speed = Скорость и эффекты
-settings-playback-speed-desc = Воспроизводите треки быстрее или медленнее, в другой тональности или с реверберацией — также с кнопки на панели плеера. Текст остаётся синхронизированным. Сбрасывается при каждом запуске TiyaMusic, кроме запомненных треков.
+settings-playback-speed-desc = Воспроизводите треки быстрее или медленнее, в другой тональности, с реверберацией или усиленными басами — также с кнопки на панели плеера. Текст остаётся синхронизированным. Сбрасывается при каждом запуске Aeri, кроме запомненных треков.
 settings-speed = Скорость
 settings-podcast-speed = Скорость подкастов
-settings-podcast-speed-desc = Выпуски подкастов воспроизводятся с этой скоростью, и она сохраняется при повторном запуске TiyaMusic. Скорость на панели плеера меняет её во время воспроизведения выпуска.
+settings-podcast-speed-desc = Выпуски подкастов воспроизводятся с этой скоростью, и она сохраняется при повторном запуске Aeri. Скорость на панели плеера меняет её во время воспроизведения выпуска.
 settings-keep-pitch = Сохранять высоту тона
 settings-keep-pitch-desc = Быстрее или медленнее, без повышения и понижения тона. Выключено — высота меняется вместе со скоростью, как у пластинки.
 settings-transpose = Транспонирование
@@ -217,7 +231,9 @@ settings-reverb-room-size = Размер помещения
 settings-reverb-room = Комната
 settings-reverb-hall = Зал
 settings-reverb-big-hall = Большой зал
+settings-bass-desc = Усиливает низкие частоты поверх эквалайзера. Слышите только вы — на загруженные файлы это не влияет.
 settings-playback-speed-jam-note = При совместном прослушивании скорость возвращается к обычной, чтобы все слышали одну и ту же песню.
+settings-playback-speed-phone-note = Сейчас музыка играет на телефоне — с его скоростью и без этих эффектов. Они вернутся, когда воспроизведение переключится на этот компьютер.
 settings-remembered-songs = Запомненные треки
 settings-remembered-eq = Эквалайзер: { $preset }
 settings-remembered-forget = Забыть
@@ -230,7 +246,7 @@ settings-remembered-count =
        *[other] { $count } треков
     }
 settings-sources = Источники
-settings-sources-empty = Добавьте свой аудиоисточник — треки будут играть из него, если он их содержит. TiyaMusic не предоставляет источники.
+settings-sources-empty = Добавьте свой аудиоисточник — треки будут играть из него, если он их содержит. Aeri не предоставляет источники.
 settings-sources-note = Запрашиваются в этом порядке, до YouTube Music. Изменения действуют со следующего трека.
 settings-sources-downloads = Скачивать из источников
 settings-sources-downloads-desc = Треки, которые вы скачиваете, берутся из ваших источников, если они там есть. Исходный файл сохраняется, если загрузки не настроены на MP3. Файлы без потерь могут быть в десять раз больше и даже крупнее, включая треки, скачанные автоматически.
@@ -246,7 +262,7 @@ settings-source-insecure = Используйте адрес https://. Обыч�
 settings-source-unreachable = Не удалось подключиться к этому адресу. Возможно, он недоступен или заблокирован вашей сетью или интернет-провайдером.
 settings-source-not-a-source = Этот адрес не ответил так, как отвечает источник.
 settings-source-no-search = Этот источник не умеет искать треки, поэтому его нельзя использовать.
-settings-source-declined = Этот источник не принимает запросы от TiyaMusic.
+settings-source-declined = Этот источник не принимает запросы от Aeri.
 settings-source-already-added = Этот источник уже есть в вашем списке.
 settings-source-save-failed = Не удалось сохранить источники: { $error }
 settings-source-answered = Этот источник ответил.
@@ -277,6 +293,8 @@ settings-skip-non-music-parts-desc = Пропускает разговоры, с
 
 settings-romanization = Транслитерация латиницей
 settings-romanization-desc = Отображает японский, корейский, китайский, кириллицу и другие письменности латинскими буквами. Синхронизируется с текстом при наличии таймингов у источника.
+settings-skip-romanization = Не транслитерировать эти языки
+settings-skip-romanization-desc = Сохранять оригинальную письменность, когда источник текста определяет один из этих языков. Перевод продолжает работать.
 settings-roman-only = Только транслитерация текста
 settings-roman-only-desc = Показывать транслитерацию вместо каждой строки. Оставлять оригинал, если транслитерации нет.
 settings-translation = Перевод
@@ -347,6 +365,8 @@ settings-accent-coloured-controls = Акцентный цвет элементо
 settings-accent-coloured-controls-desc = Окрашивает кнопку воспроизведения и регулятор громкости в цвет акцента, как полосу прогресса.
 settings-always-show-seek-knob = Всегда показывать бегунок воспроизведения
 settings-always-show-seek-knob-desc = В темах с бегунком он остаётся виден, даже если курсор находится вне полосы прогресса.
+settings-waveform-seek-bar = Волновая полоса прокрутки
+settings-waveform-seek-bar-desc = Показывает громкость по ходу трека поверх линии прогресса в «Сейчас играет» и в других местах при наведении на линию. Появляется после загрузки трека.
 settings-quality-badge = Качество рядом с названием трека
 settings-quality-badge-desc = Показывать значок качества звука рядом с названием трека, а не в заголовке «Сейчас играет».
 settings-centered-search-bar = Строка поиска по центру
@@ -367,8 +387,14 @@ settings-brighter = Светлее
 settings-darker = Темнее
 settings-animation-speed = Скорость анимации
 settings-animation-speed-desc = Насколько быстро перемещаются и появляются страницы, меню и панели. Текст песни остаётся в такт музыке. 100% — значение темы по умолчанию.
+settings-high-refresh = Высокая частота обновления
+settings-high-refresh-desc = Воспроизведение и анимации работают с частотой обновления экрана, например 120 кадров/с. Потребляет больше энергии, пока окно видно.
 settings-smooth-scrolling = Плавная прокрутка
 settings-smooth-scrolling-desc = Щелчки колёсика мыши прокручиваются плавно. Если выключить, каждый щелчок прокручивает сразу. Тачпады работают одинаково в обоих случаях.
+settings-always-show-scrollbars = Всегда показывать полосы прокрутки
+settings-always-show-scrollbars-desc = Показывать полосы прокрутки даже в темах, которые их скрывают.
+settings-compact-collection-actions = Компактные кнопки в заголовке плейлиста
+settings-compact-collection-actions-desc = Использовать кнопки со значками для «Выбрать», «Медиатека», «Скачать» и «Сортировка» и перенести «Радио» в дополнительное меню, чтобы элементы заголовка помещались в одну строку.
 settings-rubber-band-scrolling = Прокрутка с отскоком
 settings-rubber-band-scrolling-desc = Страница уходит за верх или низ и возвращается. Если выключить, она останавливается на краях.
 settings-flat-background = Плоский фон
@@ -376,6 +402,8 @@ settings-flat-background-desc = Один цвет за страницами и �
 settings-flat-background-colour = Цвет фона
 settings-frosted-glass = Матовое стекло
 settings-frosted-glass-desc = В подходящих темах меню и плавающие панели размывают фон под собой. Без эффекта они чуть менее прозрачны.
+settings-up-next-beside-lyrics = Очередь рядом с текстом
+settings-up-next-beside-lyrics-desc = В «Сейчас играет» кнопки «Текст» и «Очередь» (и клавиши L и Q) могут быть включены одновременно, показывая очередь в столбце рядом с текстом. Требуется широкое окно и тема, показывающая обложку рядом с текстом.
 settings-classic-title-bar = Классическая строка заголовка
 settings-classic-title-bar-desc = Квадратные кнопки окна в правом верхнем углу, а не в вырезе. Кнопки «Сейчас играет» и кнопка аккаунта рядом с ними.
 settings-pulse-with-the-music = Пульсация в такт музыке
@@ -387,7 +415,7 @@ settings-dim-bright-covers-desc = Затемняет фон светлых об�
 settings-font = Шрифт
 settings-font-desc = Шрифт всего приложения и текстов песен. Можно выбрать любой установленный шрифт, например подходящий для вашего языка.
 settings-themes = Темы
-settings-themes-included-note = Каждая тема меняет стиль фона, текста, обложки, панели плеера и всего приложения, и все настройки выше работают в любой из них. В TiyaMusic уже включены эти две темы, а ниже можно установить другие.
+settings-themes-included-note = Каждая тема меняет стиль фона, текста, обложки, панели плеера и всего приложения, и все настройки выше работают в любой из них. В Aeri уже включены эти две темы, а ниже можно установить другие.
 settings-zoom = Масштаб
 settings-zoom-desc = Меняет масштаб интерфейса. Ctrl + плюс и Ctrl + минус делают то же. Ctrl + 0 возвращает 100%.
 settings-window-material-desc = Использует материал Windows 11 вместо фона темы за страницами.
@@ -404,7 +432,7 @@ settings-pill-mini-player-desc = Экспериментальная функци
 settings-pill-mini-player-desc-needs-opengl = Экспериментальная функция. При наведении на капсулу появляются кнопки управления. Требуется OpenGL.
 settings-mini-player = Мини-плеер
 settings-auto-mini-player = Переключаться на мини-плеер при потере фокуса
-settings-auto-mini-player-desc = Когда вы переходите в другое приложение, окно становится мини-плеером. Возврат в TiyaMusic возвращает полное окно; щелчок по мини-плееру оставляет его.
+settings-auto-mini-player-desc = Когда вы переходите в другое приложение, окно становится мини-плеером. Возврат в Aeri возвращает полное окно; щелчок по мини-плееру оставляет его.
 settings-pill-mini-player = Мини-плеер в форме капсулы
 settings-mini-autohide = Скрывать управление само
 settings-mini-swipe = Смахнуть в угол
@@ -456,13 +484,71 @@ settings-app-icon-warp = Искажение
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Разрешает плагину Stream Deck на этом компьютере управлять воспроизведением.
+settings-link-phone = Aeri на телефоне
+settings-link = Aeri Link
+settings-link-desc = Слушайте музыку на этом компьютере или подключённом телефоне, управляйте одним устройством с другого и держите их синхронизированными в домашней сети.
+settings-link-pair = Подключить телефон
+settings-link-pair-desc = Получите код для ввода на телефоне. Оба устройства должны быть в одной сети.
+settings-link-show-code = Показать код
+settings-link-paired = Подключено к { $name }.
+settings-link-here-now = Подключено сейчас
+settings-link-here-moment = Был в сети только что
+settings-link-here-minutes =
+    { $count ->
+        [one] Был в сети { $count } минуту назад
+        [few] Был в сети { $count } минуты назад
+        [many] Был в сети { $count } минут назад
+       *[other] Был в сети { $count } минуты назад
+    }
+settings-link-here-hours =
+    { $count ->
+        [one] Был в сети { $count } час назад
+        [few] Был в сети { $count } часа назад
+        [many] Был в сети { $count } часов назад
+       *[other] Был в сети { $count } часа назад
+    }
+settings-link-here-days =
+    { $count ->
+        [one] Был в сети { $count } день назад
+        [few] Был в сети { $count } дня назад
+        [many] Был в сети { $count } дней назад
+       *[other] Был в сети { $count } дня назад
+    }
+settings-link-forget = Забыть
+settings-link-not-forgotten = Не удалось окончательно забыть { $name }, поэтому устройство появится снова при следующем запуске Aeri.
+settings-link-your-phone = Ваш телефон
+settings-link-open-there = Откройте на нём Aeri для подключения
+settings-link-reconnecting = Переподключение…
+settings-link-reconnecting-to = Переподключение к { $name }…
+settings-link-not-moved = Не удалось перенести воспроизведение на { $name }
+settings-link-not-back = Не удалось вернуть воспроизведение с { $name }
+settings-link-cant-play = { $name } не может воспроизводить файлы с этого компьютера
+settings-link-their-song = Трек на { $name }
+settings-link-share-sources = Поделиться моими источниками с { $name }
+settings-link-share-sources-desc = Отправляет адреса ваших источников вместе со всеми ключами в них на { $name } по зашифрованному соединению.
+settings-link-share-sources-left-out =
+    { $count ->
+        [one] { $count } источник на самом этом компьютере не включён.
+        [few] { $count } источника на самом этом компьютере не включены.
+        [many] { $count } источников на самом этом компьютере не включены.
+       *[other] { $count } источника на самом этом компьютере не включены.
+    }
+settings-link-sources-added =
+    { $count ->
+        [one] Добавлен { $count } источник с { $name }. Он включён, но не используется для загрузок.
+        [few] Добавлены { $count } источника с { $name }. Они включены, но не используются для загрузок.
+        [many] Добавлено { $count } источников с { $name }. Они включены, но не используются для загрузок.
+       *[other] Добавлено { $count } источников с { $name }. Они включены, но не используются для загрузок.
+    }
 settings-lastfm-connected = Прослушивания записываются в профиль { $name }.
-settings-lastfm-allow = Разрешите доступ для TiyaMusic на странице Last.fm, открывшейся в браузере.
+settings-lastfm-allow = Разрешите доступ для Aeri на странице Last.fm, открывшейся в браузере.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm не получил разрешение вовремя
 settings-lastfm-desc = Записывает прослушивания в ваш профиль Last.fm.
-# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
+# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = Last.fm недоступен в этой сборке Aeri.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
+settings-lastfm-signed-out = Last.fm завершил ваш сеанс. Подключите его снова в настройках, чтобы продолжить скробблинг.
 settings-disconnect = Отключить
 settings-connect = Подключить
 settings-listenbrainz-connected = Прослушивания отправляются в профиль { $name }.
@@ -507,10 +593,12 @@ settings-hidden-home-show = Показать
 ## Window
 
 settings-window = Окно
+settings-window-on-top = Поверх всех окон
+settings-window-on-top-desc = Полное окно остаётся поверх других окон. У мини-плеера есть своя настройка.
 settings-open-on = Страница при запуске
 settings-open-on-desc = Выбирает страницу при запуске. Для вкладок медиатеки, кроме загрузок, нужен вход. Без входа откроется главная.
 settings-home = Главная
-settings-close-to-tray-desc-linux = Оставляет значок в области уведомлений. Кнопка × скрывает окно, музыка продолжает играть. Щёлкните по значку, чтобы показать или скрыть окно, или откройте меню, чтобы показать, скрыть окно или выйти. На некоторых рабочих столах, например в GNOME, щелчок открывает меню. Щелчок по треку в системных элементах управления воспроизведением тоже возвращает окно. Ctrl+Q закрывает приложение.
+settings-close-to-tray-desc-linux = Оставляет значок в области уведомлений. Кнопка × скрывает окно, музыка продолжает играть. Щёлкните по значку, чтобы показать или скрыть окно, или откройте меню, чтобы показать, скрыть окно или выйти. На некоторых рабочих столах, например в GNOME, щелчок открывает меню. Колесо мыши над значком меняет громкость, если окружение рабочего стола передаёт это событие. Щелчок по треку в системных элементах управления воспроизведением тоже возвращает окно. Ctrl+Q закрывает приложение.
 settings-close-to-tray-desc = Оставляет значок в области уведомлений. Кнопка × скрывает окно, музыка продолжает играть. Щёлкните по значку, чтобы показать или скрыть окно, или щёлкните правой кнопкой, чтобы скрыть, показать окно или выйти.
 settings-close-to-tray = Сворачивать в область уведомлений
 settings-autostart = Открывать при входе в систему
@@ -531,7 +619,7 @@ settings-media-controls = Элементы управления мультиме
 settings-media-controls-desc = Показывает трек в системных элементах управления мультимедиа, например в панели, которую Windows показывает для клавиш мультимедиа и громкости. Если выключить, мультимедийные клавиши клавиатуры больше не доходят до приложения.
 settings-close-to-tray-restart-desc = В Wayland скрытие и возврат окна через область уведомлений заработают после перезапуска. До этого кнопка × сворачивает окно.
 settings-title-bar = Строка заголовка
-settings-title-bar-desc = Выбирает, кто рисует строку заголовка и кнопки окна. В автоматическом режиме TiyaMusic рисует свою строку, если среда её не предоставляет, как GNOME в Wayland.
+settings-title-bar-desc = Выбирает, кто рисует строку заголовка и кнопки окна. В автоматическом режиме Aeri рисует свою строку, если среда её не предоставляет, как GNOME в Wayland.
 settings-title-bar-restart-desc = Строка заголовка изменится при следующем запуске.
 settings-collapse-sidebar = Свернуть боковую панель
 settings-collapse-sidebar-desc = Оставляет на боковой панели только значки, чтобы освободить место в узких окнах. Кнопка меню вверху делает то же самое.
@@ -569,6 +657,35 @@ settings-file-lyrics-desc = Скачанные треки содержат те�
 settings-file-lyrics-synced = С таймингом
 settings-file-lyrics-plain = Только текст
 settings-file-lyrics-off = Нет
+settings-file-format = Формат файла
+settings-file-format-desc = Для треков, которые вы скачаете с этого момента. AAC воспроизводится почти везде. Opus звучит немного лучше при том же размере, но некоторые плееры и устройства его не воспроизводят.
+settings-file-format-aac = AAC (.m4a)
+settings-file-format-opus = Opus (.opus)
+settings-file-format-mp3 = MP3 (с конвертацией)
+settings-file-format-mp3-desc = Для треков, которые вы скачаете с этого момента. MP3 играет на любом плеере и устройстве, но его конвертируют из потока YouTube, поэтому он звучит чуть хуже AAC или Opus, а файлы больше.
+settings-no-opus = Если у трека нет Opus
+settings-no-opus-desc = Некоторые треки есть только в AAC.
+settings-no-opus-aac = Сохранить в AAC
+settings-no-opus-skip = Пропустить
+settings-opus-as-ogg = Сохранять загрузки Opus как .ogg
+settings-opus-as-ogg-desc = Использовать расширение .ogg вместо .opus для лучшей совместимости с другими плеерами. Конвертация не выполняется; звук, обложка, метаданные и текст остаются прежними.
+settings-opus-as-ogg-prompt =
+    { $count ->
+        [one] Переименовать и { $count } существующий файл .opus в .ogg?
+        [few] Переименовать и { $count } существующих файла .opus в .ogg?
+        [many] Переименовать и { $count } существующих файлов .opus в .ogg?
+       *[other] Переименовать и { $count } существующих файлов .opus в .ogg?
+    }
+settings-opus-as-ogg-rename = Переименовать сейчас
+settings-opus-as-ogg-keep = Оставить как .opus
+settings-opus-as-ogg-renamed =
+    { $count ->
+        [one] Переименован { $count } файл .opus в .ogg.
+        [few] Переименовано { $count } файла .opus в .ogg.
+        [many] Переименовано { $count } файлов .opus в .ogg.
+       *[other] Переименовано { $count } файлов .opus в .ogg.
+    }
+
 ## Network
 
 settings-network = Сеть
@@ -589,11 +706,11 @@ settings-proxy = Прокси
 settings-proxy-use-system = Использовать параметры Windows
 settings-proxy-use-system-system = Использовать параметры системы
 settings-proxy-off = Без прокси
-settings-proxy-desc = Направляет весь трафик TiyaMusic через прокси, включая треки, тексты, вход и совместное прослушивание.
+settings-proxy-desc = Направляет весь трафик Aeri через прокси, включая треки, тексты, вход и совместное прослушивание.
 settings-proxy-windows-uses = В Windows настроен прокси { $proxy }.
-settings-proxy-windows-none = В Windows прокси не настроен, поэтому TiyaMusic подключается напрямую.
+settings-proxy-windows-none = В Windows прокси не настроен, поэтому Aeri подключается напрямую.
 settings-proxy-environment-sets = В переменных окружения указан прокси { $proxy }.
-settings-proxy-environment-none = Переменные HTTPS_PROXY и ALL_PROXY не заданы, поэтому TiyaMusic подключается напрямую.
+settings-proxy-environment-none = Переменные HTTPS_PROXY и ALL_PROXY не заданы, поэтому Aeri подключается напрямую.
 settings-windows-proxy = Прокси Windows
 settings-system-proxy = Системный прокси
 settings-proxy-address = Адрес прокси
@@ -619,6 +736,18 @@ settings-proxy-timed-out = прокси не ответил вовремя.
 settings-proxy-sign-in-refused = прокси не принял имя пользователя или пароль.
 settings-proxy-not-found = не удалось найти адрес этого прокси.
 settings-proxy-restart-desc = Новая настройка прокси применяется при следующем запуске.
+settings-dns = DNS over HTTPS
+settings-dns-desc = Определять адреса серверов по HTTPS вместо системного DNS. Игнорируется при активном прокси.
+settings-dns-desc-macos = Определять адреса серверов по HTTPS вместо системного DNS. Игнорируется при активном прокси; окна входа в macOS по-прежнему используют системный DNS.
+settings-dns-system = Использовать системный DNS
+settings-dns-cloudflare = Cloudflare (1.1.1.1)
+settings-dns-google = Google (8.8.8.8)
+settings-dns-address = URL DNS-over-HTTPS
+settings-dns-custom-note = Любой адрес сервера DNS-over-HTTPS по стандарту RFC 8484 (https://).
+settings-dns-not-an-address = это не URL DNS-over-HTTPS, например https://1.1.1.1/dns-query
+settings-dns-scheme = используйте адрес https://
+settings-dns-no-host = в адресе должно быть имя хоста
+settings-dns-restart-desc = Новая настройка DNS начнёт действовать при следующем запуске.
 
 ## Storage
 
@@ -694,7 +823,7 @@ settings-updates-dev-build = Обновления доступны в устан
 settings-checking-for-updates = Проверка обновлений…
 settings-up-to-date = Установлена последняя версия ({ $version }).
 settings-update-downloading = Загрузка { $version }… { $percent }%
-settings-update-ready = Версия { $version } готова. Она установится при закрытии TiyaMusic.
+settings-update-ready = Версия { $version } готова. Она установится при закрытии Aeri.
 settings-update-available = Доступна версия { $version }. { $step }
 settings-update-failed = Не удалось проверить обновления: { $error }
 settings-update-rate-limited = { $minutes ->
@@ -708,16 +837,18 @@ settings-automatic-updates-desc-packaged = Проверяет наличие н�
 settings-automatic-updates-desc = Загружает новые версии в фоновом режиме и устанавливает их при закрытии приложения.
 settings-automatic-updates = Автоматические обновления
 settings-update-channel = Канал обновлений
+settings-nightly = Ночные сборки
 settings-stable = Стабильный
 settings-status = Состояние
 settings-restart-to-update = Перезапустить для обновления
 settings-download = Скачать
 settings-check-now = Проверить сейчас
 settings-another-copy = Другая копия
-settings-another-copy-desc = TiyaMusic также установлен через { $kind }. Команда удаления этой копии: { $cmd }
+settings-another-copy-desc = Aeri также установлен через { $kind }. Команда удаления этой копии: { $cmd }
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = пакет .deb
 settings-another-copy-arch = пакет Arch
+settings-another-copy-rpm = пакет .rpm
 settings-whats-new = Что нового
 settings-whats-new-in = Что нового в { $version }
 
@@ -728,7 +859,7 @@ settings-copy = Копировать
 settings-copy-version-tip = Дважды нажмите, чтобы скопировать версию
 settings-version-copied = Версия скопирована
 settings-log-files = Файлы журнала
-settings-log-files-desc = TiyaMusic.log этого запуска и TiyaMusic.prev.log предыдущего — чтобы приложить к сообщению об ошибке.
+settings-log-files-desc = aeri.log этого запуска и aeri.prev.log предыдущего — чтобы приложить к сообщению об ошибке.
 settings-about-lyrics-sources = Better Lyrics API: LRCLIB, QQ, KuGou и Better Lyrics TTML
 settings-about-themes-credit = Создано сообществом, многие адаптированы из каталога тем Better Lyrics; на каждой карточке указаны авторы
 settings-background = Фон

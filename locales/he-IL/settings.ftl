@@ -73,10 +73,20 @@ settings-pick-up-queue = המשך התור ממכשירים אחרים
 settings-pick-up-queue-desc = כשום דבר לא מתנגן כאן, מביא את התור שהושמע לאחרונה בטלפון או במקום אחר, במצב מושהה. דורש Premium.
 settings-resume-on-open = המשך הפעלה בפתיחת האפליקציה
 settings-resume-on-open-desc = ממשיך את השיר האחרון מהמקום שבו נעצר, גם כשהאפליקציה נפתחת במגש המערכת בהתחברות.
+settings-shuffle-mode = מצב ערבוב
+settings-shuffle-mode-desc = מאוזן מפזר אמנים ואלבומים באופן שווה לאורך התור. אקראי אמיתי מבצע ערבוב אקראי רגיל ללא מרווח בין אמנים.
+settings-shuffle-mode-balanced = מאוזן
+settings-shuffle-mode-random = אקראי אמיתי
 settings-shuffle-unplayed-albums = ערבוב של שירי אלבום שטרם הושמעו בלבד
 settings-shuffle-unplayed-albums-desc = כשמפעילים ערבוב בזמן אלבום, רק שירים שעוד לא התחילו להתנגן בתור הזה יעורבבו בהמשך.
 settings-smart-shuffle = ערבוב חכם
-settings-smart-shuffle-desc = בזמן ערבוב, משולבים שירים דומים לשיר המתנגן, אחד אחרי כל שלושה. הם יוסרו כשהערבוב יכובה.
+settings-smart-shuffle-desc = מאפשר מעבר מערבוב אל ערבוב חכם, המשלב שירים דומים לשיר המתנגן אחרי כל שלושה שירים. כיבוי אפשרות זו מסיר המלצות משולבות ומשאיר את פקדי הערבוב בשני מצבים.
+settings-shuffle-off = ערבוב כבוי
+settings-shuffle-tip-off = ערבוב כבוי (לחץ להפעלת ערבוב)
+settings-shuffle-tip-off-menu = לחץ לערבוב · לחיצה ימנית לאפשרויות
+settings-shuffle-tip-on = ערבוב פועל (לחץ לכיבוי)
+settings-shuffle-tip-on-smart = ערבוב פועל (לחץ לערבוב חכם)
+settings-shuffle-tip-smart = ערבוב חכם פועל (לחץ לכיבוי)
 settings-gapless-playback = הפעלה ללא הפסקות
 settings-gapless-playback-desc = משמיע שירים רצופים בלי הפסקה ביניהם, לאלבומים והופעות חיות שזורמים יחד.
 settings-crossfade-songs = מעבר הדרגתי בין שירים
@@ -94,7 +104,11 @@ settings-skip-silence-desc = כששיר משתתק לכמה שניות בחצי�
 settings-keep-screen-on = השארת המסך דלוק בזמן השמעה
 settings-keep-screen-on-desc = בזמן השמעת שיר, האפליקציה מבקשת מהמערכת להשאיר את המסך דלוק, כמו בסרטון מוזיקה. בכל מקרה, מוזיקה מבקשת מהמחשב לא להיכנס למצב שינה.
 settings-double-click-play = לחיצה כפולה להפעלת שירים
-settings-double-click-play-desc = לחיצה אחת על שיר ברשימה בוחרת אותו במקום להפעיל; לחיצה כפולה מפעילה.
+settings-double-click-play-desc = לחיצה אחת מדגישה שורת שיר בלי להיכנס למצב בחירה; לחיצה כפולה (או לחיצה על סמל ההפעלה בעטיפה) מפעילה. Ctrl+לחיצה, Shift+לחיצה או בחירה עדיין בוחרים שורות.
+settings-queue-up-next = הוספה לתור מנגנת הבא בתור
+settings-queue-up-next-desc = ממקם רצועות שנוספו לתור לפני שאר שירי הפלייליסט וההפעלה האוטומטית, לפי סדר ההוספה.
+settings-hide-disconnected-outputs = הסתר יציאות שמע לא זמינות
+settings-hide-disconnected-outputs-desc = מסתיר יציאות שמע מנותקות של HDMI ו-DisplayPort שאין אליהן מסך מחובר.
 settings-hide-explicit-songs = הסתרת שירים עם תוכן בוטה
 settings-hide-explicit-songs-desc = שירים המסומנים ב-E לא יופיעו ברשימות, בחיפוש, בתור ובהפעלה אוטומטית. שירים שכבר מתנגנים יסתיימו.
 settings-hidden-artists = אמנים מוסתרים
@@ -203,10 +217,10 @@ settings-0-db = 0 dB
 ## Speed and effects
 
 settings-playback-speed = מהירות ואפקטים
-settings-playback-speed-desc = משמיע שירים מהר או לאט יותר, בטונליות אחרת או עם הדהוד, וגם מכפתור בסרגל הנגן. המילים נשארות מסונכרנות. חוזר לרגיל בכל הפעלה של TiyaMusic, מלבד שירים שבחרת לזכור.
+settings-playback-speed-desc = משמיע שירים מהר או לאט יותר, בטונליות אחרת, עם הדהוד או יותר בס, וגם מכפתור בסרגל הנגן. המילים נשארות מסונכרנות. חוזר לרגיל בכל הפעלה של Aeri, מלבד שירים שבחרת לזכור.
 settings-speed = מהירות
 settings-podcast-speed = מהירות פודקאסטים
-settings-podcast-speed-desc = פרקי פודקאסט מתנגנים במהירות הזו במקום, והיא נשמרת גם בהפעלה הבאה של TiyaMusic. שינוי המהירות בסרגל הנגן מעדכן אותה בזמן שפרק מתנגן.
+settings-podcast-speed-desc = פרקי פודקאסט מתנגנים במהירות הזו במקום, והיא נשמרת גם בהפעלה הבאה של Aeri. שינוי המהירות בסרגל הנגן מעדכן אותה בזמן שפרק מתנגן.
 settings-keep-pitch = שמירה על גובה הצליל
 settings-keep-pitch-desc = מהר או לאט יותר בלי להישמע גבוה או נמוך יותר. כשהאפשרות כבויה, גובה הצליל משתנה עם המהירות, כמו באקדח תקליטים.
 settings-transpose = שינוי טונליות
@@ -217,7 +231,9 @@ settings-reverb-room-size = גודל החדר
 settings-reverb-room = חדר
 settings-reverb-hall = אולם
 settings-reverb-big-hall = אולם גדול
+settings-bass-desc = מגביר את התדרים הנמוכים מעל האקולייזר. רק אתה שומע זאת: ההורדות אינן מושפעות.
 settings-playback-speed-jam-note = חוזר לרגיל בזמן האזנה משותפת, כך שכולם שומעים את אותו שיר.
+settings-playback-speed-phone-note = הטלפון שלך מנגן, במהירות שלו וללא אפקטים אלה. הם יחזרו כשהמוזיקה תתנגן במחשב זה.
 settings-remembered-songs = שירים שנשמרו
 settings-remembered-eq = אקולייזר: { $preset }
 settings-remembered-forget = שכח
@@ -229,7 +245,7 @@ settings-remembered-count =
        *[other] { $count } שירים
     }
 settings-sources = מקורות
-settings-sources-empty = אפשר להוסיף מקור שמע משלכם, ושירים יתנגנו ממנו כשיש לו אותם. TiyaMusic לא מספק מקורות.
+settings-sources-empty = אפשר להוסיף מקור שמע משלכם, ושירים יתנגנו ממנו כשיש לו אותם. Aeri לא מספק מקורות.
 settings-sources-note = נשאלים בסדר הזה, לפני YouTube Music. השינויים חלים מהשיר הבא.
 settings-sources-downloads = הורדה ממקורות
 settings-sources-downloads-desc = שירים שאתם מורידים מגיעים מהמקורות שלכם כשיש להם אותם. הקובץ המקורי נשמר אלא אם ההורדות מוגדרות ל-MP3. קבצים בלי אובדן יכולים להיות גדולים פי עשרה או יותר, כולל שירים שיורדים אוטומטית.
@@ -245,7 +261,7 @@ settings-source-insecure = יש להשתמש בכתובת https://. ‏http:// �
 settings-source-unreachable = לא ניתן להתחבר לכתובת הזו. ייתכן שהיא לא זמינה, או חסומה ברשת או אצל ספק האינטרנט.
 settings-source-not-a-source = הכתובת הזו לא ענתה כמו שמקור עונה.
 settings-source-no-search = המקור הזה לא יכול לחפש שירים, ולכן אי אפשר להשתמש בו.
-settings-source-declined = המקור הזה לא מקבל בקשות מ-TiyaMusic.
+settings-source-declined = המקור הזה לא מקבל בקשות מ-Aeri.
 settings-source-already-added = המקור הזה כבר ברשימה שלכם.
 settings-source-save-failed = לא ניתן לשמור את המקורות: { $error }
 settings-source-answered = המקור הזה ענה.
@@ -276,6 +292,8 @@ settings-skip-non-music-parts-desc = מדלג על דיבור, סקיצות וה
 
 settings-romanization = תעתיק לטינית
 settings-romanization-desc = יפנית, קוריאנית, סינית, קירילית וכתבים אחרים באותיות לטיניות. מסונכרן עם המילים כשהמקור כולל זאת.
+settings-skip-romanization = אל תתעתק שפות אלה ללטינית
+settings-skip-romanization-desc = שמור על הכתב המקורי כאשר מקור מילות השיר מזהה אחת משפות אלה. התרגום עדיין עובד.
 settings-roman-only = מילים בתעתיק לטיני בלבד
 settings-roman-only-desc = להציג את התעתיק במקום כל שורה. להשאיר את המקור כשאין תעתיק.
 settings-translation = תרגום
@@ -346,6 +364,8 @@ settings-accent-coloured-controls = בקרים בצבע ההדגשה
 settings-accent-coloured-controls-desc = כפתור ההפעלה ומחוון עוצמת השמע בצבע ההדגשה, כמו קו ההתקדמות.
 settings-always-show-seek-knob = הצגת ידית הניווט תמיד
 settings-always-show-seek-knob-desc = הידית בקו ההתקדמות נשארת גלויה, לא רק כשמצביעים עליה, בערכות נושא שיש בהן ידית כזו.
+settings-waveform-seek-bar = סרגל התקדמות עם צורת גל
+settings-waveform-seek-bar-desc = ראה את עוצמת השיר לאורכו מעל קו ההתקדמות ב״מתנגן עכשיו״, ובמקומות אחרים בהצבעה על הקו. מופיע לאחר שהשיר הורד.
 settings-quality-badge = איכות ליד שם השיר
 settings-quality-badge-desc = מציג את תג איכות השמע ליד שם השיר במקום בכותרת של מתנגן עכשיו.
 settings-centered-search-bar = שורת חיפוש במרכז
@@ -366,8 +386,14 @@ settings-brighter = בהיר יותר
 settings-darker = כהה יותר
 settings-animation-speed = מהירות אנימציה
 settings-animation-speed-desc = כמה מהר דפים, תפריטים ופאנלים זזים ומופיעים. המילים נשארות מסונכרנות עם השיר. 100% הוא הערך של ערכת הנושא.
+settings-high-refresh = קצב רענון גבוה
+settings-high-refresh-desc = הנגינה והאנימציות פועלות בקצב הרענון של המסך שלך, כמו 120 fps. צורך יותר חשמל כשהחלון גלוי.
 settings-smooth-scrolling = גלילה חלקה
 settings-smooth-scrolling-desc = כל שלב בגלגל העכבר גולל בהחלקה. כשהאפשרות כבויה, כל שלב גולל מיד. משטחי מגע גוללים אותו דבר בשני המצבים.
+settings-always-show-scrollbars = הצג פסי גלילה תמיד
+settings-always-show-scrollbars-desc = מציג פסי גלילה גם בערכות נושא שמסתירות אותם.
+settings-compact-collection-actions = פעולות כותרת קומפקטיות בפלייליסט
+settings-compact-collection-actions-desc = משתמש בכפתורי סמלים עבור בחירה, ספרייה, הורדה ומיון, ומעביר את רדיו לתפריט העודפים כדי שפקדי הכותרת יישארו בשורה אחת.
 settings-rubber-band-scrolling = גלילה עם קפיצה חזרה
 settings-rubber-band-scrolling-desc = דף נמשך מעבר לראש או לתחתית וקופץ חזרה. כשהאפשרות כבויה, הוא נעצר בקצוות.
 settings-flat-background = רקע אחיד
@@ -375,6 +401,8 @@ settings-flat-background-desc = צבע אחד מאחורי הדפים ומתנג
 settings-flat-background-colour = צבע רקע
 settings-frosted-glass = זכוכית חלבית
 settings-frosted-glass-desc = תפריטים וסרגלים צפים מטשטשים את מה שמאחוריהם, בערכות נושא שמשתמשות בכך. כשהאפשרות כבויה, הם מעט אטומים יותר.
+settings-up-next-beside-lyrics = הבא בתור לצד המילים
+settings-up-next-beside-lyrics-desc = ב״מתנגן עכשיו״, כפתורי המילים והתור (וכן L ו-Q) יכולים לפעול יחד, כשהתור בעמודה לצד המילים. דורש חלון רחב וערכת נושא שמציגה את העטיפה לצד המילים.
 settings-classic-title-bar = שורת כותרת קלאסית
 settings-classic-title-bar-desc = כפתורי חלון מרובעים בפינה הימנית העליונה, במקום בחריץ. הכפתורים של מתנגן עכשיו וכפתור החשבון נמצאים לצדם.
 settings-pulse-with-the-music = פעימה עם המוזיקה
@@ -386,7 +414,7 @@ settings-dim-bright-covers-desc = מחשיך את הרקע כשעטיפת האל
 settings-font = גופן
 settings-font-desc = לכל האפליקציה ולמילים. כל גופן שמותקן במחשב הזה יעבוד, למשל כזה שנועד לשפה שלך.
 settings-themes = ערכות נושא
-settings-themes-included-note = כל ערכת עיצוב מעצבת מחדש את הרקע, המילים, העטיפה, סרגל הנגן ושאר האפליקציה, וכל ההגדרות למעלה עובדות בכולן. TiyaMusic מגיעה עם שתי אלה, וניתן להתקין עוד למטה.
+settings-themes-included-note = כל ערכת עיצוב מעצבת מחדש את הרקע, המילים, העטיפה, סרגל הנגן ושאר האפליקציה, וכל ההגדרות למעלה עובדות בכולן. Aeri מגיעה עם שתי אלה, וניתן להתקין עוד למטה.
 settings-zoom = זום
 settings-zoom-desc = מגדיל או מקטין הכול. Ctrl + plus ו-Ctrl + minus עושים אותו דבר, ו-Ctrl + 0 חוזר ל-100%.
 settings-window-material-desc = החומר של Windows 11 מאחורי הדפים, במקום הרקע של ערכת הנושא.
@@ -403,7 +431,7 @@ settings-pill-mini-player-desc = ניסיוני. כמוסה קטנה שמציג�
 settings-pill-mini-player-desc-needs-opengl = ניסיוני. כמוסה קטנה שמציגה את הבקרים שלה כשמצביעים עליה. דורש OpenGL, לא Vulkan.
 settings-mini-player = נגן מוקטן
 settings-auto-mini-player = מעבר לנגן מוקטן כשהחלון לא בפוקוס
-settings-auto-mini-player-desc = כשעוברים לאפליקציה אחרת, החלון הופך לנגן המוקטן. חזרה ל-TiyaMusic מחזירה את החלון המלא; לחיצה על הנגן המוקטן משאירה אותו.
+settings-auto-mini-player-desc = כשעוברים לאפליקציה אחרת, החלון הופך לנגן המוקטן. חזרה ל-Aeri מחזירה את החלון המלא; לחיצה על הנגן המוקטן משאירה אותו.
 settings-pill-mini-player = נגן מוקטן בצורת כמוסה
 settings-mini-autohide = הסתרת בקרים אוטומטית
 settings-mini-swipe = החלקה לפינה
@@ -455,13 +483,66 @@ settings-app-icon-warp = עיוות
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = מאפשר לתוסף Stream Deck במחשב הזה לשלוט בהשמעה.
+settings-link-phone = Aeri בטלפון שלך
+settings-link = Aeri Link
+settings-link-desc = נגן במחשב זה או בטלפון שצימדת, שלוט בכל אחד מהשני ושמור על שניהם מסונכרנים ברשת הביתית שלך.
+settings-link-pair = צימוד טלפון
+settings-link-pair-desc = קבל קוד להקלדה בטלפון. שני המכשירים צריכים להיות באותה רשת.
+settings-link-show-code = הצג קוד
+settings-link-paired = מצומד אל { $name }.
+settings-link-here-now = מחובר כעת
+settings-link-here-moment = נראה לאחרונה לפני רגע
+settings-link-here-minutes =
+    { $count ->
+        [one] נראה לאחרונה לפני דקה
+        [two] נראה לאחרונה לפני שתי דקות
+       *[other] נראה לאחרונה לפני { $count } דקות
+    }
+settings-link-here-hours =
+    { $count ->
+        [one] נראה לאחרונה לפני שעה
+        [two] נראה לאחרונה לפני שעתיים
+       *[other] נראה לאחרונה לפני { $count } שעות
+    }
+settings-link-here-days =
+    { $count ->
+        [one] נראה לאחרונה לפני יום
+        [two] נראה לאחרונה לפני יומיים
+       *[other] נראה לאחרונה לפני { $count } ימים
+    }
+settings-link-forget = שכח
+settings-link-not-forgotten = לא ניתן היה לשכוח את { $name } לצמיתות, ולכן הוא יחזור בפעם הבאה ש-Aeri יופעל.
+settings-link-your-phone = הטלפון שלך
+settings-link-open-there = פתח את Aeri שם כדי להתחבר
+settings-link-reconnecting = מתחבר מחדש…
+settings-link-reconnecting-to = מתחבר מחדש אל { $name }…
+settings-link-not-moved = לא ניתן היה להעביר את המוזיקה אל { $name }
+settings-link-not-back = לא ניתן היה להחזיר את המוזיקה מ-{ $name }
+settings-link-cant-play = { $name } לא יכול לנגן קבצים ממחשב זה
+settings-link-their-song = שיר ב-{ $name }
+settings-link-share-sources = שתף את המקורות שלי עם { $name }
+settings-link-share-sources-desc = שולח את כתובות המקורות שלך, כולל כל מפתח שבהן, אל { $name } דרך החיבור המוצפן.
+settings-link-share-sources-left-out =
+    { $count ->
+        [one] מקור אחד במחשב זה עצמו הושמט.
+        [two] שני מקורות במחשב זה עצמו הושמטו.
+       *[other] { $count } מקורות במחשב זה עצמו הושמטו.
+    }
+settings-link-sources-added =
+    { $count ->
+        [one] נוסף מקור אחד מ-{ $name }. הוא פעיל, אך אינו משמש להורדות.
+        [two] נוספו שני מקורות מ-{ $name }. הם פעילים, אך אינם משמשים להורדות.
+       *[other] נוספו { $count } מקורות מ-{ $name }. הם פעילים, אך אינם משמשים להורדות.
+    }
 settings-lastfm-connected = שולח סקרובלים של מה שמתנגן לפרופיל של { $name }.
-settings-lastfm-allow = יש לאשר את TiyaMusic בדף Last.fm שנפתח בדפדפן.
+settings-lastfm-allow = יש לאשר את Aeri בדף Last.fm שנפתח בדפדפן.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm לא אושר בזמן
 settings-lastfm-desc = שליחת סקרובלים של מה שמתנגן לפרופיל Last.fm שלך.
-# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
+# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = Last.fm לא זמין בגרסה הזו של Aeri.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
+settings-lastfm-signed-out = Last.fm ניתק אותך. יש להתחבר אליו שוב בהגדרות כדי להמשיך לשלוח סקרובלים.
 settings-disconnect = ניתוק
 settings-connect = חיבור
 settings-listenbrainz-connected = שולח את מה שמתנגן לפרופיל של { $name }.
@@ -509,10 +590,12 @@ settings-hidden-home-show = הצגה
 ## Window
 
 settings-window = חלון
+settings-window-on-top = שמור את החלון תמיד מעל
+settings-window-on-top-desc = החלון המלא נשאר מעל חלונות אחרים. לנגן המוקטן יש הגדרה משלו.
 settings-open-on = פתיחה ב
 settings-open-on-desc = הדף שבו האפליקציה מתחילה. הלשוניות של הספרייה דורשות התחברות, חוץ מהורדות; בלי התחברות האפליקציה נפתחת בדף הבית.
 settings-home = דף הבית
-settings-close-to-tray-desc-linux = משאיר סמל במגש המערכת. לחיצה על × מסתירה את החלון שם ומשאירה את המוזיקה מתנגנת. לחיצה על הסמל מציגה או מסתירה את החלון, או משתמשים בתפריט כדי להציג, להסתיר או לסגור. בחלק משולחנות העבודה, כמו GNOME, לחיצה פותחת את התפריט. לחיצה על השיר בבקרי המדיה של המערכת מחזירה את החלון גם כן, ו-Ctrl+Q סוגר.
+settings-close-to-tray-desc-linux = משאיר סמל במגש המערכת. לחיצה על × מסתירה את החלון שם ומשאירה את המוזיקה מתנגנת. לחיצה על הסמל מציגה או מסתירה את החלון, או משתמשים בתפריט כדי להציג, להסתיר או לסגור. בחלק משולחנות העבודה, כמו GNOME, לחיצה פותחת את התפריט. גלגלת העכבר מעל הסמל משנה את עוצמת השמע, כאשר שולחן העבודה מעביר אותה. לחיצה על השיר בבקרי המדיה של המערכת מחזירה את החלון גם כן, ו-Ctrl+Q סוגר.
 settings-close-to-tray-desc = משאיר סמל במגש המערכת. לחיצה על × מסתירה את החלון שם ומשאירה את המוזיקה מתנגנת. לחיצה על הסמל מציגה או מסתירה את החלון, ולחיצה ימנית מאפשרת להסתיר, להציג או לסגור.
 settings-close-to-tray = סגירה למגש המערכת
 settings-autostart = פתיחה בהתחברות
@@ -533,7 +616,7 @@ settings-media-controls = בקרי מדיה
 settings-media-controls-desc = מציג את השיר בבקרי המדיה של המערכת, כמו השכבה ש-Windows מציג למקשי המדיה ועוצמת השמע. כשהאפשרות כבויה, מקשי המדיה במקלדת כבר לא מגיעים לאפליקציה.
 settings-close-to-tray-restart-desc = ב-Wayland החלון יכול להיעלם רק למגש המערכת ולחזור אחרי הפעלה מחדש. עד אז × ממזער אותו.
 settings-title-bar = שורת כותרת
-settings-title-bar-desc = מי מצייר את שורת הכותרת והכפתורים של החלון. אוטומטי משתמש בזו של TiyaMusic כששולחן העבודה לא מצייר אחת (GNOME ב-Wayland).
+settings-title-bar-desc = מי מצייר את שורת הכותרת והכפתורים של החלון. אוטומטי משתמש בזו של Aeri כששולחן העבודה לא מצייר אחת (GNOME ב-Wayland).
 settings-title-bar-restart-desc = שורת הכותרת תשתנה מההפעלה הבאה.
 settings-collapse-sidebar = כיווץ סרגל הצד
 settings-collapse-sidebar-desc = מציג רק סמלים בסרגל הצד, לחלונות צרים. כפתור התפריט שבראשו עושה אותו דבר.
@@ -571,6 +654,23 @@ settings-file-lyrics-desc = שירים שהורדו כוללים את המילי
 settings-file-lyrics-synced = מתוזמנות
 settings-file-lyrics-plain = מילים בלבד
 settings-file-lyrics-off = ללא
+settings-file-format = פורמט קובץ
+settings-file-format-desc = לשירים שיורדו מעתה. AAC מתנגן כמעט בכל מקום. Opus נשמע מעט טוב יותר באותו גודל, אבל חלק מהנגנים והמכשירים לא מנגנים אותו.
+settings-file-format-aac = AAC (.m4a)
+settings-file-format-opus = Opus (.opus)
+settings-file-format-mp3 = MP3 (מומר)
+settings-file-format-mp3-desc = לשירים שיורדים מעכשיו. MP3 מתנגן בכל נגן והתקן, אבל הוא מומר מההזרמה של YouTube, ולכן נשמע קצת פחות טוב מ-AAC או Opus והקבצים גדולים יותר.
+settings-no-opus = כששיר אינו זמין ב-Opus
+settings-no-opus-desc = כמה שירים מגיעים רק ב-AAC.
+settings-no-opus-aac = שמירה כ-AAC
+settings-no-opus-skip = דילוג
+settings-opus-as-ogg = שמור הורדות Opus כ-.ogg
+settings-opus-as-ogg-desc = משתמש בסיומת .ogg במקום .opus לתאימות טובה יותר עם נגנים אחרים. לא מתבצעת המרה; השמע, העטיפה, המטא-נתונים והמילים נשארים זהים.
+settings-opus-as-ogg-prompt = לשנות שם גם ל-{ $count } קובצי .opus קיימים אל .ogg?
+settings-opus-as-ogg-rename = שנה שם כעת
+settings-opus-as-ogg-keep = השאר כ-.opus
+settings-opus-as-ogg-renamed = שונה השם של { $count } קובצי .opus אל .ogg.
+
 ## Network
 
 settings-network = רשת
@@ -591,11 +691,11 @@ settings-proxy = פרוקסי
 settings-proxy-use-system = שימוש בהגדרות Windows
 settings-proxy-use-system-system = שימוש בהגדרות המערכת
 settings-proxy-off = ללא פרוקסי
-settings-proxy-desc = שליחת כל מה ש-TiyaMusic מביא דרך פרוקסי: שירים, מילים, התחברות והאזנה משותפת.
+settings-proxy-desc = שליחת כל מה ש-Aeri מביא דרך פרוקסי: שירים, מילים, התחברות והאזנה משותפת.
 settings-proxy-windows-uses = Windows מוגדר להשתמש ב-{ $proxy }.
-settings-proxy-windows-none = Windows לא מוגדר להשתמש בפרוקסי, ולכן TiyaMusic מתחבר ישירות.
+settings-proxy-windows-none = Windows לא מוגדר להשתמש בפרוקסי, ולכן Aeri מתחבר ישירות.
 settings-proxy-environment-sets = הסביבה מגדירה את { $proxy }.
-settings-proxy-environment-none = לא הוגדר HTTPS_PROXY או ALL_PROXY, ולכן TiyaMusic מתחבר ישירות.
+settings-proxy-environment-none = לא הוגדר HTTPS_PROXY או ALL_PROXY, ולכן Aeri מתחבר ישירות.
 settings-windows-proxy = פרוקסי של Windows
 settings-system-proxy = פרוקסי של המערכת
 settings-proxy-address = כתובת פרוקסי
@@ -621,6 +721,18 @@ settings-proxy-timed-out = הפרוקסי לא הגיב בזמן.
 settings-proxy-sign-in-refused = הפרוקסי לא קיבל את שם המשתמש או הסיסמה.
 settings-proxy-not-found = לא ניתן למצוא את הכתובת של הפרוקסי הזה.
 settings-proxy-restart-desc = הגדרת הפרוקסי החדשה תיכנס לשימוש מההפעלה הבאה.
+settings-dns = DNS מעל HTTPS
+settings-dns-desc = מאתר כתובות שרתים דרך HTTPS במקום ה-DNS של המערכת. אינו בשימוש כאשר פרוקסי פעיל.
+settings-dns-desc-macos = מאתר כתובות שרתים דרך HTTPS במקום ה-DNS של המערכת. אינו בשימוש כאשר פרוקסי פעיל; חלונות התחברות ב-macOS עדיין משתמשים ב-DNS של המערכת.
+settings-dns-system = השתמש ב-DNS של המערכת
+settings-dns-cloudflare = Cloudflare (1.1.1.1)
+settings-dns-google = Google (8.8.8.8)
+settings-dns-address = כתובת URL של DNS-over-HTTPS
+settings-dns-custom-note = כל כתובת שרת DNS-over-HTTPS בתקן RFC 8484 (https://).
+settings-dns-not-an-address = זו אינה כתובת URL של DNS-over-HTTPS, כמו https://1.1.1.1/dns-query
+settings-dns-scheme = השתמש בכתובת https://
+settings-dns-no-host = הכתובת צריכה שם מארח
+settings-dns-restart-desc = הגדרת ה-DNS החדשה תיכנס לתוקף בהפעלה הבאה.
 
 ## Storage
 
@@ -695,7 +807,7 @@ settings-updates-dev-build = עדכונים עובדים רק באפליקציה
 settings-checking-for-updates = בודק עדכונים…
 settings-up-to-date = הגרסה שלך עדכנית ({ $version }).
 settings-update-downloading = מוריד את { $version }… { $percent }%
-settings-update-ready = גרסה { $version } מוכנה. היא מותקנת כשסוגרים את TiyaMusic.
+settings-update-ready = גרסה { $version } מוכנה. היא מותקנת כשסוגרים את Aeri.
 settings-update-available = גרסה { $version } זמינה. { $step }
 settings-update-failed = לא ניתן לבדוק עדכונים: { $error }
 settings-update-rate-limited = { $minutes ->
@@ -708,16 +820,18 @@ settings-automatic-updates-desc-packaged = בודק אם יש גרסאות חד�
 settings-automatic-updates-desc = מוריד גרסאות חדשות ברקע ומתקין אותן כשסוגרים את האפליקציה.
 settings-automatic-updates = עדכונים אוטומטיים
 settings-update-channel = ערוץ עדכונים
+settings-nightly = Nightly
 settings-stable = יציב
 settings-status = סטטוס
 settings-restart-to-update = הפעלה מחדש לעדכון
 settings-download = הורדה
 settings-check-now = בדיקה עכשיו
 settings-another-copy = עותק נוסף
-settings-another-copy-desc = TiyaMusic מותקן גם מ{ $kind }. כדי להסיר את העותק הזה, יש להריץ { $cmd }
+settings-another-copy-desc = Aeri מותקן גם מ{ $kind }. כדי להסיר את העותק הזה, יש להריץ { $cmd }
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = ה-.deb
 settings-another-copy-arch = חבילת Arch
+settings-another-copy-rpm = ה-.rpm
 settings-whats-new = מה חדש
 settings-whats-new-in = מה חדש ב-{ $version }
 
@@ -728,7 +842,7 @@ settings-copy = העתקה
 settings-copy-version-tip = לחיצה כפולה להעתקת הגרסה
 settings-version-copied = הגרסה הועתקה
 settings-log-files = קובצי יומן
-settings-log-files-desc = TiyaMusic.log של ההפעלה הזו ו-TiyaMusic.prev.log של ההפעלה הקודמת, לצירוף לדיווח על באג.
+settings-log-files-desc = aeri.log של ההפעלה הזו ו-aeri.prev.log של ההפעלה הקודמת, לצירוף לדיווח על באג.
 settings-about-lyrics-sources = Better Lyrics API: LRCLIB, QQ, KuGou ו-Better Lyrics TTML
 settings-about-themes-credit = נוצרו בידי הקהילה, רבות מהן הותאמו מחנות ערכות העיצוב של Better Lyrics; כל כרטיס נותן קרדיט ליוצרים
 settings-background = רקע

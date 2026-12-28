@@ -73,10 +73,20 @@ settings-pick-up-queue = Wachtrij van andere apparaten overnemen
 settings-pick-up-queue-desc = Als hier niets speelt, de wachtrij ophalen die je het laatst op je telefoon of ergens anders hebt afgespeeld, gepauzeerd. Vereist Premium.
 settings-resume-on-open = Afspelen hervatten wanneer de app opent
 settings-resume-on-open-desc = Speelt het laatste nummer verder waar je gebleven was, ook wanneer de app bij het aanmelden in het systeemvak start.
+settings-shuffle-mode = Willekeurig-modus
+settings-shuffle-mode-desc = Gebalanceerd verdeelt artiesten en albums gelijkmatig over de wachtrij. Echt willekeurig gebruikt een gewone willekeurige volgorde zonder spreiding van artiesten.
+settings-shuffle-mode-balanced = Gebalanceerd
+settings-shuffle-mode-random = Echt willekeurig
 settings-shuffle-unplayed-albums = Alleen nog niet gespeelde albumnummers schudden
 settings-shuffle-unplayed-albums-desc = Als je tijdens een album willekeurig aanzet, worden daarna alleen nummers geschud die in deze wachtrij nog niet zijn begonnen.
 settings-smart-shuffle = Slim willekeurig
-settings-smart-shuffle-desc = Bij willekeurig afspelen worden nummers zoals het huidige tussengevoegd, één na elke drie. Ze verdwijnen weer als willekeurig uitgaat.
+settings-smart-shuffle-desc = Sta toe om willekeurig afspelen door te schakelen naar Slim willekeurig, waarbij na elke drie nummers vergelijkbare nummers worden tussengevoegd. Uitschakelen verwijdert tussengevoegde aanbevelingen en houdt de knop op 2 standen.
+settings-shuffle-off = Willekeurig uit
+settings-shuffle-tip-off = Willekeurig uit (klik om in te schakelen)
+settings-shuffle-tip-off-menu = Klik voor willekeurig · Rechtsklik voor opties
+settings-shuffle-tip-on = Willekeurig aan (klik om uit te schakelen)
+settings-shuffle-tip-on-smart = Willekeurig aan (klik voor Slim willekeurig)
+settings-shuffle-tip-smart = Slim willekeurig aan (klik om uit te schakelen)
 settings-gapless-playback = Naadloos afspelen
 settings-gapless-playback-desc = Speelt opeenvolgende nummers zonder pauze ertussen, voor albums en live-opnames die in elkaar overlopen.
 settings-crossfade-songs = Nummers laten overvloeien
@@ -94,7 +104,11 @@ settings-skip-silence-desc = Als een nummer in de tweede helft een paar seconden
 settings-keep-screen-on = Scherm aan houden tijdens muziek afspelen
 settings-keep-screen-on-desc = Terwijl een nummer speelt, vraagt de app het systeem om het scherm aan te houden, net als bij een muziekvideo. Hoe dan ook vraagt muziek de computer om niet in slaapstand te gaan.
 settings-double-click-play = Dubbelklikken om nummers af te spelen
-settings-double-click-play-desc = Eén klik op een nummer in een lijst selecteert het in plaats van het af te spelen; dubbelklik om af te spelen.
+settings-double-click-play-desc = Eén klik markeert een nummerrij zonder de selectiemodus te openen; dubbelklik (of klik op het afspeelpictogram op de hoes) om af te spelen. Ctrl+klik, Shift+klik of Selecteren kiest nog steeds rijen.
+settings-queue-up-next = Toevoegen aan wachtrij speelt als volgende
+settings-queue-up-next-desc = Plaatst nummers die je aan de wachtrij toevoegt vóór de resterende afspeellijst- en automatisch afgespeelde nummers, in de volgorde waarin je ze toevoegt.
+settings-hide-disconnected-outputs = Niet-beschikbare audio-uitgangen verbergen
+settings-hide-disconnected-outputs-desc = Verberg losgekoppelde HDMI- en DisplayPort-audio-uitgangen zonder aangesloten monitor.
 settings-hide-explicit-songs = Expliciete nummers verbergen
 settings-hide-explicit-songs-desc = Sluit nummers met een E uit van lijsten, zoeken, de wachtrij en automatisch afspelen. Het huidige nummer speelt uit.
 settings-hidden-artists = Verborgen artiesten
@@ -203,10 +217,10 @@ settings-0-db = 0 dB
 ## Speed and effects
 
 settings-playback-speed = Snelheid en effecten
-settings-playback-speed-desc = Speel nummers sneller of langzamer af, in een andere toonsoort of met galm, ook via een knop in de spelersbalk. Songteksten blijven synchroon. Telkens wanneer TiyaMusic start weer normaal, behalve voor nummers die je liet onthouden.
+settings-playback-speed-desc = Speel nummers sneller of langzamer af, in een andere toonsoort, met galm of meer bas, ook via een knop in de spelersbalk. Songteksten blijven synchroon. Telkens wanneer Aeri start weer normaal, behalve voor nummers die je liet onthouden.
 settings-speed = Snelheid
 settings-podcast-speed = Podcastsnelheid
-settings-podcast-speed-desc = Podcastafleveringen spelen in plaats daarvan op deze snelheid af en dit blijft bewaard als TiyaMusic opnieuw start. De snelheid in de spelersbalk past dit aan terwijl een aflevering speelt.
+settings-podcast-speed-desc = Podcastafleveringen spelen in plaats daarvan op deze snelheid af en dit blijft bewaard als Aeri opnieuw start. De snelheid in de spelersbalk past dit aan terwijl een aflevering speelt.
 settings-keep-pitch = Toonhoogte behouden
 settings-keep-pitch-desc = Sneller of langzamer zonder hoger of lager te klinken. Uit volgt de toonhoogte de snelheid, zoals bij een plaat.
 settings-transpose = Transponeren
@@ -217,7 +231,9 @@ settings-reverb-room-size = Kamergrootte
 settings-reverb-room = Kamer
 settings-reverb-hall = Zaal
 settings-reverb-big-hall = Grote zaal
+settings-bass-desc = Versterkt de lage tonen, bovenop de equalizer. Alleen jij hoort dit: downloads blijven ongewijzigd.
 settings-playback-speed-jam-note = Bij Samen luisteren geldt de normale snelheid, zodat iedereen hetzelfde nummer hoort.
+settings-playback-speed-phone-note = Je telefoon speelt af op eigen snelheid en zonder deze effecten. Ze zijn terug zodra de muziek op deze computer speelt.
 settings-remembered-songs = Onthouden nummers
 settings-remembered-eq = Equalizer: { $preset }
 settings-remembered-forget = Vergeten
@@ -228,7 +244,7 @@ settings-remembered-count =
        *[other] { $count } nummers
     }
 settings-sources = Bronnen
-settings-sources-empty = Voeg een eigen audiobron toe, dan spelen nummers daarvan af als die bron ze heeft. TiyaMusic levert geen bronnen.
+settings-sources-empty = Voeg een eigen audiobron toe, dan spelen nummers daarvan af als die bron ze heeft. Aeri levert geen bronnen.
 settings-sources-note = Ze worden in deze volgorde gevraagd, vóór YouTube Music. Wijzigingen gelden vanaf het volgende nummer.
 settings-sources-downloads = Downloaden van bronnen
 settings-sources-downloads-desc = Nummers die je downloadt komen van je bronnen als die ze hebben. Het originele bestand blijft, tenzij downloads op MP3 staan. Verliesvrije bestanden kunnen tien keer zo groot of groter zijn, ook bij automatisch gedownloade nummers.
@@ -244,7 +260,7 @@ settings-source-insecure = Gebruik een https://-adres. Gewoon http:// werkt alle
 settings-source-unreachable = Kan geen verbinding maken met dat adres. Het is misschien offline, of geblokkeerd door je netwerk of internetprovider.
 settings-source-not-a-source = Dat adres antwoordde niet zoals een bron dat doet.
 settings-source-no-search = Die bron kan geen nummers opzoeken, dus kan die niet worden gebruikt.
-settings-source-declined = Deze bron accepteert geen verzoeken van TiyaMusic.
+settings-source-declined = Deze bron accepteert geen verzoeken van Aeri.
 settings-source-already-added = Die bron staat al in je lijst.
 settings-source-save-failed = Kan je bronnen niet opslaan: { $error }
 settings-source-answered = Deze bron heeft geantwoord.
@@ -275,6 +291,8 @@ settings-skip-non-music-parts-desc = Slaat gesprekken, sketches en sponsorstukke
 
 settings-romanization = Romanisering
 settings-romanization-desc = Zet Japans, Koreaans, Chinees, Cyrillisch en andere schriften om in Latijnse letters. Loopt gelijk met de tekst als de bron timing biedt.
+settings-skip-romanization = Deze talen niet romaniseren
+settings-skip-romanization-desc = Behoud het oorspronkelijke schrift wanneer de songtekstbron een van deze talen herkent. Vertalen blijft werken.
 settings-roman-only = Alleen geromaniseerde songteksten
 settings-roman-only-desc = Toont de romanisering in plaats van elke regel. Houd het origineel waar geen romanisering beschikbaar is.
 settings-translation = Vertaling
@@ -345,6 +363,8 @@ settings-accent-coloured-controls = Bedieningselementen in de accentkleur
 settings-accent-coloured-controls-desc = Geeft de afspeelknop en volumeregelaar dezelfde accentkleur als de voortgangsbalk.
 settings-always-show-seek-knob = Positieknop altijd tonen
 settings-always-show-seek-knob-desc = In thema’s met een positieknop blijft die zichtbaar, ook als je de voortgangsbalk niet aanwijst.
+settings-waveform-seek-bar = Golfvorm-voortgangsbalk
+settings-waveform-seek-bar-desc = Zie hoe luid het nummer overal is, boven de voortgangslijn in Speelt nu en elders wanneer je de lijn aanwijst. Verschijnt zodra het nummer is gedownload.
 settings-quality-badge = Kwaliteit naast de titel
 settings-quality-badge-desc = Toon de audiokwaliteitspil naast de titel in plaats van in de kop van Speelt nu.
 settings-centered-search-bar = Gecentreerde zoekbalk
@@ -365,8 +385,14 @@ settings-brighter = Lichter
 settings-darker = Donkerder
 settings-animation-speed = Animatiesnelheid
 settings-animation-speed-desc = Hoe snel pagina’s, menu’s en panelen bewegen en invagen. Songteksten blijven in de maat van het nummer. 100% is de standaard van het thema.
+settings-high-refresh = Hoge verversingssnelheid
+settings-high-refresh-desc = Afspelen en animaties draaien zo snel als je scherm ververst, zoals 120 fps. Gebruikt meer stroom zolang het venster zichtbaar is.
 settings-smooth-scrolling = Vloeiend scrollen
 settings-smooth-scrolling-desc = De klikjes van het muiswiel glijden vloeiend. Uitgeschakeld scrollt elk klikje direct. Touchpads scrollen in beide gevallen hetzelfde.
+settings-always-show-scrollbars = Schuifbalken altijd tonen
+settings-always-show-scrollbars-desc = Toon schuifbalken ook in thema's die ze verbergen.
+settings-compact-collection-actions = Compacte knoppen in afspeellijstkop
+settings-compact-collection-actions-desc = Gebruik pictogramknoppen voor Selecteren, Bibliotheek, Downloaden en Sorteren en verplaats Radio naar het overloopmenu zodat alle kopknoppen op één rij blijven.
 settings-rubber-band-scrolling = Elastisch scrollen
 settings-rubber-band-scrolling-desc = Een pagina trekt voorbij de boven- of onderkant en veert terug. Uit stopt hij aan de randen.
 settings-flat-background = Egale achtergrond
@@ -374,6 +400,8 @@ settings-flat-background-desc = Eén kleur achter de pagina's en Nu aan het afsp
 settings-flat-background-colour = Achtergrondkleur
 settings-frosted-glass = Matglas
 settings-frosted-glass-desc = Menu’s en zwevende balken vervagen hun achtergrond in thema’s die dat ondersteunen. Met het effect uit zijn ze wat minder doorzichtig.
+settings-up-next-beside-lyrics = Wachtrij naast songteksten
+settings-up-next-beside-lyrics-desc = In Speelt nu kunnen de knoppen Songteksten en Wachtrij (en L en Q) tegelijk aan staan, met de wachtrij in een kolom naast de songtekst. Vereist een breed venster en een thema dat de hoes naast de songtekst toont.
 settings-classic-title-bar = Klassieke titelbalk
 settings-classic-title-bar-desc = Vierkante vensterknoppen rechtsboven, in plaats van in een inkeping. De knoppen van Speelt nu en de accountknop staan ernaast.
 settings-pulse-with-the-music = Meebewegen op de muziek
@@ -385,7 +413,7 @@ settings-dim-bright-covers-desc = Maakt de achtergrond van lichte hoezen donkerd
 settings-font = Lettertype
 settings-font-desc = Lettertype voor de hele app en de songteksten. Je kunt elk geïnstalleerd lettertype gebruiken, bijvoorbeeld een voor jouw taal.
 settings-themes = Thema’s
-settings-themes-included-note = Elk thema geeft de achtergrond, songteksten, hoes, spelersbalk en de rest van de app een nieuwe stijl, en elke instelling hierboven werkt in alle thema’s. TiyaMusic bevat deze twee en je kunt er hieronder meer installeren.
+settings-themes-included-note = Elk thema geeft de achtergrond, songteksten, hoes, spelersbalk en de rest van de app een nieuwe stijl, en elke instelling hierboven werkt in alle thema’s. Aeri bevat deze twee en je kunt er hieronder meer installeren.
 settings-zoom = Zoom
 settings-zoom-desc = Maakt alles groter of kleiner. Ctrl + plus en Ctrl + min doen hetzelfde. Met Ctrl + 0 ga je terug naar 100%.
 settings-window-material-desc = Gebruikt het venstermateriaal van Windows 11 achter de pagina’s als thema-achtergrond.
@@ -402,7 +430,7 @@ settings-pill-mini-player-desc = Experimenteel. De kleine pil toont de bediening
 settings-pill-mini-player-desc-needs-opengl = Experimenteel. De kleine pil toont de bediening als je hem aanwijst. Vereist OpenGL.
 settings-mini-player = Minispeler
 settings-auto-mini-player = Overschakelen naar minispeler bij focusverlies
-settings-auto-mini-player-desc = Als je naar een andere app gaat, wordt het venster de minispeler. Terugkomen bij TiyaMusic brengt het volledige venster terug; klikken op de minispeler houdt die.
+settings-auto-mini-player-desc = Als je naar een andere app gaat, wordt het venster de minispeler. Terugkomen bij Aeri brengt het volledige venster terug; klikken op de minispeler houdt die.
 settings-pill-mini-player = Pilvormige minispeler
 settings-mini-autohide = Bediening automatisch verbergen
 settings-mini-swipe = Naar een hoek vegen
@@ -454,13 +482,61 @@ settings-app-icon-warp = Warp
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Laat een Stream Deck-plug-in op deze computer het afspelen bedienen.
+settings-link-phone = Aeri op je telefoon
+settings-link = Aeri Link
+settings-link-desc = Speel af op deze computer of een gekoppelde telefoon, bedien beide vanaf het andere apparaat en houd ze gesynchroniseerd op je thuisnetwerk.
+settings-link-pair = Telefoon koppelen
+settings-link-pair-desc = Vraag een code op om op de telefoon in te typen. Beide moeten op hetzelfde netwerk zitten.
+settings-link-show-code = Code tonen
+settings-link-paired = Gekoppeld met { $name }.
+settings-link-here-now = Nu verbonden
+settings-link-here-moment = Zojuist voor het laatst hier
+settings-link-here-minutes =
+    { $count ->
+        [one] { $count } minuut geleden voor het laatst hier
+       *[other] { $count } minuten geleden voor het laatst hier
+    }
+settings-link-here-hours =
+    { $count ->
+        [one] { $count } uur geleden voor het laatst hier
+       *[other] { $count } uur geleden voor het laatst hier
+    }
+settings-link-here-days =
+    { $count ->
+        [one] { $count } dag geleden voor het laatst hier
+       *[other] { $count } dagen geleden voor het laatst hier
+    }
+settings-link-forget = Vergeten
+settings-link-not-forgotten = Kon { $name } niet blijvend vergeten, dus het apparaat is de volgende keer dat Aeri start weer terug.
+settings-link-your-phone = Je telefoon
+settings-link-open-there = Open Aeri op je telefoon om te verbinden
+settings-link-reconnecting = Opnieuw verbinden…
+settings-link-reconnecting-to = Opnieuw verbinden met { $name }…
+settings-link-not-moved = Kon de muziek niet naar { $name } verplaatsen
+settings-link-not-back = Kon de muziek niet terughalen van { $name }
+settings-link-cant-play = { $name } kan geen bestanden van deze computer afspelen
+settings-link-their-song = Een nummer op { $name }
+settings-link-share-sources = Mijn bronnen delen met { $name }
+settings-link-share-sources-desc = Stuurt de adressen van je bronnen, inclusief eventuele sleutels erin, via de versleutelde verbinding naar { $name }.
+settings-link-share-sources-left-out =
+    { $count ->
+        [one] { $count } bron op deze computer zelf wordt overgeslagen.
+       *[other] { $count } bronnen op deze computer zelf worden overgeslagen.
+    }
+settings-link-sources-added =
+    { $count ->
+        [one] { $count } bron van { $name } toegevoegd. Deze staat aan, maar wordt niet gebruikt voor downloads.
+       *[other] { $count } bronnen van { $name } toegevoegd. Deze staan aan, maar worden niet gebruikt voor downloads.
+    }
 settings-lastfm-connected = Je afgespeelde nummers worden naar het profiel van { $name } gescrobbeld.
-settings-lastfm-allow = Geef TiyaMusic toestemming op de Last.fm-pagina in je browser.
+settings-lastfm-allow = Geef Aeri toestemming op de Last.fm-pagina in je browser.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm is niet op tijd toegestaan
 settings-lastfm-desc = Scrobble wat je afspeelt naar je Last.fm-profiel.
-# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
+# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = Last.fm is niet beschikbaar in deze build van Aeri.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
+settings-lastfm-signed-out = Last.fm heeft je afgemeld. Verbind het opnieuw in Instellingen om te blijven scrobblen.
 settings-disconnect = Verbinding verbreken
 settings-connect = Verbinden
 settings-listenbrainz-connected = Je afgespeelde nummers worden naar het profiel van { $name } gestuurd.
@@ -505,10 +581,12 @@ settings-hidden-home-show = Tonen
 ## Window
 
 settings-window = Venster
+settings-window-on-top = Venster altijd op de voorgrond houden
+settings-window-on-top-desc = Het volledige venster blijft boven andere vensters. De minispeler heeft een eigen instelling.
 settings-open-on = Pagina bij opstarten
 settings-open-on-desc = Kiest welke pagina bij het starten opent. Voor tabbladen in Bibliotheek moet je inloggen, behalve Downloads. Uitgelogd opent Home.
 settings-home = Home
-settings-close-to-tray-desc-linux = Houdt een pictogram in het systeemvak. Met × verberg je het venster en speelt de muziek door. Klik op het pictogram om het venster te tonen of te verbergen, of gebruik het menu om te tonen, te verbergen of af te sluiten. Op sommige bureaubladen, zoals GNOME, opent een klik het menu. Klik op het nummer in de mediabediening om het venster terug te halen. Ctrl+Q sluit de app.
+settings-close-to-tray-desc-linux = Houdt een pictogram in het systeemvak. Met × verberg je het venster en speelt de muziek door. Klik op het pictogram om het venster te tonen of te verbergen, of gebruik het menu om te tonen, te verbergen of af te sluiten. Op sommige bureaubladen, zoals GNOME, opent een klik het menu. Het muiswiel boven het pictogram verandert het volume, wanneer het bureaublad dit doorgeeft. Klik op het nummer in de mediabediening om het venster terug te halen. Ctrl+Q sluit de app.
 settings-close-to-tray-desc = Houdt een pictogram in het systeemvak. Met × verberg je het venster en speelt de muziek door. Klik op het pictogram om het venster te tonen of te verbergen, of klik met rechts om te verbergen, te tonen of af te sluiten.
 settings-close-to-tray = Sluiten naar systeemvak
 settings-autostart = Openen bij aanmelden
@@ -529,7 +607,7 @@ settings-media-controls = Mediabediening
 settings-media-controls-desc = Toont het nummer in de mediabediening van het systeem, zoals de overlay die Windows toont voor de media- en volumetoetsen. Uit bereiken de mediatoetsen van het toetsenbord de app niet meer.
 settings-close-to-tray-restart-desc = Op Wayland kun je het venster na een herstart verbergen in het systeemvak en weer terughalen. Tot die tijd minimaliseert × het venster.
 settings-title-bar = Titelbalk
-settings-title-bar-desc = Bepaalt wie de titelbalk en knoppen tekent. Automatisch gebruikt die van TiyaMusic als de desktop er geen biedt, zoals GNOME op Wayland.
+settings-title-bar-desc = Bepaalt wie de titelbalk en knoppen tekent. Automatisch gebruikt die van Aeri als de desktop er geen biedt, zoals GNOME op Wayland.
 settings-title-bar-restart-desc = De titelbalk verandert bij de volgende start.
 settings-collapse-sidebar = Zijbalk inklappen
 settings-collapse-sidebar-desc = Toont alleen pictogrammen in de zijbalk voor smalle vensters. De menuknop bovenaan doet hetzelfde.
@@ -567,6 +645,23 @@ settings-file-lyrics-desc = Gedownloade nummers bevatten de songtekst die je zie
 settings-file-lyrics-synced = Gesynchroniseerd
 settings-file-lyrics-plain = Alleen tekst
 settings-file-lyrics-off = Geen
+settings-file-format = Bestandsformaat
+settings-file-format-desc = Voor nummers die je vanaf nu downloadt. AAC speelt bijna overal af. Opus klinkt bij dezelfde grootte iets beter, maar sommige spelers en apparaten spelen het niet af.
+settings-file-format-aac = AAC (.m4a)
+settings-file-format-opus = Opus (.opus)
+settings-file-format-mp3 = MP3 (geconverteerd)
+settings-file-format-mp3-desc = Voor nummers die je vanaf nu downloadt. MP3 speelt op elke speler en elk apparaat, maar wordt geconverteerd uit de stream van YouTube, dus klinkt het iets slechter dan AAC of Opus en zijn de bestanden groter.
+settings-no-opus = Als een nummer geen Opus heeft
+settings-no-opus-desc = Een paar nummers zijn er alleen als AAC.
+settings-no-opus-aac = Opslaan als AAC
+settings-no-opus-skip = Overslaan
+settings-opus-as-ogg = Opus-downloads opslaan als .ogg
+settings-opus-as-ogg-desc = Gebruik de bestandsextensie .ogg in plaats van .opus voor betere compatibiliteit met andere spelers. Er vindt geen conversie plaats; audio, hoesafbeelding, metadata en songteksten blijven identiek.
+settings-opus-as-ogg-prompt = Ook { $count } bestaande .opus-bestand(en) hernoemen naar .ogg?
+settings-opus-as-ogg-rename = Nu hernoemen
+settings-opus-as-ogg-keep = Houden als .opus
+settings-opus-as-ogg-renamed = { $count } .opus-bestand(en) hernoemd naar .ogg.
+
 ## Network
 
 settings-network = Netwerk
@@ -587,11 +682,11 @@ settings-proxy = Proxy
 settings-proxy-use-system = Windows-instellingen gebruiken
 settings-proxy-use-system-system = Systeeminstellingen gebruiken
 settings-proxy-off = Geen proxy
-settings-proxy-desc = Stuurt al het verkeer van TiyaMusic via een proxy, inclusief nummers, songteksten, inloggen en Samen luisteren.
+settings-proxy-desc = Stuurt al het verkeer van Aeri via een proxy, inclusief nummers, songteksten, inloggen en Samen luisteren.
 settings-proxy-windows-uses = Windows is ingesteld om { $proxy } te gebruiken.
-settings-proxy-windows-none = Windows heeft geen proxy ingesteld. TiyaMusic maakt rechtstreeks verbinding.
+settings-proxy-windows-none = Windows heeft geen proxy ingesteld. Aeri maakt rechtstreeks verbinding.
 settings-proxy-environment-sets = De omgeving stelt { $proxy } in.
-settings-proxy-environment-none = HTTPS_PROXY en ALL_PROXY zijn niet ingesteld. TiyaMusic maakt rechtstreeks verbinding.
+settings-proxy-environment-none = HTTPS_PROXY en ALL_PROXY zijn niet ingesteld. Aeri maakt rechtstreeks verbinding.
 settings-windows-proxy = Windows-proxy
 settings-system-proxy = Systeemproxy
 settings-proxy-address = Proxyadres
@@ -617,6 +712,18 @@ settings-proxy-timed-out = de proxy antwoordde niet op tijd.
 settings-proxy-sign-in-refused = de proxy accepteerde de gebruikersnaam of het wachtwoord niet.
 settings-proxy-not-found = kan het adres van die proxy niet vinden.
 settings-proxy-restart-desc = De nieuwe proxy-instelling geldt vanaf de volgende start.
+settings-dns = DNS over HTTPS
+settings-dns-desc = Zoek serveradressen op via HTTPS in plaats van de systeem-DNS. Wordt genegeerd wanneer een proxy actief is.
+settings-dns-desc-macos = Zoek serveradressen op via HTTPS in plaats van de systeem-DNS. Wordt genegeerd wanneer een proxy actief is; aanmeldvensters op macOS gebruiken nog steeds de systeem-DNS.
+settings-dns-system = Systeem-DNS gebruiken
+settings-dns-cloudflare = Cloudflare (1.1.1.1)
+settings-dns-google = Google (8.8.8.8)
+settings-dns-address = DNS-over-HTTPS-URL
+settings-dns-custom-note = Elk RFC 8484 DNS-over-HTTPS-serveradres (https://).
+settings-dns-not-an-address = dat is geen DNS-over-HTTPS-URL, zoals https://1.1.1.1/dns-query
+settings-dns-scheme = gebruik een https://-adres
+settings-dns-no-host = het adres heeft een host nodig
+settings-dns-restart-desc = De nieuwe DNS-instelling wordt vanaf de volgende start gebruikt.
 
 ## Storage
 
@@ -690,7 +797,7 @@ settings-updates-dev-build = Updates werken alleen in de geïnstalleerde of draa
 settings-checking-for-updates = Zoeken naar updates…
 settings-up-to-date = Je gebruikt de nieuwste versie ({ $version }).
 settings-update-downloading = { $version } downloaden… { $percent }%
-settings-update-ready = Versie { $version } is klaar. De installatie begint als je TiyaMusic sluit.
+settings-update-ready = Versie { $version } is klaar. De installatie begint als je Aeri sluit.
 settings-update-available = Versie { $version } is beschikbaar. { $step }
 settings-update-failed = Controleren op updates is mislukt: { $error }
 settings-update-rate-limited = { $minutes ->
@@ -702,16 +809,18 @@ settings-automatic-updates-desc-packaged = Zoekt naar nieuwe versies en meldt wa
 settings-automatic-updates-desc = Downloadt nieuwe versies op de achtergrond en installeert ze als je de app sluit.
 settings-automatic-updates = Automatische updates
 settings-update-channel = Updatekanaal
+settings-nightly = Nachtelijke builds
 settings-stable = Stabiel
 settings-status = Status
 settings-restart-to-update = Herstarten om bij te werken
 settings-download = Downloaden
 settings-check-now = Nu controleren
 settings-another-copy = Andere installatie
-settings-another-copy-desc = TiyaMusic is ook geïnstalleerd via { $kind }. Verwijderopdracht: { $cmd }
+settings-another-copy-desc = Aeri is ook geïnstalleerd via { $kind }. Verwijderopdracht: { $cmd }
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = het .deb-pakket
 settings-another-copy-arch = het Arch-pakket
+settings-another-copy-rpm = het .rpm-pakket
 settings-whats-new = Nieuw in deze versie
 settings-whats-new-in = Nieuw in { $version }
 
@@ -722,7 +831,7 @@ settings-copy = Kopiëren
 settings-copy-version-tip = Dubbelklik om de versie te kopiëren
 settings-version-copied = Versie gekopieerd
 settings-log-files = Logbestanden
-settings-log-files-desc = TiyaMusic.log van deze sessie en TiyaMusic.prev.log van de vorige sessie, om bij een bugrapport te voegen.
+settings-log-files-desc = aeri.log van deze sessie en aeri.prev.log van de vorige sessie, om bij een bugrapport te voegen.
 settings-about-lyrics-sources = Better Lyrics API: LRCLIB, QQ, KuGou en Better Lyrics TTML
 settings-about-themes-credit = Gemaakt door de community, veel aangepast uit de Better Lyrics-themawinkel; elke kaart vermeldt de makers
 settings-background = Achtergrond

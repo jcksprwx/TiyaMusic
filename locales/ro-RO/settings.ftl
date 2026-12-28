@@ -73,10 +73,20 @@ settings-pick-up-queue = Preia lista de redare de pe alte dispozitive
 settings-pick-up-queue-desc = Când nu se redă nimic aici, preia ultima listă de redare de pe telefon sau de pe alt dispozitiv fără a porni redarea. Necesită Premium.
 settings-resume-on-open = Reia redarea la deschiderea aplicației
 settings-resume-on-open-desc = Continuă ultima piesă de unde ai rămas, inclusiv când aplicația pornește în zona de notificare la conectarea în sistem.
+settings-shuffle-mode = Mod redare aleatorie
+settings-shuffle-mode-desc = Echilibrat distribuie artiștii și albumele uniform în lista de redare. Aleatoriu pur amestecă simplu, fără a spația artiștii.
+settings-shuffle-mode-balanced = Echilibrat
+settings-shuffle-mode-random = Aleatoriu pur
 settings-shuffle-unplayed-albums = Amestecă doar piesele neredate de pe album
 settings-shuffle-unplayed-albums-desc = Când activezi redarea aleatorie în timpul unui album, se amestecă doar piesele a căror redare nu a început încă în această listă de redare.
 settings-smart-shuffle = Redare aleatorie inteligentă
-settings-smart-shuffle-desc = La fiecare trei piese se adaugă una similară cu cea redată. Piesele adăugate dispar când dezactivezi redarea aleatorie.
+settings-smart-shuffle-desc = Permite comutarea redării aleatorii la Redare aleatorie inteligentă, intercalând piese similare cu cea redată după fiecare trei piese. Dezactivarea acestei opțiuni elimină recomandările intercalate și păstrează controlul redării aleatorii în 2 stări.
+settings-shuffle-off = Redare aleatorie dezactivată
+settings-shuffle-tip-off = Redare aleatorie dezactivată (clic pentru activare)
+settings-shuffle-tip-off-menu = Clic pentru redare aleatorie · Clic dreapta pentru opțiuni
+settings-shuffle-tip-on = Redare aleatorie activată (clic pentru dezactivare)
+settings-shuffle-tip-on-smart = Redare aleatorie activată (clic pentru Redare aleatorie inteligentă)
+settings-shuffle-tip-smart = Redare aleatorie inteligentă activată (clic pentru dezactivare)
 settings-gapless-playback = Redare fără pauze
 settings-gapless-playback-desc = Redă piesele consecutiv, fără pauze între ele. Util pentru albume și concerte înregistrate fără întreruperi.
 settings-crossfade-songs = Tranziție între piese
@@ -94,9 +104,11 @@ settings-skip-silence-desc = Dacă în a doua jumătate a piesei se lasă liniș
 settings-keep-screen-on = Menține ecranul aprins în timpul redării
 settings-keep-screen-on-desc = În timpul redării unei piese, aplicația cere sistemului să mențină ecranul aprins, la fel ca în cazul videoclipurilor. Indiferent de setare, redarea muzicii împiedică intrarea computerului în repaus.
 settings-double-click-play = Dublu clic pentru a reda o piesă
-settings-double-click-play-desc = Un singur clic selectează piesa din listă. Dă dublu clic ca să o redai.
+settings-double-click-play-desc = Un singur clic evidențiază rândul piesei fără a intra în modul de selecție; dă dublu clic (sau clic pe pictograma de redare de pe copertă) ca să o redai. Ctrl-clic, Shift-clic sau Selectează selectează în continuare rândurile.
 settings-queue-up-next = Redă mai întâi piesele adăugate în lista de redare
 settings-queue-up-next-desc = Redă piesele în ordinea în care le adaugi în lista de redare, înaintea celor rămase în playlist și a celor selectate automat.
+settings-hide-disconnected-outputs = Ascunde ieșirile audio indisponibile
+settings-hide-disconnected-outputs-desc = Ascunde ieșirile audio HDMI și DisplayPort deconectate care nu au un monitor conectat.
 settings-hide-explicit-songs = Ascunde piesele cu conținut explicit
 settings-hide-explicit-songs-desc = Exclude piesele marcate cu E din liste, căutări, lista de redare și redarea automată. Piesa aflată deja în redare continuă până la final.
 settings-hidden-artists = Artiști ascunși
@@ -205,7 +217,7 @@ settings-0-db = 0 dB
 ## Speed and effects
 
 settings-playback-speed = Viteză și efecte
-settings-playback-speed-desc = Redă piesele mai repede sau mai încet, în altă tonalitate sau cu reverberație. Poți folosi și butonul din bara de redare. Versurile rămân sincronizate. Setările se resetează la fiecare pornire a aplicației, cu excepția pieselor pe care i-ai spus să le memoreze.
+settings-playback-speed-desc = Redă piesele mai repede sau mai încet, în altă tonalitate, cu reverberație sau cu mai mult bas, folosind și butonul din bara de redare. Versurile rămân sincronizate. Setările se resetează la fiecare pornire a aplicației Aeri, cu excepția pieselor pe care i-ai spus să le memoreze.
 settings-speed = Viteză
 settings-podcast-speed = Viteză podcasturi
 settings-podcast-speed-desc = Episoadele de podcast se redau în schimb la această viteză, care rămâne salvată la repornirea Aeri. Viteza din bara de redare o modifică în timp ce rulează un episod.
@@ -233,7 +245,7 @@ settings-remembered-count =
        *[other] { $count } de piese
     }
 settings-sources = Surse
-settings-sources-empty = Adaugă propria sursă audio. Piesele disponibile acolo se vor reda din acea sursă. TiyaMusic nu oferă surse.
+settings-sources-empty = Adaugă propria sursă audio. Piesele disponibile acolo se vor reda din acea sursă. Aeri nu oferă surse.
 settings-sources-note = Sursele sunt verificate în această ordine, înainte de YouTube Music. Modificările se aplică de la următoarea piesă.
 settings-sources-downloads = Descarcă din surse
 settings-sources-downloads-desc = Piesele se descarcă din sursele tale dacă sunt disponibile acolo. Se păstrează fișierul original, cu excepția cazului în care ai ales formatul MP3. Fișierele audio fără pierderi pot ocupa de cel puțin zece ori mai mult spațiu, inclusiv la descărcările automate.
@@ -247,7 +259,7 @@ settings-source-insecure = Folosește o adresă care începe cu https://. Adrese
 settings-source-unreachable = Nu s-a putut stabili conexiunea la această adresă. Este posibil ca sursa să fie indisponibilă sau ca rețeaua ori furnizorul de internet să blocheze conexiunea.
 settings-source-not-a-source = Răspunsul primit de la această adresă nu corespunde unei surse audio.
 settings-source-no-search = Sursa nu poate căuta piese, așa că nu poate fi folosită.
-settings-source-declined = Sursa nu acceptă cereri de la TiyaMusic.
+settings-source-declined = Sursa nu acceptă cereri de la Aeri.
 settings-source-already-added = Această sursă este deja în listă.
 settings-source-save-failed = Nu s-au putut salva sursele: { $error }
 settings-source-answered = Această sursă a răspuns.
@@ -376,6 +388,10 @@ settings-high-refresh = Rată de reîmprospătare ridicată
 settings-high-refresh-desc = Redarea și animațiile urmează rata de reîmprospătare a ecranului, de exemplu 120 de cadre pe secundă. Consumul de energie crește cât timp fereastra este vizibilă.
 settings-smooth-scrolling = Derulare lină
 settings-smooth-scrolling-desc = Netezește derularea cu rotița mouse-ului. Dacă dezactivezi opțiunea, fiecare pas se aplică instantaneu. Derularea pe touchpad nu se schimbă.
+settings-always-show-scrollbars = Afișează mereu barele de derulare
+settings-always-show-scrollbars-desc = Afișează barele de derulare chiar și în temele care le ascund.
+settings-compact-collection-actions = Acțiuni compacte în antetul playlistului
+settings-compact-collection-actions-desc = Folosește butoane cu pictograme pentru Selectează, Bibliotecă, Descărcare și Sortează și mută Radio în meniul suplimentar, astfel încât comenzile din antet să rămână pe un singur rând.
 settings-rubber-band-scrolling = Derulare elastică
 settings-rubber-band-scrolling-desc = Pagina trece puțin de marginea de sus sau de jos și revine. Dacă dezactivezi opțiunea, se oprește la margine.
 settings-flat-background = Fundal uniform
@@ -413,7 +429,7 @@ settings-pill-mini-player-desc = Experimental. O bară compactă în formă de c
 settings-pill-mini-player-desc-needs-opengl = Experimental. O bară compactă în formă de capsulă care afișează comenzile când treci cu mouse-ul peste ea. Necesită OpenGL și nu funcționează cu Vulkan.
 settings-mini-player = Miniplayer
 settings-auto-mini-player = Activează miniplayerul când fereastra devine inactivă
-settings-auto-mini-player-desc = Când treci la altă aplicație, fereastra devine miniplayer. Când revii la TiyaMusic, se restabilește fereastra completă. Un clic pe miniplayer îl păstrează deschis.
+settings-auto-mini-player-desc = Când treci la altă aplicație, fereastra devine miniplayer. Când revii la Aeri, se restabilește fereastra completă. Un clic pe miniplayer îl păstrează deschis.
 settings-pill-mini-player = Miniplayer în formă de capsulă
 settings-mini-autohide = Ascunde automat comenzile
 settings-mini-swipe = Glisează spre un colț
@@ -517,12 +533,14 @@ settings-link-sources-added =
        *[other] S-au adăugat { $count } de surse de pe { $name }. Sunt active, dar nu sunt folosite pentru descărcări.
     }
 settings-lastfm-connected = Piesele ascultate se înregistrează pe profilul { $name }.
-settings-lastfm-allow = Autorizează TiyaMusic pe pagina Last.fm deschisă în browser.
+settings-lastfm-allow = Autorizează Aeri pe pagina Last.fm deschisă în browser.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Autorizarea Last.fm nu s-a încheiat la timp
 settings-lastfm-desc = Înregistrează piesele ascultate pe profilul tău Last.fm.
-# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
+# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = Last.fm nu este disponibil în această versiune Aeri.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
+settings-lastfm-signed-out = Last.fm te-a deconectat. Reconectează-te din Setări pentru a continua înregistrarea pieselor ascultate.
 settings-disconnect = Deconectează
 settings-connect = Conectează
 settings-listenbrainz-connected = Piesele ascultate se trimit către profilul { $name }.
@@ -575,7 +593,7 @@ settings-window-on-top-desc = Fereastra principală rămâne deasupra celorlalte
 settings-open-on = Pagina de pornire
 settings-open-on-desc = Pagina care se deschide la pornire. Filele bibliotecii, cu excepția descărcărilor, necesită conectare. Dacă nu te-ai conectat, se deschide pagina principală.
 settings-home = Acasă
-settings-close-to-tray-desc-linux = Păstrează o pictogramă în zona de notificare. Un clic pe × ascunde fereastra acolo și muzica continuă. Dă clic pe pictogramă pentru a afișa sau a ascunde fereastra, ori folosește meniul pentru a o afișa, a o ascunde ori a închide aplicația. Pe unele desktopuri, cum ar fi GNOME, un clic deschide meniul. Un clic pe piesă în comenzile multimedia ale sistemului readuce fereastra, iar Ctrl+Q închide aplicația.
+settings-close-to-tray-desc-linux = Păstrează o pictogramă în zona de notificare. Un clic pe × ascunde fereastra acolo și muzica continuă. Dă clic pe pictogramă pentru a afișa sau a ascunde fereastra, ori folosește meniul pentru a o afișa, a o ascunde ori a închide aplicația. Pe unele desktopuri, cum ar fi GNOME, un clic deschide meniul. Rotița mouse-ului peste pictogramă modifică volumul, acolo unde mediul desktop transmite acest eveniment. Un clic pe piesă în comenzile multimedia ale sistemului readuce fereastra, iar Ctrl+Q închide aplicația.
 settings-close-to-tray-desc = Păstrează o pictogramă în zona de notificare. Un clic pe × ascunde fereastra acolo și muzica continuă. Dă clic pe pictogramă pentru a afișa sau a ascunde fereastra ori clic dreapta pentru a o ascunde, a o afișa ori a închide aplicația.
 settings-close-to-tray = Închide în zona de notificare
 settings-autostart = Pornește la conectare
@@ -596,7 +614,7 @@ settings-media-controls = Comenzi multimedia
 settings-media-controls-desc = Arată piesa în comenzile multimedia ale sistemului, de exemplu în panoul afișat de Windows la apăsarea tastelor multimedia și de volum. Dacă dezactivezi opțiunea, tastele multimedia nu mai controlează aplicația.
 settings-close-to-tray-restart-desc = Pe Wayland, ascunderea în zona de notificare și restabilirea ferestrei sunt disponibile după repornire. Până atunci, × minimizează fereastra.
 settings-title-bar = Bară de titlu
-settings-title-bar-desc = Alege cine desenează bara de titlu și butoanele ferestrei. Modul Automat le folosește pe cele din TiyaMusic când mediul desktop nu le oferă (GNOME pe Wayland).
+settings-title-bar-desc = Alege cine desenează bara de titlu și butoanele ferestrei. Modul Automat le folosește pe cele din Aeri când mediul desktop nu le oferă (GNOME pe Wayland).
 settings-title-bar-restart-desc = Bara de titlu se schimbă la următoarea pornire.
 settings-collapse-sidebar = Restrânge bara laterală
 settings-collapse-sidebar-desc = Arată doar pictogramele în bara laterală pentru ferestre înguste. Butonul de meniu de sus face același lucru.
@@ -634,6 +652,32 @@ settings-file-lyrics-desc = Include în fișierele descărcate versurile afișat
 settings-file-lyrics-synced = Sincronizate
 settings-file-lyrics-plain = Doar text
 settings-file-lyrics-off = Fără versuri
+settings-file-format = Formatul fișierului
+settings-file-format-desc = Pentru piesele descărcate de acum înainte. AAC funcționează aproape peste tot. Opus sună puțin mai bine la aceeași dimensiune, dar unele playere și dispozitive nu îl acceptă.
+settings-file-format-aac = AAC (.m4a)
+settings-file-format-opus = Opus (.opus)
+settings-file-format-mp3 = MP3 (convertit)
+settings-file-format-mp3-desc = Pentru piesele descărcate de acum înainte. Formatul MP3 funcționează pe orice dispozitiv sau player. Din cauza conversiei din fluxul YouTube, sunetul este puțin mai slab decât în format AAC sau Opus, iar fișierele sunt mai mari.
+settings-no-opus = Când o piesă nu e disponibilă în format Opus
+settings-no-opus-desc = Unele piese sunt disponibile doar în format AAC.
+settings-no-opus-aac = Salvează în format AAC
+settings-no-opus-skip = Omite piesa
+settings-opus-as-ogg = Salvează descărcările Opus ca .ogg
+settings-opus-as-ogg-desc = Folosește extensia de fișier .ogg în loc de .opus pentru o compatibilitate mai bună cu alte playere. Nu are loc nicio conversie; sunetul, coperta, metadatele și versurile rămân identice.
+settings-opus-as-ogg-prompt =
+    { RO_PLURAL($count) ->
+        [one] Redenumești și { $count } fișier .opus existent în .ogg?
+        [few] Redenumești și cele { $count } fișiere .opus existente în .ogg?
+       *[other] Redenumești și cele { $count } de fișiere .opus existente în .ogg?
+    }
+settings-opus-as-ogg-rename = Redenumește acum
+settings-opus-as-ogg-keep = Păstrează ca .opus
+settings-opus-as-ogg-renamed =
+    { RO_PLURAL($count) ->
+        [one] S-a redenumit { $count } fișier .opus în .ogg.
+        [few] S-au redenumit { $count } fișiere .opus în .ogg.
+       *[other] S-au redenumit { $count } de fișiere .opus în .ogg.
+    }
 
 ## Network
 
@@ -655,11 +699,11 @@ settings-proxy = Proxy
 settings-proxy-use-system = Folosește setările Windows
 settings-proxy-use-system-system = Folosește setările sistemului
 settings-proxy-off = Fără proxy
-settings-proxy-desc = Trimite printr-un proxy toate solicitările TiyaMusic, inclusiv cele pentru piese, versuri, conectare și „Ascultați împreună”.
+settings-proxy-desc = Trimite printr-un proxy toate solicitările Aeri, inclusiv cele pentru piese, versuri, conectare și „Ascultați împreună”.
 settings-proxy-windows-uses = Windows este configurat să folosească { $proxy }.
-settings-proxy-windows-none = Windows nu are un proxy configurat, așa că TiyaMusic se conectează direct.
+settings-proxy-windows-none = Windows nu are un proxy configurat, așa că Aeri se conectează direct.
 settings-proxy-environment-sets = Variabilele de mediu indică { $proxy }.
-settings-proxy-environment-none = Nici HTTPS_PROXY, nici ALL_PROXY nu sunt definite, așa că TiyaMusic se conectează direct.
+settings-proxy-environment-none = Nici HTTPS_PROXY, nici ALL_PROXY nu sunt definite, așa că Aeri se conectează direct.
 settings-windows-proxy = Proxy Windows
 settings-system-proxy = Proxy de sistem
 settings-proxy-address = Adresă proxy
@@ -770,7 +814,7 @@ settings-updates-dev-build = Actualizările sunt disponibile doar în aplicația
 settings-checking-for-updates = Se caută actualizări…
 settings-up-to-date = Folosești cea mai recentă versiune ({ $version }).
 settings-update-downloading = Se descarcă { $version }… { $percent }%
-settings-update-ready = Versiunea { $version } este pregătită. Se va instala când închizi TiyaMusic.
+settings-update-ready = Versiunea { $version } este pregătită. Se va instala când închizi Aeri.
 settings-update-available = A apărut versiunea { $version }. { $step }
 settings-update-failed = Nu s-au putut căuta actualizări: { $error }
 settings-update-rate-limited = { RO_PLURAL($minutes) ->
@@ -783,16 +827,18 @@ settings-automatic-updates-desc-packaged = Caută versiuni noi și anunță-mă 
 settings-automatic-updates-desc = Descarcă versiunile noi în fundal și instalează-le la închiderea aplicației.
 settings-automatic-updates = Actualizări automate
 settings-update-channel = Canal de actualizare
+settings-nightly = Nightly
 settings-stable = Stabil
 settings-status = Stare
 settings-restart-to-update = Repornește pentru actualizare
 settings-download = Descarcă
 settings-check-now = Verifică acum
 settings-another-copy = Altă instalare
-settings-another-copy-desc = TiyaMusic este instalat și din { $kind }. Pentru a elimina acea copie, rulează { $cmd }
+settings-another-copy-desc = Aeri este instalat și din { $kind }. Pentru a elimina acea copie, rulează { $cmd }
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = pachetul .deb
 settings-another-copy-arch = pachetul Arch
+settings-another-copy-rpm = pachetul .rpm
 settings-whats-new = Noutăți
 settings-whats-new-in = Noutăți în { $version }
 
@@ -803,7 +849,7 @@ settings-copy = Copiază
 settings-copy-version-tip = Dublu clic pentru a copia versiunea
 settings-version-copied = Versiune copiată
 settings-log-files = Fișiere jurnal
-settings-log-files-desc = Fișierele TiyaMusic.log din sesiunea curentă și TiyaMusic.prev.log din cea anterioară, pe care le poți atașa la raportarea unei erori.
+settings-log-files-desc = Fișierele aeri.log din sesiunea curentă și aeri.prev.log din cea anterioară, pe care le poți atașa la raportarea unei erori.
 settings-about-lyrics-sources = API Better Lyrics: LRCLIB, QQ, KuGou și Better Lyrics TTML
 settings-about-themes-credit = Create de comunitate, multe adaptate din magazinul de teme Better Lyrics; fiecare card menționează creatorii
 settings-background = Fundal

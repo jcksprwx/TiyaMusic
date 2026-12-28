@@ -73,10 +73,20 @@ settings-pick-up-queue = Retomar a fila de outros dispositivos
 settings-pick-up-queue-desc = Quando nada estiver tocando aqui, traz a fila que você tocou por último no celular ou em outro lugar, pausada. Precisa de Premium.
 settings-resume-on-open = Retomar a reprodução ao abrir o app
 settings-resume-on-open-desc = Continua a última música de onde você parou, também quando o app inicia na bandeja ao entrar no computador.
+settings-shuffle-mode = Modo aleatório
+settings-shuffle-mode-desc = Equilibrado distribui artistas e álbuns de forma uniforme na fila. Aleatório puro embaralha normalmente, sem espaçar artistas.
+settings-shuffle-mode-balanced = Equilibrado
+settings-shuffle-mode-random = Aleatório puro
 settings-shuffle-unplayed-albums = Embaralhar só faixas ainda não tocadas do álbum
 settings-shuffle-unplayed-albums-desc = Quando você liga o aleatório durante um álbum, só as faixas que ainda não começaram a tocar nesta fila entram no embaralhamento a seguir.
 settings-smart-shuffle = Aleatório inteligente
-settings-smart-shuffle-desc = No aleatório, músicas parecidas com a que está tocando entram na fila, uma a cada três. Elas saem de novo quando o aleatório é desligado.
+settings-smart-shuffle-desc = Permite alternar o aleatório para Aleatório inteligente, intercalando músicas parecidas com a que está tocando a cada três faixas. Desativar isso remove as recomendações intercaladas e mantém o controle de aleatório com 2 estados.
+settings-shuffle-off = Aleatório desativado
+settings-shuffle-tip-off = Aleatório desativado (clique para ativar)
+settings-shuffle-tip-off-menu = Clique para ativar o aleatório · Clique com o botão direito para opções
+settings-shuffle-tip-on = Aleatório ativado (clique para desativar)
+settings-shuffle-tip-on-smart = Aleatório ativado (clique para Aleatório inteligente)
+settings-shuffle-tip-smart = Aleatório inteligente ativado (clique para desativar)
 settings-gapless-playback = Reprodução sem intervalos
 settings-gapless-playback-desc = Toca músicas seguidas sem pausa entre elas, para álbuns e gravações ao vivo que correm juntas.
 settings-crossfade-songs = Crossfade entre músicas
@@ -94,7 +104,11 @@ settings-skip-silence-desc = Quando uma música fica em silêncio por alguns seg
 settings-keep-screen-on = Manter a tela ligada enquanto a música toca
 settings-keep-screen-on-desc = Enquanto uma música toca, o app pede ao sistema para manter a tela ligada, como faz em um videoclipe. De qualquer forma, a música pede ao computador para não suspender.
 settings-double-click-play = Clique duplo para tocar músicas
-settings-double-click-play-desc = Um clique numa música da lista a seleciona em vez de tocar; clique duas vezes para tocar.
+settings-double-click-play-desc = Um clique destaca a linha da música sem entrar no modo de seleção; clique duas vezes (ou clique no ícone de reproduzir na capa) para tocar. Ctrl+clique, Shift+clique ou Selecionar continuam escolhendo linhas.
+settings-queue-up-next = Adicionar à fila toca em seguida
+settings-queue-up-next-desc = Coloca as faixas adicionadas à fila antes do restante da playlist e da reprodução automática, na ordem em que você as adiciona.
+settings-hide-disconnected-outputs = Ocultar saídas de áudio indisponíveis
+settings-hide-disconnected-outputs-desc = Oculta saídas de áudio HDMI e DisplayPort desconectadas que não têm nenhum monitor ligado.
 settings-hide-explicit-songs = Ocultar músicas explícitas
 settings-hide-explicit-songs-desc = Tira das listas, da busca, da fila e da reprodução automática as músicas marcadas com E. As que já estão tocando terminam.
 settings-hidden-artists = Artistas ocultos
@@ -203,10 +217,10 @@ settings-0-db = 0 dB
 ## Speed and effects
 
 settings-playback-speed = Velocidade e efeitos
-settings-playback-speed-desc = Reproduz músicas mais rápido ou mais devagar, em outro tom ou com reverb, também por um botão na barra do reprodutor. A letra continua sincronizada. Volta ao normal toda vez que o TiyaMusic inicia, exceto nas músicas que você pediu para lembrar.
+settings-playback-speed-desc = Reproduz músicas mais rápido ou mais devagar, em outro tom, com reverb ou mais graves, também por um botão na barra do reprodutor. A letra continua sincronizada. Volta ao normal toda vez que o Aeri inicia, exceto nas músicas que você pediu para lembrar.
 settings-speed = Velocidade
 settings-podcast-speed = Velocidade de podcasts
-settings-podcast-speed-desc = Episódios de podcast tocam nesta velocidade e ela continua salva quando o TiyaMusic abre de novo. A velocidade na barra do reprodutor altera esse valor enquanto um episódio toca.
+settings-podcast-speed-desc = Episódios de podcast tocam nesta velocidade e ela continua salva quando o Aeri abre de novo. A velocidade na barra do reprodutor altera esse valor enquanto um episódio toca.
 settings-keep-pitch = Manter o tom
 settings-keep-pitch-desc = Mais rápido ou mais lento sem soar mais agudo ou mais grave. Desligado, o tom muda com a velocidade, como um disco.
 settings-transpose = Transpor
@@ -217,7 +231,9 @@ settings-reverb-room-size = Tamanho do ambiente
 settings-reverb-room = Cômodo
 settings-reverb-hall = Salão
 settings-reverb-big-hall = Salão grande
+settings-bass-desc = Reforça os graves além do equalizador. Só você ouve: os downloads não recebem esse efeito.
 settings-playback-speed-jam-note = Volta ao normal enquanto você está em um jam, para todos ouvirem a mesma música.
+settings-playback-speed-phone-note = Seu celular está tocando, na própria velocidade e sem esses efeitos. Eles voltam quando a música tocar neste computador.
 settings-remembered-songs = Músicas lembradas
 settings-remembered-eq = Equalizador: { $preset }
 settings-remembered-forget = Esquecer
@@ -228,7 +244,7 @@ settings-remembered-count =
        *[other] { $count } músicas
     }
 settings-sources = Fontes
-settings-sources-empty = Adicione uma fonte de áudio sua, e as músicas tocam dela quando ela as tiver. O TiyaMusic não oferece nenhuma fonte.
+settings-sources-empty = Adicione uma fonte de áudio sua, e as músicas tocam dela quando ela as tiver. O Aeri não oferece nenhuma fonte.
 settings-sources-note = Consultadas nesta ordem, antes do YouTube Music. As mudanças valem a partir da próxima música.
 settings-sources-downloads = Baixar das fontes
 settings-sources-downloads-desc = As músicas que você baixa vêm das suas fontes quando elas as têm. O arquivo original é mantido, a menos que os downloads estejam em MP3. Arquivos sem perda podem ter dez vezes o tamanho ou mais, inclusive músicas baixadas automaticamente.
@@ -244,7 +260,7 @@ settings-source-insecure = Use um endereço https://. http:// simples só funcio
 settings-source-unreachable = Não foi possível conectar a esse endereço. Ele pode estar fora do ar, ou bloqueado pela sua rede ou provedor.
 settings-source-not-a-source = Esse endereço não respondeu como uma fonte responde.
 settings-source-no-search = Essa fonte não consegue buscar músicas, então não pode ser usada.
-settings-source-declined = Esta fonte não aceita pedidos do TiyaMusic.
+settings-source-declined = Esta fonte não aceita pedidos do Aeri.
 settings-source-already-added = Essa fonte já está na sua lista.
 settings-source-save-failed = Não foi possível salvar suas fontes: { $error }
 settings-source-answered = Esta fonte respondeu.
@@ -275,6 +291,8 @@ settings-skip-non-music-parts-desc = Pula falas, esquetes e intervalos de patroc
 
 settings-romanization = Romanização
 settings-romanization-desc = Japonês, coreano, chinês, cirílico e outros alfabetos em letras latinas. Sincronizado com a letra quando a fonte tem.
+settings-skip-romanization = Não romanizar estes idiomas
+settings-skip-romanization-desc = Mantém a escrita original quando a fonte da letra identifica um destes idiomas. A tradução continua funcionando.
 settings-roman-only = Só letras romanizadas
 settings-roman-only-desc = Mostra a romanização no lugar de cada linha. Mantém o original onde não houver romanização.
 settings-translation = Tradução
@@ -345,6 +363,8 @@ settings-accent-coloured-controls = Controles na cor de destaque
 settings-accent-coloured-controls-desc = O botão play e o controle de volume na cor de destaque, como a linha de progresso.
 settings-always-show-seek-knob = Sempre mostrar o botão de seek
 settings-always-show-seek-knob-desc = O botão na linha de progresso fica visível, não só ao apontar, em temas que o têm.
+settings-waveform-seek-bar = Barra de progresso com forma de onda
+settings-waveform-seek-bar-desc = Mostra o volume ao longo da música sobre a linha de progresso em Tocando agora e em outros lugares ao passar o mouse na linha. Aparece assim que a música é baixada.
 settings-quality-badge = Qualidade ao lado do nome da música
 settings-quality-badge-desc = Mostra o selo de qualidade de áudio ao lado do título da música em vez do cabeçalho de Tocando agora.
 settings-centered-search-bar = Barra de pesquisa centralizada
@@ -365,8 +385,14 @@ settings-brighter = Mais claro
 settings-darker = Mais escuro
 settings-animation-speed = Velocidade das animações
 settings-animation-speed-desc = Quão rápido páginas, menus e painéis se movem e aparecem. A letra acompanha o tempo da música. 100% é o padrão do tema.
+settings-high-refresh = Alta taxa de atualização
+settings-high-refresh-desc = A reprodução e as animações rodam na velocidade de atualização da sua tela, como 120 fps. Consome mais energia enquanto a janela está visível.
 settings-smooth-scrolling = Rolagem suave
 settings-smooth-scrolling-desc = Os passos da roda do mouse deslizam suavemente. Desativada, cada passo rola de imediato. Touchpads rolam da mesma forma nos dois casos.
+settings-always-show-scrollbars = Sempre mostrar barras de rolagem
+settings-always-show-scrollbars-desc = Mostra as barras de rolagem mesmo em temas que as ocultam.
+settings-compact-collection-actions = Ações compactas no cabeçalho da playlist
+settings-compact-collection-actions-desc = Usa botões de ícone para Selecionar, Biblioteca, Baixar e Ordenar e move Rádio para o menu extra para manter os controles do cabeçalho em uma linha.
 settings-rubber-band-scrolling = Rolagem elástica
 settings-rubber-band-scrolling-desc = A página passa do topo ou do fim e volta. Desligado, ela para nas pontas.
 settings-flat-background = Fundo chapado
@@ -374,6 +400,8 @@ settings-flat-background-desc = Uma cor só atrás das páginas e de Tocando ago
 settings-flat-background-colour = Cor de fundo
 settings-frosted-glass = Vidro fosco
 settings-frosted-glass-desc = Menus e barras flutuantes desfocam o que está atrás, em temas que usam isso. Desligado, ficam um pouco mais sólidos.
+settings-up-next-beside-lyrics = A seguir ao lado da letra
+settings-up-next-beside-lyrics-desc = Em Tocando agora, os botões Letra e Fila (e L e Q) podem ficar ativos juntos, mostrando a fila em uma coluna ao lado da letra. Requer uma janela larga e um tema que exiba a capa ao lado da letra.
 settings-classic-title-bar = Barra de título clássica
 settings-classic-title-bar-desc = Botões da janela quadrados no canto superior direito, em vez de um recorte. Os botões de Tocando agora e o botão da conta ficam ao lado deles.
 settings-pulse-with-the-music = Pulsar com a música
@@ -385,7 +413,7 @@ settings-dim-bright-covers-desc = Escurece o fundo quando a capa é clara, para 
 settings-font = Fonte
 settings-font-desc = Para o app inteiro e as letras. Qualquer fonte instalada neste PC serve. Por exemplo: uma feita para o seu idioma.
 settings-themes = Temas
-settings-themes-included-note = Cada tema muda o visual do fundo, da letra, da capa, da barra do reprodutor e do resto do app, e todas as configurações acima funcionam em todos eles. O TiyaMusic já vem com estes dois e você pode instalar mais abaixo.
+settings-themes-included-note = Cada tema muda o visual do fundo, da letra, da capa, da barra do reprodutor e do resto do app, e todas as configurações acima funcionam em todos eles. O Aeri já vem com estes dois e você pode instalar mais abaixo.
 settings-zoom = Zoom
 settings-zoom-desc = Deixa tudo maior ou menor. Ctrl + mais e Ctrl + menos fazem o mesmo, e Ctrl + 0 volta a 100%.
 settings-window-material-desc = O material do Windows 11 atrás das páginas, no lugar do fundo do tema.
@@ -402,7 +430,7 @@ settings-pill-mini-player-desc = Experimental. Uma pílula pequena que mostra os
 settings-pill-mini-player-desc-needs-opengl = Experimental. Uma pílula pequena que mostra os controles ao apontar. Precisa de OpenGL, não Vulkan.
 settings-mini-player = Mini player
 settings-auto-mini-player = Mudar para o mini player quando perder o foco
-settings-auto-mini-player-desc = Quando você muda para outro app, a janela vira o mini player. Voltar ao TiyaMusic traz a janela completa; clicar no mini player o mantém.
+settings-auto-mini-player-desc = Quando você muda para outro app, a janela vira o mini player. Voltar ao Aeri traz a janela completa; clicar no mini player o mantém.
 settings-pill-mini-player = Mini player em pílula
 settings-mini-autohide = Ocultar os controles automaticamente
 settings-mini-swipe = Deslizar para um canto
@@ -454,13 +482,61 @@ settings-app-icon-warp = Warp
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Deixa um plugin do Stream Deck neste computador controlar a reprodução.
+settings-link-phone = Aeri no seu celular
+settings-link = Aeri Link
+settings-link-desc = Toque neste computador ou em um celular pareado, controle um pelo outro e mantenha os dois sincronizados na sua rede doméstica.
+settings-link-pair = Parear um celular
+settings-link-pair-desc = Gere um código para digitar no celular. Os dois precisam estar na mesma rede.
+settings-link-show-code = Mostrar código
+settings-link-paired = Pareado com { $name }.
+settings-link-here-now = Conectado agora
+settings-link-here-moment = Visto há instantes
+settings-link-here-minutes =
+    { $count ->
+        [one] Visto há { $count } minuto
+       *[other] Visto há { $count } minutos
+    }
+settings-link-here-hours =
+    { $count ->
+        [one] Visto há { $count } hora
+       *[other] Visto há { $count } horas
+    }
+settings-link-here-days =
+    { $count ->
+        [one] Visto há { $count } dia
+       *[other] Visto há { $count } dias
+    }
+settings-link-forget = Esquecer
+settings-link-not-forgotten = Não foi possível esquecer { $name } definitivamente, então ele voltará na próxima vez que o Aeri iniciar.
+settings-link-your-phone = Seu celular
+settings-link-open-there = Abra o Aeri nele para conectar
+settings-link-reconnecting = Reconectando…
+settings-link-reconnecting-to = Reconectando a { $name }…
+settings-link-not-moved = Não foi possível passar a música para { $name }
+settings-link-not-back = Não foi possível trazer a música de volta de { $name }
+settings-link-cant-play = { $name } não consegue tocar arquivos deste computador
+settings-link-their-song = Uma música em { $name }
+settings-link-share-sources = Compartilhar minhas fontes com { $name }
+settings-link-share-sources-desc = Envia os endereços das suas fontes, com qualquer chave contida neles, para { $name } pela conexão criptografada.
+settings-link-share-sources-left-out =
+    { $count ->
+        [one] { $count } fonte neste próprio computador foi deixada de fora.
+       *[other] { $count } fontes neste próprio computador foram deixadas de fora.
+    }
+settings-link-sources-added =
+    { $count ->
+        [one] { $count } fonte adicionada de { $name }. Ela está ativa, mas não é usada para downloads.
+       *[other] { $count } fontes adicionadas de { $name }. Elas estão ativas, mas não são usadas para downloads.
+    }
 settings-lastfm-connected = Scrobblando o que você toca no perfil de { $name }.
-settings-lastfm-allow = Autorize o TiyaMusic na página do Last.fm que abriu no navegador.
+settings-lastfm-allow = Autorize o Aeri na página do Last.fm que abriu no navegador.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = O Last.fm não foi autorizado a tempo
 settings-lastfm-desc = Scrobble o que você toca no seu perfil do Last.fm.
-# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
+# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = O Last.fm não está disponível nesta compilação do Aeri.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
+settings-lastfm-signed-out = O Last.fm encerrou sua sessão. Conecte-o novamente em Configurações para continuar o scrobbling.
 settings-disconnect = Desconectar
 settings-connect = Conectar
 settings-listenbrainz-connected = Enviando o que você toca ao perfil de { $name }.
@@ -505,10 +581,12 @@ settings-hidden-home-show = Mostrar
 ## Window
 
 settings-window = Janela
+settings-window-on-top = Manter a janela no topo
+settings-window-on-top-desc = A janela completa fica acima das outras janelas. O minirreprodutor tem a própria configuração.
 settings-open-on = Abrir em
 settings-open-on-desc = A página em que o app inicia. As abas da Biblioteca exigem login, exceto Downloads; desconectado, o app abre na página Início.
 settings-home = Início
-settings-close-to-tray-desc-linux = Mantém um ícone na bandeja. Clicar em × esconde a janela lá e a música continua. Clique no ícone para mostrar ou esconder a janela, ou use o menu para mostrar, esconder ou sair. Em alguns ambientes, como o GNOME, um clique abre o menu. Clicar na música nos controles de mídia do sistema também traz a janela de volta, e Ctrl+Q sai.
+settings-close-to-tray-desc-linux = Mantém um ícone na bandeja. Clicar em × esconde a janela lá e a música continua. Clique no ícone para mostrar ou esconder a janela, ou use o menu para mostrar, esconder ou sair. Em alguns ambientes, como o GNOME, um clique abre o menu. A roda do mouse sobre o ícone altera o volume, quando o ambiente de trabalho repassa esse comando. Clicar na música nos controles de mídia do sistema também traz a janela de volta, e Ctrl+Q sai.
 settings-close-to-tray-desc = Mantém um ícone na bandeja. Clicar em × esconde a janela lá e a música continua. Clique no ícone para mostrar ou esconder a janela, ou clique com o botão direito para esconder, mostrar ou sair.
 settings-close-to-tray = Fechar para a bandeja
 settings-autostart = Abrir ao entrar no sistema
@@ -529,7 +607,7 @@ settings-media-controls = Controles de mídia
 settings-media-controls-desc = Mostra a música nos controles de mídia do sistema, como a sobreposição que o Windows mostra para as teclas de mídia e volume. Desligado, as teclas de mídia do teclado deixam de chegar ao app.
 settings-close-to-tray-restart-desc = No Wayland a janela só pode esconder na bandeja e voltar após reiniciar. Até lá × a minimiza.
 settings-title-bar = Barra de título
-settings-title-bar-desc = Quem desenha a barra de título e os botões da janela. Automático usa a do TiyaMusic onde o desktop não desenha nenhuma (GNOME no Wayland).
+settings-title-bar-desc = Quem desenha a barra de título e os botões da janela. Automático usa a do Aeri onde o desktop não desenha nenhuma (GNOME no Wayland).
 settings-title-bar-restart-desc = A barra de título muda no próximo início.
 settings-collapse-sidebar = Recolher barra lateral
 settings-collapse-sidebar-desc = Mostra só ícones na barra lateral, para janelas estreitas. O botão de menu no topo faz o mesmo.
@@ -567,6 +645,31 @@ settings-file-lyrics-desc = As músicas baixadas levam a letra que você vê nel
 settings-file-lyrics-synced = Sincronizada
 settings-file-lyrics-plain = Só o texto
 settings-file-lyrics-off = Nenhuma
+settings-file-format = Formato do arquivo
+settings-file-format-desc = Para as músicas baixadas daqui em diante. AAC toca em quase tudo. Opus soa um pouco melhor no mesmo tamanho, mas alguns players e aparelhos não tocam.
+settings-file-format-aac = AAC (.m4a)
+settings-file-format-opus = Opus (.opus)
+settings-file-format-mp3 = MP3 (convertido)
+settings-file-format-mp3-desc = Para músicas baixadas daqui em diante. O MP3 toca em qualquer player e aparelho, mas é convertido do stream do YouTube, então soa um pouco pior que AAC ou Opus e os arquivos são maiores.
+settings-no-opus = Quando uma música não tem Opus
+settings-no-opus-desc = Algumas músicas só existem em AAC.
+settings-no-opus-aac = Salvar em AAC
+settings-no-opus-skip = Pular
+settings-opus-as-ogg = Salvar downloads Opus como .ogg
+settings-opus-as-ogg-desc = Usa a extensão de arquivo .ogg em vez de .opus para melhor compatibilidade com outros reprodutores. Não há conversão; áudio, capa, metadados e letra permanecem idênticos.
+settings-opus-as-ogg-prompt =
+    { $count ->
+        [one] Renomear { $count } arquivo .opus existente para .ogg também?
+       *[other] Renomear { $count } arquivos .opus existentes para .ogg também?
+    }
+settings-opus-as-ogg-rename = Renomear agora
+settings-opus-as-ogg-keep = Manter como .opus
+settings-opus-as-ogg-renamed =
+    { $count ->
+        [one] { $count } arquivo .opus renomeado para .ogg.
+       *[other] { $count } arquivos .opus renomeados para .ogg.
+    }
+
 ## Network
 
 settings-network = Rede
@@ -587,11 +690,11 @@ settings-proxy = Proxy
 settings-proxy-use-system = Usar as configurações do Windows
 settings-proxy-use-system-system = Usar as configurações do sistema
 settings-proxy-off = Sem proxy
-settings-proxy-desc = Envia tudo que o TiyaMusic busca por um proxy: músicas, letras, login e Ouvir juntos.
+settings-proxy-desc = Envia tudo que o Aeri busca por um proxy: músicas, letras, login e Ouvir juntos.
 settings-proxy-windows-uses = O Windows está configurado para usar { $proxy }.
-settings-proxy-windows-none = O Windows não está configurado para usar proxy, então o TiyaMusic conecta direto.
+settings-proxy-windows-none = O Windows não está configurado para usar proxy, então o Aeri conecta direto.
 settings-proxy-environment-sets = O ambiente define { $proxy }.
-settings-proxy-environment-none = Nenhum HTTPS_PROXY ou ALL_PROXY está definido, então o TiyaMusic conecta direto.
+settings-proxy-environment-none = Nenhum HTTPS_PROXY ou ALL_PROXY está definido, então o Aeri conecta direto.
 settings-windows-proxy = Proxy do Windows
 settings-system-proxy = Proxy do sistema
 settings-proxy-address = Endereço do proxy
@@ -617,6 +720,18 @@ settings-proxy-timed-out = o proxy não respondeu a tempo.
 settings-proxy-sign-in-refused = o proxy não aceitou o nome de usuário ou a senha.
 settings-proxy-not-found = não foi possível encontrar o endereço desse proxy.
 settings-proxy-restart-desc = A nova configuração de proxy vale no próximo início.
+settings-dns = DNS sobre HTTPS
+settings-dns-desc = Resolve endereços de servidores por HTTPS em vez do DNS do sistema. Ignorado quando há um proxy ativo.
+settings-dns-desc-macos = Resolve endereços de servidores por HTTPS em vez do DNS do sistema. Ignorado quando há um proxy ativo; janelas de login ainda usam o DNS do sistema no macOS.
+settings-dns-system = Usar DNS do sistema
+settings-dns-cloudflare = Cloudflare (1.1.1.1)
+settings-dns-google = Google (8.8.8.8)
+settings-dns-address = URL de DNS-over-HTTPS
+settings-dns-custom-note = Qualquer endereço de servidor DNS-over-HTTPS RFC 8484 (https://).
+settings-dns-not-an-address = isso não é uma URL de DNS-over-HTTPS, como https://1.1.1.1/dns-query
+settings-dns-scheme = use um endereço https://
+settings-dns-no-host = o endereço precisa de um host
+settings-dns-restart-desc = A nova configuração de DNS será usada a partir da próxima inicialização.
 
 ## Storage
 
@@ -690,7 +805,7 @@ settings-updates-dev-build = Atualizações só funcionam no app instalado ou po
 settings-checking-for-updates = Verificando atualizações…
 settings-up-to-date = Você está na versão mais recente ({ $version }).
 settings-update-downloading = Baixando { $version }… { $percent }%
-settings-update-ready = A versão { $version } está pronta. Instala quando você fechar o TiyaMusic.
+settings-update-ready = A versão { $version } está pronta. Instala quando você fechar o Aeri.
 settings-update-available = A versão { $version } saiu. { $step }
 settings-update-failed = Não foi possível verificar atualizações: { $error }
 settings-update-rate-limited = { $minutes ->
@@ -702,16 +817,18 @@ settings-automatic-updates-desc-packaged = Verificar novas versões e avisar qua
 settings-automatic-updates-desc = Baixar novas versões em segundo plano e instalá-las ao fechar o app.
 settings-automatic-updates = Atualizações automáticas
 settings-update-channel = Canal de atualização
+settings-nightly = Nightly
 settings-stable = Estável
 settings-status = Status
 settings-restart-to-update = Reiniciar para atualizar
 settings-download = Baixar
 settings-check-now = Verificar agora
 settings-another-copy = Outra cópia
-settings-another-copy-desc = O TiyaMusic também está instalado de { $kind }. Para remover essa cópia, execute { $cmd }
+settings-another-copy-desc = O Aeri também está instalado de { $kind }. Para remover essa cópia, execute { $cmd }
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = o .deb
 settings-another-copy-arch = o pacote do Arch
+settings-another-copy-rpm = o .rpm
 settings-whats-new = Novidades
 settings-whats-new-in = Novidades em { $version }
 
@@ -722,7 +839,7 @@ settings-copy = Copiar
 settings-copy-version-tip = Clique duas vezes para copiar a versão
 settings-version-copied = Versão copiada
 settings-log-files = Arquivos de log
-settings-log-files-desc = O TiyaMusic.log desta execução e o TiyaMusic.prev.log da execução anterior, para anexar a um relato de bug.
+settings-log-files-desc = O aeri.log desta execução e o aeri.prev.log da execução anterior, para anexar a um relato de bug.
 settings-about-lyrics-sources = Better Lyrics API: LRCLIB, QQ, KuGou e Better Lyrics TTML
 settings-about-themes-credit = Feitos pela comunidade, muitos adaptados da loja de temas Better Lyrics; cada cartão credita seus criadores
 settings-background = Fundo

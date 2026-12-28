@@ -14,10 +14,11 @@ dialog-add-source-title = Добавить этот источник?
 dialog-add-source = Добавить источник
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = Установить эту тему?
+dialog-theme-link-body = Aeri скачает тему { $id } из галереи тем и переключится на неё.
 # { $name }: the installed theme's name.
 dialog-theme-link-replace = Она заменит установленную тему { $name } с тем же ID.
 dialog-theme-link-install = Установить тему
-# A link to one of the themes TiyaMusic comes with. { $name }: its name.
+# A link to one of the themes Aeri comes with. { $name }: its name.
 dialog-theme-switch-title = Сменить тему?
 dialog-theme-switch-body = Переключиться на встроенную тему { $name }?
 dialog-theme-switch = Сменить
@@ -31,7 +32,7 @@ dialog-theme-updates-later = Не сейчас
 dialog-theme-updating = Обновление…
 dialog-theme-updated = Обновлено
 # { $name }: what the source calls itself. { $host }: the host name in its address.
-dialog-add-source-body = { $name } ({ $host }) получит название и исполнителя треков, которые вы слушаете, и тех, что стоят далее, а также тех, что вы скачиваете, если включено «Скачивать из источников», и может видеть ваш IP-адрес или адрес прокси, если вы им пользуетесь. TiyaMusic не предоставляет и не проверяет источники. Добавляйте только те, которым доверяете и которые имеете право использовать.
+dialog-add-source-body = { $name } ({ $host }) получит название и исполнителя треков, которые вы слушаете, и тех, что стоят далее, а также тех, что вы скачиваете, если включено «Скачивать из источников», и может видеть ваш IP-адрес или адрес прокси, если вы им пользуетесь. Aeri не предоставляет и не проверяет источники. Добавляйте только те, которым доверяете и которые имеете право использовать.
 dialog-name = Название
 dialog-my-playlist = Мой плейлист
 dialog-search-playlists = Поиск по плейлистам
@@ -119,3 +120,22 @@ dialog-export-csv = Сохранить как CSV…
 dialog-export-json = Сохранить как JSON…
 dialog-export-extension = Используйте расширение .{ $extension } для этого формата.
 
+dialog-move-downloads-title = ytm-rs теперь называется Aeri
+dialog-move-downloads-body = Скачанная музыка лежит в старой папке. Переместить её в новую?
+dialog-move-downloads-from = Старая папка
+dialog-move-downloads-to = Новая папка
+dialog-move-downloads = Переместить в Aeri
+dialog-move-downloads-keep = Оставить старую папку
+dialog-move-downloads-moving = Музыка перемещается…
+dialog-pair-phone-title = Подключить телефон
+dialog-pair-phone-body = На телефоне откройте «Настройки › Компьютер» и введите этот код. Он действует две минуты.
+dialog-pair-phone-left = Осталось { $time }
+dialog-pair-phone-out = Срок действия кода истёк.
+dialog-pair-phone-new = Новый код
+dialog-pair-phone-address =
+    { $count ->
+        [one] Если телефон не находит этот компьютер, введите там этот адрес: { $address }
+        [few] Если телефон не находит этот компьютер, введите там один из этих адресов: { $address }
+        [many] Если телефон не находит этот компьютер, введите там один из этих адресов: { $address }
+       *[other] Если телефон не находит этот компьютер, введите там один из этих адресов: { $address }
+    }

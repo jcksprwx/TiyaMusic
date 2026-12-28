@@ -37,12 +37,14 @@ settings-no-match = 找不到符合「{ $query }」的設定
 settings-title = 設定
 settings-search-box = 搜尋設定
 settings-clear = 清除
+# A button above the settings, there while one changed here waits for the next start.
+settings-restart-to-apply = 重新啟動以套用
 
 ## Account
 
-settings-signed-in-desc = 使用 Google 登入。您的主頁、圖書館和讚都來自此帳戶。在 Windows 憑證管理器中加密儲存。
-settings-signed-in-desc-system = 使用 Google 登入。您的主頁、圖書館和讚都來自此帳戶。保存在系統鑰匙圈中；如果用不了，就保存在只有你能讀取的檔案裡。
-settings-sign-out = 退出
+settings-signed-in-desc = 已用 Google 登入。首頁、媒體庫和喜歡的內容都來自這個帳戶。已加密並儲存在 Windows 認證管理員中。
+settings-signed-in-desc-system = 已用 Google 登入。首頁、媒體庫和喜歡的內容都來自這個帳戶。存在系統鑰匙圈裡；不能用時，就存在只有你能讀的檔案裡。
+settings-sign-out = 登出
 settings-channel = 頻道
 settings-channel-desc = 你的 Google 帳戶和它管理的每個 YouTube 頻道，都有各自的媒體庫、喜歡、歷史記錄和推薦。
 settings-not-signed-in = 尚未登入
@@ -71,14 +73,24 @@ settings-pick-up-queue = 從其他裝置接續待播清單
 settings-pick-up-queue-desc = 這裡沒播東西時，將上次在其他裝置上播放的待播清單匯入並暫停。需要 Premium。
 settings-resume-on-open = 開啟應用程式時繼續播放
 settings-resume-on-open-desc = 從上次停下的地方繼續播放最後一首歌，應用程式在登入時從系統匣啟動時也一樣。
+settings-shuffle-mode = 隨機播放模式
+settings-shuffle-mode-desc = 「平衡」會將藝人與專輯均勻分散在佇列中。「純隨機」則使用單純的隨機排序，不調整藝人間距。
+settings-shuffle-mode-balanced = 平衡
+settings-shuffle-mode-random = 純隨機
 settings-shuffle-unplayed-albums = 只隨機播放專輯裡還沒播的曲目
 settings-shuffle-unplayed-albums-desc = 播專輯時打開隨機播放，接下來只會打亂這個待播清單裡還沒開始播的曲目。
 settings-smart-shuffle = 智慧隨機播放
-settings-smart-shuffle-desc = 隨機播放時，會混入與目前歌曲相近的歌，每三首之後一首。關閉隨機播放後，這些歌會去掉。
+settings-smart-shuffle-desc = 允許將隨機播放切換到智慧隨機播放，每三首歌後混入一首與目前曲目相近的歌。關閉此選項會移除混入的推薦曲目，並讓隨機播放控制維持兩段式切換。
+settings-shuffle-off = 已關閉隨機播放
+settings-shuffle-tip-off = 隨機播放已關閉（按一下以開啟）
+settings-shuffle-tip-off-menu = 按一下以隨機播放 · 按右鍵查看選項
+settings-shuffle-tip-on = 隨機播放已開啟（按一下以關閉）
+settings-shuffle-tip-on-smart = 隨機播放已開啟（按一下以切換為智慧隨機播放）
+settings-shuffle-tip-smart = 智慧隨機播放已開啟（按一下以關閉）
 settings-gapless-playback = 無縫播放
-settings-gapless-playback-desc = 連續播放歌曲，中間不停頓，適合本來就接在一起的專輯和現場錄音。
-settings-crossfade-songs = 淡入淡出歌曲
-settings-crossfade-songs-desc = 將每首歌曲的結尾融合到下一首歌曲的開頭。
+settings-gapless-playback-desc = 歌和歌之間不停頓直接接著播，適合本來就連在一起的專輯和現場錄音。
+settings-crossfade-songs = 淡入淡出
+settings-crossfade-songs-desc = 把上一首的結尾和下一首的開頭疊起來播。
 settings-crossfade-length = 淡入淡出長度
 settings-crossfade-style = 淡入淡出方式
 settings-crossfade-style-desc = 用固定速度疊、讓淡入淡出的開頭結尾比較順，或在接近中間時換低音。
@@ -92,9 +104,11 @@ settings-skip-silence-desc = 歌曲後半段安靜幾秒就直接下一首。會
 settings-keep-screen-on = 播音樂時保持螢幕開啟
 settings-keep-screen-on-desc = 播歌時請系統保持螢幕開啟，就像播音樂影片時一樣。反正音樂本來就會請電腦不要睡著。
 settings-double-click-play = 按兩下播放歌曲
-settings-double-click-play-desc = 在清單裡按一下歌曲只會選取、不會播；按兩下才會播。
+settings-double-click-play-desc = 按一下歌曲列只會反白標示，不會進入選取模式；按兩下（或點封面的播放圖示）才會播放。按住 Ctrl 點選、按住 Shift 點選或使用「選取」仍可挑選多個項目。
 settings-queue-up-next = 加入待播清單先播
 settings-queue-up-next-desc = 加進待播清單的歌會排在播放清單剩下的歌和自動播放前面，依你加入的順序播放。
+settings-hide-disconnected-outputs = 隱藏無法使用的音訊輸出
+settings-hide-disconnected-outputs-desc = 隱藏未接上螢幕且已中斷連線的 HDMI 與 DisplayPort 音訊輸出。
 settings-hide-explicit-songs = 隱藏兒童不宜歌曲
 settings-hide-explicit-songs-desc = 標了 E 的歌不進清單、搜尋、待播清單和自動播放。已經在播的會播完。
 settings-hidden-artists = 已隱藏的藝人
@@ -113,21 +127,21 @@ settings-use-youtubes-restricted-mode-desc = 更嚴格：YouTube 還會拿掉它
 ## Song ratings
 
 settings-song-ratings = 歌曲評分
-settings-ratings-player-button = 播放器中的「不喜歡」按鈕
-settings-ratings-player-button-desc = 在心形旁顯示大拇指向下按鈕。
-settings-ratings-list-icons = 歌曲清單中的評級圖標
-settings-ratings-list-icons-desc = 在持續時間旁顯示評分。將滑鼠懸停在未評級的歌曲上即可顯示其「讚」按鈕。
-settings-ratings-dim-disliked = 昏暗不喜歡的歌曲
-settings-ratings-dim-disliked-desc = 在歌曲清單中以柔和的色彩顯示不喜歡的歌曲。
-settings-ratings-skip-disliked = 不喜歡跳到下一首
-settings-ratings-skip-disliked-desc = YouTube Music確認不喜歡後前進。 Listen中的嘉賓一起跟隨主持人的播放。
+settings-ratings-player-button = 播放器裡的「不喜歡」按鈕
+settings-ratings-player-button-desc = 在愛心旁邊顯示「不喜歡」按鈕。
+settings-ratings-list-icons = 歌曲清單裡的評分圖示
+settings-ratings-list-icons-desc = 在時間長度旁顯示評分。停在還沒評分的歌上會出現喜歡按鈕。
+settings-ratings-dim-disliked = 調暗不喜歡的歌
+settings-ratings-dim-disliked-desc = 在歌曲清單裡用比較淡的顏色顯示不喜歡的歌。
+settings-ratings-skip-disliked = 按不喜歡就跳下一首
+settings-ratings-skip-disliked-desc = YouTube Music 確認不喜歡後就往前跳。一起聽裡的來賓會跟著主持人的播放。
 settings-ratings-dislike-notices = 不喜歡通知
-settings-ratings-dislike-notices-desc = 儲存或刪除不喜歡的內容時顯示訊息。
-settings-ratings-unlike-notices = 喜歡刪除通知
-settings-ratings-unlike-notices-desc = 在將刪除傳送至 YouTube Music 之前顯示撤銷按鈕。
-settings-ratings-safe-likes = 安全喜歡的歌曲
-settings-ratings-safe-likes-desc = 按住「讚」按鈕可刪除「讚」。
-settings-ratings-hold-to-remove = 按住可刪除類似
+settings-ratings-dislike-notices-desc = 存下或移除不喜歡時顯示訊息。
+settings-ratings-unlike-notices = 移除喜歡通知
+settings-ratings-unlike-notices-desc = 在將移除同步到 YouTube Music 之前，先顯示復原按鈕。
+settings-ratings-safe-likes = 保護喜歡的歌
+settings-ratings-safe-likes-desc = 要按住喜歡按鈕才會移除喜歡。
+settings-ratings-hold-to-remove = 按住以移除喜歡
 
 ## Sound
 
@@ -152,8 +166,10 @@ settings-pin-none = 沒有釘選
 settings-this-computer = 這部電腦
 settings-on-your-network = 在你的網路上
 settings-playing-on = 正在 { $name } 上播放
-settings-connecting-to = 正在連線到 { $name }…
-settings-couldnt-play-on = 無法在 { $name } 上播放：改在這台電腦上播放
+# The player bar's "Play on" button, with speakers picked that aren't playing (not found yet, or let go of while nothing plays).
+settings-play-on-picked = 播放到：{ $name }
+settings-connecting-to = 正在連到 { $name }…
+settings-couldnt-play-on = 無法在 { $name } 上播放：改在這部電腦上播
 settings-windows-default = Windows 預設
 settings-system-default = 系統預設
 settings-not-connected = { $name }（未連線）
@@ -176,24 +192,35 @@ settings-centre = 置中
 
 ## Equalizer
 
-settings-equalizer = 均衡器
-settings-equalizer-desc = 將聲音塑造為從深沉的低音到高音。只有您聽到的內容會改變：下載或其他人聽到的內容不會改變。
+settings-equalizer = 等化器
+settings-equalizer-desc = 從低音到高音調整音色。只有你聽到的會變：下載的不會，一起聽裡別人聽到的也不會。
 settings-preset = 預設
 settings-custom = 自訂
 settings-equalizer-preset = 等化器預設
+# The equalizer's presets.
+settings-eq-flat = 平坦
+settings-eq-bass-boost = 低音加強
+settings-eq-treble-boost = 高音加強
+settings-eq-vocal = 人聲
+settings-eq-rock = 搖滾
+settings-eq-pop = 流行
+settings-eq-electronic = 電子
+settings-eq-acoustic = 不插電
+settings-eq-classical = 古典
+settings-eq-late-night = 深夜
 # Not shown: words a search in Settings finds the equalizer by.
-settings-equalizer-search-words = 均衡器頻段低音中高音頻率
-settings-prevent-clipping = 防止削波
-settings-prevent-clipping-desc = 將所有聲音調低到樂團增強的程度，這樣大聲的歌曲就不太可能發出劈啪聲。
-settings-0-db = 0 分貝
+settings-equalizer-search-words = 等化器 頻段 低音 中音 高音 頻率
+settings-prevent-clipping = 防止破音
+settings-prevent-clipping-desc = 照推高的量把整體先轉小，大聲的歌比較不會滋滋叫。
+settings-0-db = 0 dB
 
-## Playback speed
+## Speed and effects
 
 settings-playback-speed = 速度與效果
-settings-playback-speed-desc = 歌可以播快播慢、升降調、加殘響，也能從播放器列上的按鈕調。歌詞會跟著走。除了你要求記住的歌以外，每次重開 TiyaMusic 就回到正常。
+settings-playback-speed-desc = 歌可以播快播慢、升降調、加殘響或增強低音，也能從播放器列上的按鈕調。歌詞會跟著走。除了你要求記住的歌以外，每次重開 Aeri 就回到正常。
 settings-speed = 速度
 settings-podcast-speed = Podcast 播放速度
-settings-podcast-speed-desc = Podcast 單集改以這個速度播放，重開 TiyaMusic 後也會保留。播放單集時，播放器列的速度會跟著調整這個值。
+settings-podcast-speed-desc = Podcast 單集改以這個速度播放，重開 Aeri 後也會保留。播放單集時，播放器列的速度會跟著調整這個值。
 settings-keep-pitch = 保持音高
 settings-keep-pitch-desc = 播快播慢不變高變低。關掉的話，音高跟著速度變，像黑膠唱片一樣。
 settings-transpose = 移調
@@ -206,6 +233,7 @@ settings-reverb-hall = 大廳
 settings-reverb-big-hall = 大禮堂
 settings-bass-desc = 把低音往上提，效果疊在等化器之後。只有你聽得到：下載的不會有。
 settings-playback-speed-jam-note = 在一起聽裡會回到正常，這樣大家聽到的才一樣。
+settings-playback-speed-phone-note = 目前由你的手機播放，使用手機原本的速度且不含這些效果。切換回這台電腦播放時效果就會回來。
 settings-remembered-songs = 已記住的歌曲
 settings-remembered-eq = 等化器：{ $preset }
 settings-remembered-forget = 忘記
@@ -216,7 +244,7 @@ settings-remembered-count =
        *[other] { $count } 首歌
     }
 settings-sources = 來源
-settings-sources-empty = 加上你自己的音訊來源後，來源裡有的歌就從那裡播。TiyaMusic 不提供任何來源。
+settings-sources-empty = 加上你自己的音訊來源後，來源裡有的歌就從那裡播。Aeri 不提供任何來源。
 settings-sources-note = 照這個順序問，而且比 YouTube Music 先問。變更從下一首開始生效。
 settings-sources-downloads = 從來源下載
 settings-sources-downloads-desc = 你下載的歌如果來源裡有，就從那裡拿。除非下載設成 MP3，否則留原本的檔。無損檔可能大十倍以上，自動下載的歌也一樣。
@@ -232,20 +260,20 @@ settings-source-insecure = 請用 https:// 位址。一般的 http:// 只在這�
 settings-source-unreachable = 連不到那個位址。可能掛了，或被你的網路或網路業者擋住。
 settings-source-not-a-source = 那個位址沒有用來源該有的方式回應。
 settings-source-no-search = 那個來源不能查歌，所以不能用。
-settings-source-declined = 這個來源不接受 TiyaMusic 的請求。
+settings-source-declined = 這個來源不接受 Aeri 的請求。
 settings-source-already-added = 那個來源已經在你的清單裡。
 settings-source-save-failed = 存不了你的來源：{ $error }
 settings-source-answered = 這個來源已回應。
 
 ## Music videos
 
-settings-music-videos = 音樂視頻
-settings-songs-not-videos = 播放歌曲，而非音樂視頻
-settings-songs-not-videos-desc = 當 YouTube Music 有一個官方音樂錄影帶時，它會播放其歌曲（專輯錄音）：沒有前奏、小品或純影片編輯。清單仍然顯示它們所持有的內容。
-settings-show-music-videos = 顯示音樂視頻
-settings-show-music-videos-desc = 音樂影片作為行動影片播放，有自己的聲音，沒有歌詞。歌曲原位播放時關閉，歌曲在播放時沒有歌曲和視頻開關；音樂視頻保留他們的。
-settings-video-quality = 視訊質量
-settings-video-quality-desc = 音樂錄影帶播放得如此銳利，或影片播放時最接近它。 1080p 的工作量大約是 720p 的三倍，速度較慢的電腦可能無法跟上。
+settings-music-videos = 音樂影片
+settings-songs-not-videos = 播歌曲，不要播音樂影片
+settings-songs-not-videos-desc = 官方 MV 只播它的歌（專輯錄音）：沒有前奏口白、小短劇和影片限定版。清單還是照它原本收的顯示。
+settings-show-music-videos = 顯示音樂影片
+settings-show-music-videos-desc = 音樂影片用會動的畫面播，有自己的聲音、沒有歌詞。用歌曲代替播放時關掉的話，歌曲在正在播放裡就沒有歌曲/影片切換；音樂影片保有自己的切換。
+settings-video-quality = 影片畫質
+settings-video-quality-desc = 音樂影片最高播到這個畫質，沒有就播最接近的低一點的。1080p 的工作量大約是 720p 的三倍，慢一點的電腦可能跟不上。
 settings-ambient-light = 環境光
 settings-ambient-light-desc = 正在播放會跟著影片顏色發光。
 settings-animated-covers = 動態封面
@@ -278,11 +306,11 @@ settings-skip-translation-desc = 來源判定是這些語言之一時，留下�
 settings-lyrics-look = 歌詞樣式
 settings-lyrics-look-desc = 使用另一個已安裝主題的歌詞樣式，應用程式其餘部分則維持你原本的主題。
 settings-text-size = 文字大小
-settings-text-size-desc = 放大或縮小歌詞。在主題本身的大小之上工作。
+settings-text-size-desc = 把歌詞放大或縮小。在主題自己的大小上面再調。
 settings-larger = 更大
-settings-smaller = 較小
+settings-smaller = 更小
 settings-line-weight = 字重
-settings-line-weight-desc = 歌詞有多粗，用來代替主題自己的字重。
+settings-line-weight-desc = 歌詞有多粗，取代主題自己的字重。
 settings-theme-default = 主題預設
 settings-lyrics-font = 歌詞字型
 settings-lyrics-font-desc = 只套在歌詞行。拼音和翻譯還是用應用程式的字型。
@@ -294,26 +322,27 @@ settings-weight-semibold = 半粗
 settings-weight-bold = 粗體
 settings-weight-extra-bold = 特粗
 settings-translation-size = 譯文大小
-settings-translation-size-desc = 把歌詞旁邊的譯文和羅馬音放大或縮小。100% 是主題自己的大小。
-settings-quick-line-changes = 快速切換歌詞行
-settings-quick-line-changes-desc = 下一行快速卡入到位，Better Lyrics 方式。關閉後，每個主題都按照自己的步調移動。
-settings-lyrics-full-frame-rate = 螢幕更新率下的歌詞
-settings-lyrics-full-frame-rate-desc = 同步歌詞的動畫效果與螢幕刷新的速度一樣快，例如 144 Hz 顯示器上的幀速率為 144 fps，而不是 60。在快速螢幕上更流暢，可用於更多的 CPU 和圖形工作。
+settings-translation-size-desc = 把歌詞旁的譯文和拼音放大或縮小。100% 就是主題自己的大小。
+settings-quick-line-changes = 快速切行
+settings-quick-line-changes-desc = 下一行啪一聲直接卡到位，Better Lyrics 方式。關掉的話，每個主題照自己的步調走。
+settings-lyrics-full-frame-rate = 用螢幕更新率播歌詞
+settings-lyrics-full-frame-rate-desc = 對好時的歌詞動畫跟螢幕一樣快，例如 144 Hz 螢幕就跑 144 fps，而不是 60。在高更新率螢幕上比較順，會多用一點 CPU 和顯示資源。
 
 ## Lyrics timing
 
-settings-lyrics-timing = 歌詞時間軸
-settings-timing-offset = 時序偏移
-settings-timing-offset-desc = 將所有歌詞向後移動 (+) 或向前移動 (−)。
-settings-word-synced-trim = 字同步修剪
-settings-word-synced-trim-desc = 音節和詞同步歌詞的額外轉換。
-settings-line-synced-trim = 線同步修剪
-settings-line-synced-trim-desc = 行同步歌詞的額外移位。
-settings-later = 稍後
-settings-earlier = 早些時候
+settings-lyrics-timing = 歌詞時間
+settings-timing-offset = 時間偏移
+settings-timing-offset-desc = 把全部歌詞往後移（+）或往前移（−）。
+settings-word-synced-trim = 逐字對時微調
+settings-word-synced-trim-desc = 按音節和按字對的歌詞再多移一點。
+settings-line-synced-trim = 逐行對時微調
+settings-line-synced-trim-desc = 按行對的歌詞再多移一點。
+settings-later = 晚一點
+settings-earlier = 早一點
 
 ## Lyrics sources
 
+settings-netease-source-desc = 用歌名、藝人和長度去網易雲音樂找。中文歌很齊，常有中文翻譯和拼音。
 settings-lyrics-sources = 歌詞來源
 settings-lyrics-sources-note = 照這個順序試。關掉一個就跳過它；在正在播放的 ⋯ 選單裡可以幫單首歌換來源。
 settings-lower = 往下
@@ -321,14 +350,14 @@ settings-higher = 往上
 
 ## Appearance
 
-settings-mode-desc-windows = 任何主題的淺色或深色頁。系統遵循Windows的應用程式模式。現在播放仍然是黑暗的，在專輯封面上。
-settings-mode-desc = 任何主題的淺色或深色頁。系統遵循您的系統設定。現在播放仍然是黑暗的，在專輯封面上。
+settings-mode-desc-windows = 任何主題的淺色或深色頁。跟隨系統就是跟 Windows 的應用程式模式。正在播放蓋在專輯封面上，維持深色。
+settings-mode-desc = 任何主題的淺色或深色頁。跟隨系統就是跟你系統的設定。正在播放蓋在專輯封面上，維持深色。
 settings-mode = 模式
-settings-accent-desc-file = 遵循 theme.conf 中的顏色：重音、文字以及背景（如果您願意）。儲存文件，應用程式將在幾秒鐘內運行。 wallust 或 pywal 也可以寫。
-settings-accent-desc-windows = 主題的顏色、您的 Windows 強調色、顏色檔案或您選擇的顏色。
-settings-accent-desc = 主題的顏色、顏色檔案或您選擇的顏色。
+settings-accent-desc-file = 跟著 theme.conf 走：強調色、文字，有需要的話連背景也跟。存檔幾秒後應用程式就跟上。wallust 或 pywal 也可以寫它。
+settings-accent-desc-windows = 主題色、你的 Windows 強調色、色彩檔，或自己挑一個。
+settings-accent-desc = 主題色、色彩檔，或自己挑一個。
 settings-accent-colour = 強調色
-settings-edit-file = 編輯文件
+settings-edit-file = 編輯檔案
 settings-custom-accent-colour = 自訂強調色
 settings-accent-coloured-controls = 強調色控制項
 settings-accent-coloured-controls-desc = 播放鍵和音量滑桿用強調色，和進度線一樣。
@@ -347,11 +376,11 @@ settings-hide-covers-desc = 把每張封面保留為中性色塊且不抓圖，�
 settings-animated-background = 動態背景
 settings-animated-background-desc = 專輯封面在背後慢慢漂，背景會動的主題才有效。
 settings-background-speed = 背景速度
-settings-background-speed-desc = 在背景會動的主題裡，背景漂移有多快。100% 是主題自己的速度。
+settings-background-speed-desc = 背景漂多快，背景會動的主題才有效。100% 就是主題自己的速度。
 settings-faster = 更快
 settings-slower = 更慢
 settings-background-brightness = 背景亮度
-settings-background-brightness-desc = 讓正在播放和各頁面後面的封面更亮或更暗。100% 是主題自己的亮度。
+settings-background-brightness-desc = 把正在播放和各頁面後面的封面調亮或調暗。100% 就是主題自己的亮度。
 settings-brighter = 更亮
 settings-darker = 更暗
 settings-animation-speed = 動畫速度
@@ -360,6 +389,10 @@ settings-high-refresh = 高更新率
 settings-high-refresh-desc = 播放和動畫以螢幕的更新率運行，例如 120 fps。視窗顯示時會多用一點電。
 settings-smooth-scrolling = 平滑捲動
 settings-smooth-scrolling-desc = 滑鼠滾輪一格一格滑順過去。關掉就一格跳一格。觸控板兩種一樣。
+settings-always-show-scrollbars = 一律顯示捲軸
+settings-always-show-scrollbars-desc = 即使在預設隱藏捲軸的主題中也顯示捲軸。
+settings-compact-collection-actions = 精簡播放清單標題列操作
+settings-compact-collection-actions-desc = 將「選取」、「媒體庫」、「下載」與「排序」改為圖示按鈕，並將「電台」移至更多選單中，讓標題列控制項維持在同一行。
 settings-rubber-band-scrolling = 橡皮筋捲動
 settings-rubber-band-scrolling-desc = 頁面可以拉過最上或最下再彈回來。關掉就停在兩端。
 settings-flat-background = 純色背景
@@ -374,30 +407,30 @@ settings-classic-title-bar-desc = 方形視窗按鈕排在右上角，而不是�
 settings-pulse-with-the-music = 跟著音樂跳
 settings-pulse-with-the-music-desc = 背景跟著節拍脹大，背景會動的主題才有效。
 settings-visualizer = 視覺化
-settings-visualizer-desc = 正在播放底部的條形會隨音樂起伏，使用強調色。
-settings-dim-bright-covers = 昏暗明亮的封面
-settings-dim-bright-covers-desc = 當專輯封面明亮時使背景變暗，以便其上的歌詞和標題易於閱讀。深色封面保持原樣。
-settings-font = 字體
-settings-font-desc = 對於整個應用程式和歌詞。此電腦上安裝的任何字體都可以使用，例如專為您的語言而設計的。
+settings-visualizer-desc = 正在播放底部的長條跟著音樂跳，用強調色。
+settings-dim-bright-covers = 壓暗太亮的封面
+settings-dim-bright-covers-desc = 專輯封面太亮就把背景壓暗，歌詞和標題才看得清楚。深色封面不動。
+settings-font = 字型
+settings-font-desc = 整個應用程式和歌詞都用它。這部電腦上裝的字型都能用，例如為你的語言做的字型。
 settings-themes = 主題
-settings-themes-included-note = 每個主題都會重新設計背景、歌詞、封面、播放器列和應用程式其餘部分，上面所有設定在每個主題裡都能用。TiyaMusic 內建這兩個主題，下方還可以安裝更多。
+settings-themes-included-note = 每個主題都會重新設計背景、歌詞、封面、播放器列和應用程式其餘部分，上面所有設定在每個主題裡都能用。Aeri 內建這兩個主題，下方還可以安裝更多。
 settings-zoom = 縮放
-settings-zoom-desc = 使一切變大或變小。 Ctrl + 加號和 Ctrl + 減號執行相同操作，Ctrl + 0 返回 100%。
-settings-window-material-desc = Windows 11 的資料位於頁後面，取代主題背景。
-settings-window-material-desc-needs-opengl = Windows 11 的資料在頁面後面。需要 OpenGL，而不是 Vulkan。
-settings-window-material = 窗戶材質
-settings-window-material-restart-desc = 視窗從下一次開始時取得新材料。
-settings-themes-font = 主題的字體
-settings-installed-on-this-pc = 已安裝在此電腦上
-settings-looking-for-fonts = 正在尋找字體...
+settings-zoom-desc = 把全部東西放大或縮小。Ctrl + 加號和 Ctrl + 減號一樣，Ctrl + 0 回到 100%。
+settings-window-material-desc = Windows 11 藏在頁面後面的材質，取代主題的背景。
+settings-window-material-desc-needs-opengl = Windows 11 藏在頁面後面的材質。要 OpenGL，不要用 Vulkan。
+settings-window-material = 視窗材質
+settings-window-material-restart-desc = 下次啟動時視窗才換新材質。
+settings-themes-font = 主題的字型
+settings-installed-on-this-pc = 已裝在這部電腦上
+settings-looking-for-fonts = 正在找字型…
 
 ## Mini player
 
-settings-pill-mini-player-desc = 實驗性的。一個小藥丸，當您指向它時就會顯示其控制項。雙擊它可查看完整視窗。
-settings-pill-mini-player-desc-needs-opengl = 實驗性的。一個小藥丸，當您指向它時就會顯示其控制項。需要 OpenGL，而不是 Vulkan。
+settings-pill-mini-player-desc = 實驗功能。一顆小膠囊，停在上面才顯示控制項。按兩下回到完整視窗。
+settings-pill-mini-player-desc-needs-opengl = 實驗功能。一顆小膠囊，停在上面才顯示控制項。要 OpenGL，不要用 Vulkan。
 settings-mini-player = 迷你播放器
 settings-auto-mini-player = 沒在前景時切到迷你播放器
-settings-auto-mini-player-desc = 切到別的應用程式時，視窗會變成迷你播放器。回到 TiyaMusic 會變回完整視窗；按迷你播放器就維持迷你播放器。
+settings-auto-mini-player-desc = 切到別的應用程式時，視窗會變成迷你播放器。回到 Aeri 會變回完整視窗；按迷你播放器就維持迷你播放器。
 settings-pill-mini-player = 膠囊迷你播放器
 settings-mini-autohide = 自動隱藏控制項
 settings-mini-swipe = 滑到角落
@@ -412,8 +445,8 @@ settings-mini-pill-extended-desc = 顯示歌詞時，迷你播放器保持停在
 settings-mini-pill-snap = 拖曳後自動貼齊
 settings-mini-pill-snap-desc = 把膠囊放在螢幕角落或上下邊緣中點附近時，會自動滑進那個位置；放在其他地方就會停在你放下的位置。
 settings-mini-cover-bg = 封面背景
-settings-mini-cover-bg-desc = 歌曲封面鋪滿迷你播放器卡片，在歌詞和控制項後面變暗。
-settings-mini-cover-blur = 封面模糊指數
+settings-mini-cover-bg-desc = 歌曲封面鋪滿迷你播放器卡片，在歌詞和控制項後面調暗。
+settings-mini-cover-blur = 封面模糊程度
 settings-mini-cover-opacity = 封面不透明度
 settings-mini-pill-opacity = 膠囊不透明度
 settings-mini-pill-opacity-desc = 膠囊背景，以及沒有封面時卡片背景有多不透明。文字、封面和按鈕維持不透明。
@@ -433,20 +466,77 @@ settings-app-icon-note = 換視窗、工作列、系統匣和開始功能表上�
 settings-app-icon-note-desktop = 桌面捷徑是幫所有使用者裝的，所以會留著安裝時的圖示
 settings-app-icon = 應用程式圖示
 settings-preview = 預覽
-settings-preview-desc = 它在工作列和托盤中的外觀。
+settings-preview-desc = 在工作列和系統匣裡長這樣。
 settings-app-icon-named = 應用程式圖示：{ $name }
+# The app icons' names. "YT Music" and "Fluent" stay as they are.
+settings-app-icon-classic = 經典
+settings-app-icon-smile-ring = 微笑圈
+settings-app-icon-rust-gear = 鏽齒輪
+settings-app-icon-waveform = 波形
+settings-app-icon-record = 唱片
+settings-app-icon-lit-line = 發光線
+settings-app-icon-duet = 二重唱
+settings-app-icon-warp = 穿梭
 
 ## Connections
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = 讓這部電腦上的 Stream Deck 外掛控制播放。
+settings-link-phone = 手機上的 Aeri
+settings-link = Aeri Link
+settings-link-desc = 在家庭網路上透過這台電腦或已配對的手機播放音樂，彼此遙控並保持同步。
+settings-link-pair = 配對手機
+settings-link-pair-desc = 取得一組代碼以便在手機上輸入。兩台裝置必須連上同一個網路。
+settings-link-show-code = 顯示代碼
+settings-link-paired = 已與 { $name } 配對。
+settings-link-here-now = 目前已連線
+settings-link-here-moment = 剛才還在線上
+settings-link-here-minutes =
+    { $count ->
+        [one] 上次在線是 { $count } 分鐘前
+       *[other] 上次在線是 { $count } 分鐘前
+    }
+settings-link-here-hours =
+    { $count ->
+        [one] 上次在線是 { $count } 小時前
+       *[other] 上次在線是 { $count } 小時前
+    }
+settings-link-here-days =
+    { $count ->
+        [one] 上次在線是 { $count } 天前
+       *[other] 上次在線是 { $count } 天前
+    }
+settings-link-forget = 忘記
+settings-link-not-forgotten = 無法永久忘記 { $name }，下次啟動 Aeri 時它仍會出現。
+settings-link-your-phone = 你的手機
+settings-link-open-there = 在手機上開啟 Aeri 以連線
+settings-link-reconnecting = 正在重新連線…
+settings-link-reconnecting-to = 正在重新連線到 { $name }…
+settings-link-not-moved = 無法將音樂移轉到 { $name }
+settings-link-not-back = 無法從 { $name } 取回音樂播放
+settings-link-cant-play = { $name } 無法播放這台電腦上的檔案
+settings-link-their-song = { $name } 上的一首歌
+settings-link-share-sources = 與 { $name } 分享我的來源
+settings-link-share-sources-desc = 透過加密連線將你的來源位址（包含其中的任何金鑰）傳送到 { $name }。
+settings-link-share-sources-left-out =
+    { $count ->
+        [one] 已排除這台電腦本機上的 { $count } 個來源。
+       *[other] 已排除這台電腦本機上的 { $count } 個來源。
+    }
+settings-link-sources-added =
+    { $count ->
+        [one] 已從 { $name } 新增 { $count } 個來源。已啟用，但不會用於下載。
+       *[other] 已從 { $name } 新增 { $count } 個來源。已啟用，但不會用於下載。
+    }
 settings-lastfm-connected = 正在把你聽的歌記錄到 { $name } 的個人檔案。
-settings-lastfm-allow = 在瀏覽器開啟的 Last.fm 頁面上允許 TiyaMusic。
+settings-lastfm-allow = 在瀏覽器開啟的 Last.fm 頁面上允許 Aeri。
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = 來不及在那頁允許
 settings-lastfm-desc = 把你聽的歌記錄到你的 Last.fm 個人檔案。
-# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
+# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = 這個版本的 Aeri 無法使用 Last.fm。
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
+settings-lastfm-signed-out = Last.fm 已將你登出，請在設定中重新連線以繼續記錄。
 settings-disconnect = 中斷連線
 settings-connect = 連線
 settings-listenbrainz-connected = 正在把你聽的歌傳到 { $name } 的個人檔案。
@@ -471,9 +561,8 @@ settings-listenbrainz-not-a-server = 該伺服器位址未以 ListenBrainz API �
 # { $language } is the system's language, in its own name.
 settings-language-system = 跟隨系統（{ $language }）
 settings-language = 語言
-settings-language-desc = 應用程式介面的語言。歌曲標題、名稱和 YouTube Music 內容區塊使用下方選擇的歌曲資訊語言。
-settings-restart-to-apply = 重新啟動以套用
-settings-language-restart-desc = 下次開啟應用程式時會使用新語言。
+settings-language-desc = 應用程式自己的文字。歌名、人名和 YouTube Music 的內容區塊用下面的歌曲資訊語言。
+settings-language-restart-desc = 下次啟動時應用程式才換語言。
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.
 
@@ -495,9 +584,9 @@ settings-window = 視窗
 settings-window-on-top = 視窗保持在最上層
 settings-window-on-top-desc = 完整視窗會一直停在其他視窗上面。迷你播放器有它自己的設定。
 settings-open-on = 啟動頁面
-settings-open-on-desc = 應用程式啟動的頁面。圖書館自己的選項卡需要您登入（下載除外）；登出後，應用程式將在主頁上開啟。
+settings-open-on-desc = 應用程式開啟時停哪一頁。媒體庫的分頁要登入才進得去（下載除外）；沒登入就停在首頁。
 settings-home = 首頁
-settings-close-to-tray-desc-linux = 在系統匣留一個圖示。按 × 把視窗收到那裡，音樂繼續播。按一下圖示可顯示或隱藏視窗，或用選單顯示、隱藏或結束。在 GNOME 等部分桌面上，按一下會打開選單。點系統媒體控制裡的歌也可以叫回視窗，Ctrl+Q 直接結束。
+settings-close-to-tray-desc-linux = 在系統匣留一個圖示。按 × 把視窗收到那裡，音樂繼續播。按一下圖示可顯示或隱藏視窗，或用選單顯示、隱藏或結束。在 GNOME 等部分桌面上，按一下會打開選單。若桌面環境支援，在圖示上滾動滑鼠滾輪可調整音量。點系統媒體控制裡的歌也可以叫回視窗，Ctrl+Q 直接結束。
 settings-close-to-tray-desc = 在系統匣留一個圖示。按 × 把視窗收到那裡，音樂繼續播。按一下圖示可顯示或隱藏視窗，右鍵可以隱藏、顯示或結束。
 settings-close-to-tray = 關閉時收到系統匣
 settings-autostart = 隨系統啟動
@@ -518,7 +607,7 @@ settings-media-controls = 媒體控制
 settings-media-controls-desc = 在系統的媒體控制裡顯示歌曲，例如 Windows 按媒體鍵和音量鍵時出現的浮層。關掉後，鍵盤上的媒體鍵就碰不到這個應用程式。
 settings-close-to-tray-restart-desc = 在 Wayland 上，視窗重開後才能收到系統匣、叫回來。在那之前 × 只是最小化。
 settings-title-bar = 標題列
-settings-title-bar-desc = 誰來畫視窗的標題列和按鈕。自動就是桌面不畫的地方（Wayland 上的 GNOME）用 TiyaMusic 的。
+settings-title-bar-desc = 誰來畫視窗的標題列和按鈕。自動就是桌面不畫的地方（Wayland 上的 GNOME）用 Aeri 的。
 settings-title-bar-restart-desc = 下次啟動時標題列才換。
 settings-collapse-sidebar = 收合側邊欄
 settings-collapse-sidebar-desc = 窄視窗只顯示側邊欄圖示。頂端的選單鍵一樣可以切。
@@ -537,7 +626,7 @@ settings-rtss-restart-desc = 下次啟動時 RTSS 懸浮窗設定才生效。
 ## Downloads
 
 settings-downloads = 下載
-settings-downloads-note = 從他們的選單下載歌曲，或從他們的頁面下載整張專輯和播放清單。它們以您帳戶獲得的最佳品質保存，並標有封面藝術，並可以從文件中播放，甚至可以離線播放。
+settings-downloads-note = 從歌曲選單下一首，整張專輯和播放清單從它的頁面下。用你帳戶能拿到的最好音質存，帶封面，直接從檔案播，離線也能聽。
 settings-download-folder = 下載資料夾
 settings-change = 變更
 settings-open = 開啟
@@ -556,42 +645,59 @@ settings-file-lyrics-desc = 下載的歌帶上你看到的歌詞，給別的播�
 settings-file-lyrics-synced = 含時間
 settings-file-lyrics-plain = 只有字
 settings-file-lyrics-off = 不要
+settings-file-format = 檔案格式
+settings-file-format-desc = 只對之後下的歌有效。AAC 幾乎哪裡都能播。Opus 同樣大小好聽一點，但有些播放器和裝置播不出來。
+settings-file-format-aac = AAC（.m4a）
+settings-file-format-opus = Opus（.opus）
+settings-file-format-mp3 = MP3（已轉換）
+settings-file-format-mp3-desc = 只對之後下的歌有效。MP3 幾乎哪裡都能播，但它是從 YouTube 的串流轉出來的，所以聽起來比 AAC 或 Opus 差一點，檔也比較大。
+settings-no-opus = 歌沒有 Opus 時
+settings-no-opus-desc = 少數歌只有 AAC。
+settings-no-opus-aac = 存成 AAC
+settings-no-opus-skip = 略過
+settings-opus-as-ogg = 將 Opus 下載存成 .ogg
+settings-opus-as-ogg-desc = 使用 .ogg 副檔名而非 .opus，以獲得更好的其他播放器相容性。不會進行轉檔；音訊、封面、中繼資料與歌詞皆維持完全相同。
+settings-opus-as-ogg-prompt = 是否也將 { $count } 個現有的 .opus 檔案重新命名為 .ogg？
+settings-opus-as-ogg-rename = 立即重新命名
+settings-opus-as-ogg-keep = 保留為 .opus
+settings-opus-as-ogg-renamed = 已將 { $count } 個 .opus 檔案重新命名為 .ogg。
+
 ## Network
 
-settings-network = 網絡
-settings-backup-stream = 歌曲停止時使用備用串流
-settings-backup-stream-desc = 登入後，如果 YouTube 為驗證你是否為機器人而停止播放歌曲（使用 VPN 時可能發生），則使用包含影片的串流播放。會消耗更多流量。
+settings-network = 網路
+settings-backup-stream = 歌被卡住時用備用串流
+settings-backup-stream-desc = 登入後，YouTube 用驗證把歌卡掉時（用 VPN 可能會遇到），改播影片帶的那個串流。會多用一點流量。
 settings-local-network = 在你的網路上尋找喇叭
-settings-local-network-desc = 在網路上尋找 AirPlay 喇叭，讓音樂在上面播放。防火牆可能會問一次是否放行此應用程式。
-settings-local-network-hint = 防火牆可能會詢問是否放行此應用程式
-settings-airplay-searching = 正在尋找喇叭…
-settings-speakers-searching-more = 正在繼續尋找…
-settings-speakers-none = 沒有找到喇叭
-settings-backup-stream-prompt-title = 播放已停止
-settings-backup-stream-prompt-body = YouTube 為驗證你是否為機器人而停止了這首歌。使用 VPN 時可能發生。備用串流可以繼續播放，但包含影片，因此會消耗更多流量。
-settings-backup-stream-prompt-enable = 啟用並重試
+settings-local-network-desc = 在網路上找 AirPlay 和 Chromecast 喇叭來播音樂。防火牆可能會跳出來問一次要不要放行。
+settings-local-network-hint = 防火牆可能會問要不要放行
+settings-airplay-searching = 正在找喇叭…
+settings-speakers-searching-more = 正在繼續找…
+settings-speakers-none = 找不到喇叭
+settings-backup-stream-prompt-title = 播放停止了
+settings-backup-stream-prompt-body = YouTube 用驗證把這首歌卡掉了，用 VPN 時可能遇到。備用串流可以接著播，它帶著影片，會多用一點流量。
+settings-backup-stream-prompt-enable = 開啟並重試
 settings-backup-stream-prompt-settings = 設定
-settings-backup-stream-prompt-dismiss = 暫時不要
-settings-proxy = 代理
+settings-backup-stream-prompt-dismiss = 先不要
+settings-proxy = Proxy
 settings-proxy-use-system = 使用 Windows 設定
 settings-proxy-use-system-system = 使用系統設定
-settings-proxy-off = 不使用代理
-settings-proxy-desc = 發送 TiyaMusic 透過代理程式取得的所有內容：歌曲、歌詞、登入並一起收聽。
-settings-proxy-windows-uses = Windows 設定為使用 { $proxy }。
-settings-proxy-windows-none = Windows 未設定為使用代理，因此 TiyaMusic 直接連線。
-settings-proxy-environment-sets = 環境設定{ $proxy }。
-settings-proxy-environment-none = 沒有設定HTTPS_PROXY或ALL_PROXY，所以TiyaMusic直接連接。
-settings-windows-proxy = Windows代理
-settings-system-proxy = 系統代理
-settings-proxy-address = 代理地址
-settings-address = 地址
+settings-proxy-off = 不用 Proxy
+settings-proxy-desc = Aeri 抓的所有東西都走 Proxy：歌曲、歌詞、登入和一起聽。
+settings-proxy-windows-uses = Windows 設了用 { $proxy }。
+settings-proxy-windows-none = Windows 沒設 Proxy，Aeri 直接連。
+settings-proxy-environment-sets = 環境變數設了 { $proxy }。
+settings-proxy-environment-none = 沒設 HTTPS_PROXY 或 ALL_PROXY，Aeri 直接連。
+settings-windows-proxy = Windows Proxy
+settings-system-proxy = 系統 Proxy
+settings-proxy-address = Proxy 位址
+settings-address = 位址
 settings-saved = 已儲存
-settings-save = 保存
-settings-proxy-password-note = 位址中的密碼保存在 Windows 憑證管理員中。
-settings-proxy-password-note-system = 位址中的密碼保存在系統鑰匙圈中；如果用不了，就保存在只有你能讀取的檔案裡。
-settings-checking = 正在檢查中…
-settings-proxy-test-desc = 檢查 YouTube Music 是否透過此設定應答。
-settings-test-connection = 測試連接
+settings-save = 儲存
+settings-proxy-password-note = 位址裡的密碼存在 Windows 認證管理員裡。
+settings-proxy-password-note-system = 位址裡的密碼存在系統鑰匙圈裡；不能用時，就存在只有你能讀的檔案裡。
+settings-checking = 檢查中…
+settings-proxy-test-desc = 檢查 YouTube Music 透過這個設定回不回應。
+settings-test-connection = 測試連線
 settings-test = 測試
 settings-test-working = 可以用：YouTube Music 在 { $ms } 毫秒內回應了。
 settings-test-failed = 連不上：{ $error }
@@ -622,10 +728,14 @@ settings-dns-restart-desc = 下次啟動時才用新的 DNS 設定。
 
 ## Storage
 
-settings-cache-cleared = 快取已清除：{ $size } 已釋放
-settings-storage = 存儲
-settings-clearing = 正在清理中…
-settings-measuring = 測量…
+settings-cache-cleared = 已清除快取：清出 { $size }
+# How much the cache takes up, or a clear freed. { $size } is a number, such as 12 or 1.4.
+settings-size-mb = { $size } MB
+settings-size-gb = { $size } GB
+settings-size-under-mb = 不到 1 MB
+settings-storage = 儲存空間
+settings-clearing = 正在清除…
+settings-measuring = 正在測量…
 settings-cache = 快取
 settings-clear-cache = 清除快取
 settings-audio-cache = 把播過的歌留在磁碟上
@@ -646,9 +756,9 @@ settings-history-exported = { $count ->
 
 ## Keyboard shortcuts
 
-settings-play-pause = 播放/暫停
-settings-space = 空間
-settings-next-previous-song = 下一首/上一首歌曲
+settings-play-pause = 播放 / 暫停
+settings-space = 空白鍵
+settings-next-previous-song = 下一首 / 上一首歌
 settings-ctrl = Ctrl
 settings-volume-up-down = 調高 / 調低音量
 settings-shortcut-seek = 在歌裡後退 / 前進 5 秒
@@ -674,7 +784,7 @@ settings-shortcut-back-forward-mouse = 用滑鼠上一頁 / 下一頁
 settings-side-buttons = 側鍵
 settings-refresh-the-page = 重新整理頁面
 settings-f5-ctrl-r = F5 / Ctrl + R
-settings-zoom-in-out = 放大/縮小
+settings-zoom-in-out = 放大 / 縮小
 settings-shortcut-zoom-reset = 縮放回 100%
 settings-shortcut-leave = 離開全螢幕、正在播放或選取
 settings-shortcut-undo = 復原上一則訊息提供的復原
@@ -684,37 +794,47 @@ settings-esc = Esc
 ## Updates
 
 settings-updates = 更新
-settings-updates-dev-build = 更新僅適用於已安裝或可攜式應用程式（這是開發版本）。
-settings-checking-for-updates = 正在檢查更新...
-settings-up-to-date = 您使用的是最新版本 ({ $version })。
-settings-update-downloading = 正在下載{ $version }…{ $percent }%
-settings-update-ready = { $version } 版本已準備就緒。它會在您關閉 TiyaMusic 時安裝。
-settings-update-available = 版本 { $version } 已發布。 { $step }
-settings-update-failed = 無法檢查更新：{ $error }
-settings-update-rate-limited = GitHub 正在限制你所在網路的更新檢查。請在 { $minutes } 分鐘後再試。
+settings-updates-dev-build = 只有裝好的版和免安裝版才能更新（這是開發版）。
+settings-checking-for-updates = 正在檢查更新…
+settings-up-to-date = 已經是最新版（{ $version }）。
+settings-update-downloading = 正在下載 { $version }… { $percent }%
+settings-update-ready = { $version } 版已就緒。關掉 Aeri 時就會裝好。
+settings-update-available = { $version } 版出了。{ $step }
+settings-update-failed = 查不到更新：{ $error }
+settings-update-rate-limited = GitHub 在限制你這個網路的更新檢查。{ $minutes } 分鐘後再試。
 settings-version = 版本 { $version }。
-settings-automatic-updates-desc-packaged = 檢查新版本並在新版本發佈時通知您。
-settings-automatic-updates-desc = 在背景下載新版本，並在關閉應用程式時安裝它們。
+settings-automatic-updates-desc-packaged = 有新版時檢查並告訴你。
+settings-automatic-updates-desc = 在背景下好新版，關掉應用程式時裝好。
 settings-automatic-updates = 自動更新
 settings-update-channel = 更新頻道
-settings-stable = 穩定
+settings-nightly = Nightly
+settings-stable = 穩定版
 settings-status = 狀態
 settings-restart-to-update = 重新啟動以更新
 settings-download = 下載
 settings-check-now = 立即檢查
 settings-another-copy = 另一份
-settings-another-copy-desc = TiyaMusic 也是從 { $kind } 安裝的。若要刪除該副本，請執行 { $cmd }
-settings-whats-new = 最新消息
+settings-another-copy-desc = Aeri 還從 { $kind } 裝了一份。要刪那份請跑 { $cmd }
+# { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
+settings-another-copy-deb = .deb 那份
+settings-another-copy-arch = Arch 套件那份
+settings-another-copy-rpm = .rpm 那份
+settings-whats-new = 新功能
 settings-whats-new-in = { $version } 的新功能
 
 ## About
 
-settings-about-tagline = 快速、本機 YouTube Music 用戶端。
+settings-about-tagline = 又快又原生的 YouTube Music 客戶端。
+settings-copy = 複製
+settings-copy-version-tip = 按兩下複製版本
+settings-version-copied = 已複製版本
+settings-log-files = 記錄檔
+settings-log-files-desc = 這次跑的 aeri.log 和上次跑的 aeri.prev.log，回報問題時可以附上。
 settings-about-lyrics-sources = Better Lyrics API：LRCLIB、QQ、酷狗和 Better Lyrics TTML
 settings-about-themes-credit = 由社群製作，許多改編自 Better Lyrics 主題商店；每張卡片都有標註創作者
 settings-background = 背景
-settings-about-background-credit = Kawarp 的端口，麻省理工學院 © Better Lyrics
-settings-fonts-and-icons = 字體和圖標
+settings-about-background-credit = 移植 Kawarp，MIT © Better Lyrics
+settings-fonts-and-icons = 字型和圖示
 settings-about-fonts-credit = Inter、DM Sans、Google Sans Flex、Figtree、Instrument Sans (SIL OFL 1.1) • Lucide (ISC)
 # { $shown } is { $count } written with its thousands separators.
 settings-downloads-and-counting = 已下載 { $shown } 首，還在計算。

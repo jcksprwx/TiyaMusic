@@ -73,10 +73,20 @@ settings-pick-up-queue = Підхоплювати чергу з інших пр�
 settings-pick-up-queue-desc = Коли тут нічого не відтворюється, підтягнути чергу, яку ви слухали востаннє на телефоні чи в іншому місці, на паузі. Потрібен Premium.
 settings-resume-on-open = Відновлювати відтворення після відкриття застосунку
 settings-resume-on-open-desc = Продовжує останній трек з місця, де ви зупинилися, зокрема коли застосунок запускається в області сповіщень під час входу.
+settings-shuffle-mode = Режим перемішування
+settings-shuffle-mode-desc = «Збалансований» рівномірно розподіляє виконавців і альбоми по черзі. «Справжня випадковість» використовує звичайне випадкове перемішування без рознесення виконавців.
+settings-shuffle-mode-balanced = Збалансований
+settings-shuffle-mode-random = Справжня випадковість
 settings-shuffle-unplayed-albums = Перемішувати лише непрограні треки альбому
 settings-shuffle-unplayed-albums-desc = Коли ви вмикаєте перемішування під час альбому, далі перемішуються лише треки, які ще не починали грати в цій черзі.
 settings-smart-shuffle = Розумне перемішування
-settings-smart-shuffle-desc = Під час перемішування додаються схожі треки, один після кожних трьох. Вони зникають, коли перемішування вимикають.
+settings-smart-shuffle-desc = Дозволяє перемикати перемішування на Розумне перемішування, додаючи схожі треки після кожних трьох. Вимкнення цього параметра прибирає додані рекомендації та залишає кнопку перемішування двопозиційною.
+settings-shuffle-off = Перемішування вимкнено
+settings-shuffle-tip-off = Перемішування вимкнено (клацніть, щоб увімкнути)
+settings-shuffle-tip-off-menu = Клацніть для перемішування · Права кнопка для параметрів
+settings-shuffle-tip-on = Перемішування увімкнено (клацніть, щоб вимкнути)
+settings-shuffle-tip-on-smart = Перемішування увімкнено (клацніть для Розумного перемішування)
+settings-shuffle-tip-smart = Розумне перемішування увімкнено (клацніть, щоб вимкнути)
 settings-gapless-playback = Відтворення без пауз
 settings-gapless-playback-desc = Відтворює треки поспіль без паузи — для альбомів і концертних записів, що йдуть суцільно.
 settings-crossfade-songs = Плавний перехід між треками
@@ -94,7 +104,11 @@ settings-skip-silence-desc = Якщо в другій половині трек 
 settings-keep-screen-on = Не вимикати екран під час відтворення музики
 settings-keep-screen-on-desc = Поки грає трек, застосунок просить систему не вимикати екран, як під час перегляду кліпу. У будь-якому разі музика не дає комп’ютеру заснути.
 settings-double-click-play = Подвійне клацання для відтворення
-settings-double-click-play-desc = Одне клацання треку в списку виділяє його, а не вмикає; подвійне клацання запускає відтворення.
+settings-double-click-play-desc = Одне клацання підсвічує рядок треку без переходу в режим вибору; подвійне клацання (або клацання піктограми відтворення на обкладинці) запускає відтворення. Ctrl+клацання, Shift+клацання або кнопка «Вибрати» і надалі виділяють рядки.
+settings-queue-up-next = Додане до черги грає наступним
+settings-queue-up-next-desc = Ставить треки, додані до черги, перед рештою плейліста й автопродовження в тому порядку, у якому ви їх додали.
+settings-hide-disconnected-outputs = Приховувати недоступні аудіовиходи
+settings-hide-disconnected-outputs-desc = Приховує від’єднані аудіовиходи HDMI та DisplayPort, до яких не підключено монітор.
 settings-hide-explicit-songs = Приховувати треки з позначкою E
 settings-hide-explicit-songs-desc = Прибирає треки з позначкою E зі списків, пошуку, черги й автовідтворення. Поточний трек дограє до кінця.
 settings-hidden-artists = Приховані виконавці
@@ -203,10 +217,10 @@ settings-0-db = 0 дБ
 ## Speed and effects
 
 settings-playback-speed = Швидкість і ефекти
-settings-playback-speed-desc = Відтворюйте треки швидше або повільніше, в іншій тональності чи з реверберацією — також кнопкою на панелі плеєра. Текст залишається синхронізованим. Повертається до норми щоразу під час запуску TiyaMusic, крім запам’ятаних треків.
+settings-playback-speed-desc = Відтворюйте треки швидше або повільніше, в іншій тональності, з реверберацією чи сильнішим басом — також кнопкою на панелі плеєра. Текст залишається синхронізованим. Повертається до норми щоразу під час запуску Aeri, крім запам’ятаних треків.
 settings-speed = Швидкість
 settings-podcast-speed = Швидкість подкастів
-settings-podcast-speed-desc = Випуски подкастів відтворюються з цією швидкістю, і вона зберігається після перезапуску TiyaMusic. Швидкість на панелі плеєра змінює її під час відтворення випуску.
+settings-podcast-speed-desc = Випуски подкастів відтворюються з цією швидкістю, і вона зберігається після перезапуску Aeri. Швидкість на панелі плеєра змінює її під час відтворення випуску.
 settings-keep-pitch = Зберігати висоту тону
 settings-keep-pitch-desc = Швидше чи повільніше, без підвищення й пониження тону. Вимкнено — висота змінюється разом зі швидкістю, як у платівки.
 settings-transpose = Транспонування
@@ -217,7 +231,9 @@ settings-reverb-room-size = Розмір приміщення
 settings-reverb-room = Кімната
 settings-reverb-hall = Зал
 settings-reverb-big-hall = Великий зал
+settings-bass-desc = Підсилює низькі частоти поверх еквалайзера. Чуєте лише ви: завантажені файли залишаються без змін.
 settings-playback-speed-jam-note = Під час спільного прослуховування швидкість повертається до звичайної, щоб усі чули ту саму пісню.
+settings-playback-speed-phone-note = Відтворення зараз іде на телефоні з його власною швидкістю і без цих ефектів. Вони повернуться, коли музика гратиме на цьому комп’ютері.
 settings-remembered-songs = Запам’ятані треки
 settings-remembered-eq = Еквалайзер: { $preset }
 settings-remembered-forget = Забути
@@ -230,7 +246,7 @@ settings-remembered-count =
        *[other] { $count } треків
     }
 settings-sources = Джерела
-settings-sources-empty = Додайте власне аудіоджерело — треки гратимуть із нього, якщо воно їх має. TiyaMusic не надає джерел.
+settings-sources-empty = Додайте власне аудіоджерело — треки гратимуть із нього, якщо воно їх має. Aeri не надає джерел.
 settings-sources-note = Запитуються в цьому порядку, перед YouTube Music. Зміни діють із наступного треку.
 settings-sources-downloads = Завантажувати з джерел
 settings-sources-downloads-desc = Треки, які ви завантажуєте, беруться з ваших джерел, якщо вони там є. Початковий файл зберігається, якщо завантаження не налаштовано на MP3. Файли без втрат можуть бути вдесятеро більшими й навіть більшими, зокрема треки, завантажені автоматично.
@@ -246,7 +262,7 @@ settings-source-insecure = Використовуйте адресу https://. �
 settings-source-unreachable = Не вдалося підключитися до цієї адреси. Можливо, вона недоступна або заблокована вашою мережею чи інтернет-провайдером.
 settings-source-not-a-source = Ця адреса не відповіла так, як відповідає джерело.
 settings-source-no-search = Це джерело не вміє шукати треки, тож його не можна використовувати.
-settings-source-declined = Це джерело не приймає запити від TiyaMusic.
+settings-source-declined = Це джерело не приймає запити від Aeri.
 settings-source-already-added = Це джерело вже є у вашому списку.
 settings-source-save-failed = Не вдалося зберегти джерела: { $error }
 settings-source-answered = Це джерело відповіло.
@@ -277,6 +293,8 @@ settings-skip-non-music-parts-desc = Пропускає розмови, сцен
 
 settings-romanization = Транслітерація латиницею
 settings-romanization-desc = Відображає японську, корейську, китайську, кирилицю та інші писемності латинськими літерами. Синхронізується з текстом, якщо джерело надає часові позначки.
+settings-skip-romanization = Не латинізувати ці мови
+settings-skip-romanization-desc = Зберігає оригінальне письмо, коли джерело тексту визначає одну з цих мов. Переклад усе одно працює.
 settings-roman-only = Лише транслітерація тексту
 settings-roman-only-desc = Показувати транслітерацію замість кожного рядка. Лишати оригінал, якщо транслітерації немає.
 settings-translation = Переклад
@@ -347,6 +365,8 @@ settings-accent-coloured-controls = Колір акценту для елеме�
 settings-accent-coloured-controls-desc = Зафарбовує кнопку відтворення й регулятор гучності в колір акценту, як смугу поступу.
 settings-always-show-seek-knob = Завжди показувати повзунок відтворення
 settings-always-show-seek-knob-desc = У темах із повзунком його видно, навіть коли вказівник розташований за межами смуги поступу.
+settings-waveform-seek-bar = Смуга перемотування з осцилограмою
+settings-waveform-seek-bar-desc = Показує гучність треку по всій довжині поверх лінії прогресу на екрані «Зараз грає», а в інших місцях — при наведенні на лінію. З’являється після завантаження треку.
 settings-quality-badge = Якість поруч із назвою треку
 settings-quality-badge-desc = Показувати значок якості звуку поруч із назвою треку, а не в заголовку «Зараз грає».
 settings-centered-search-bar = Рядок пошуку по центру
@@ -367,8 +387,14 @@ settings-brighter = Світліше
 settings-darker = Темніше
 settings-animation-speed = Швидкість анімації
 settings-animation-speed-desc = Як швидко рухаються та з’являються сторінки, меню й панелі. Текст пісні залишається в такт музиці. 100% — стандартне значення теми.
+settings-high-refresh = Висока частота оновлення
+settings-high-refresh-desc = Відтворення й анімації працюють із частотою оновлення вашого екрана, наприклад 120 кадр/с. Споживає більше енергії, поки вікно видиме.
 settings-smooth-scrolling = Плавне прокручування
 settings-smooth-scrolling-desc = Кроки коліщатка миші прокручуються плавно. Якщо вимкнено, кожен крок прокручує одразу. Тачпади працюють однаково в обох випадках.
+settings-always-show-scrollbars = Завжди показувати смуги прокручування
+settings-always-show-scrollbars-desc = Показує смуги прокручування навіть у темах, які їх приховують.
+settings-compact-collection-actions = Компактні дії в заголовку плейліста
+settings-compact-collection-actions-desc = Використовує кнопки-піктограми для «Вибрати», «Медіатека», «Завантажити» та «Сортування» і переносить «Радіо» до меню переповнення, щоб елементи керування залишалися в один рядок.
 settings-rubber-band-scrolling = Прокручування з відскоком
 settings-rubber-band-scrolling-desc = Сторінка виходить за верх чи низ і повертається. Якщо вимкнути, вона зупиняється на краях.
 settings-flat-background = Плаский фон
@@ -376,6 +402,8 @@ settings-flat-background-desc = Один колір за сторінками й
 settings-flat-background-colour = Колір фону
 settings-frosted-glass = Матове скло
 settings-frosted-glass-desc = У відповідних темах меню й плавучі панелі розмивають тло під собою. Без ефекту вони трохи менш прозорі.
+settings-up-next-beside-lyrics = «Далі» поруч із текстом пісні
+settings-up-next-beside-lyrics-desc = На екрані «Зараз грає» кнопки «Тексти пісень» і «Черга» (а також L і Q) можуть бути увімкнені одночасно, показуючи чергу в колонці поруч із текстом. Потрібне широке вікно та тема, що показує обкладинку поруч із текстом.
 settings-classic-title-bar = Класичний рядок заголовка
 settings-classic-title-bar-desc = Квадратні кнопки вікна у правому верхньому куті, а не у вирізі. Кнопки «Зараз грає» і кнопка облікового запису поруч.
 settings-pulse-with-the-music = Пульсація в такт музиці
@@ -387,7 +415,7 @@ settings-dim-bright-covers-desc = Затемнює тло світлих обк�
 settings-font = Шрифт
 settings-font-desc = Шрифт усього застосунку й текстів пісень. Можна вибрати будь-який установлений шрифт, наприклад придатний для вашої мови.
 settings-themes = Теми
-settings-themes-included-note = Кожна тема змінює вигляд фону, тексту, обкладинки, панелі плеєра та решти програми, і всі налаштування вище працюють у кожній із них. TiyaMusic постачається з цими двома темами, а нижче можна встановити ще.
+settings-themes-included-note = Кожна тема змінює вигляд фону, тексту, обкладинки, панелі плеєра та решти програми, і всі налаштування вище працюють у кожній із них. Aeri постачається з цими двома темами, а нижче можна встановити ще.
 settings-zoom = Масштаб
 settings-zoom-desc = Змінює масштаб інтерфейсу. Ctrl + плюс і Ctrl + мінус роблять те саме. Ctrl + 0 повертає 100%.
 settings-window-material-desc = Використовує матеріал Windows 11 замість тла теми за сторінками.
@@ -404,7 +432,7 @@ settings-pill-mini-player-desc = Експериментальна функція
 settings-pill-mini-player-desc-needs-opengl = Експериментальна функція. Після наведення на капсулу з’являються кнопки керування. Потрібен OpenGL.
 settings-mini-player = Мініпрогравач
 settings-auto-mini-player = Перемикатися на мініпрогравач, коли вікно неактивне
-settings-auto-mini-player-desc = Коли ви переходите до іншого застосунку, вікно стає мініпрогравачем. Повернення до TiyaMusic повертає повне вікно; клацання мініпрогравача лишає його.
+settings-auto-mini-player-desc = Коли ви переходите до іншого застосунку, вікно стає мініпрогравачем. Повернення до Aeri повертає повне вікно; клацання мініпрогравача лишає його.
 settings-pill-mini-player = Мініпрогравач у формі капсули
 settings-mini-autohide = Ховати керування само
 settings-mini-swipe = Змахнути в кут
@@ -456,13 +484,71 @@ settings-app-icon-warp = Викривлення
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Дозволяє плагіну Stream Deck на цьому комп’ютері керувати відтворенням.
+settings-link-phone = Aeri на вашому телефоні
+settings-link = Aeri Link
+settings-link-desc = Слухайте на цьому комп’ютері або під’єднаному телефоні, керуйте одним пристроєм з іншого та тримайте обидва синхронізованими у домашній мережі.
+settings-link-pair = Під’єднати телефон
+settings-link-pair-desc = Отримайте код для введення на телефоні. Обидва пристрої мають бути в одній мережі.
+settings-link-show-code = Показати код
+settings-link-paired = Під’єднано до { $name }.
+settings-link-here-now = Зараз у мережі
+settings-link-here-moment = Востаннє тут мить тому
+settings-link-here-minutes =
+    { $count ->
+        [one] Востаннє тут { $count } хвилину тому
+        [few] Востаннє тут { $count } хвилини тому
+        [many] Востаннє тут { $count } хвилин тому
+       *[other] Востаннє тут { $count } хвилин тому
+    }
+settings-link-here-hours =
+    { $count ->
+        [one] Востаннє тут { $count } годину тому
+        [few] Востаннє тут { $count } години тому
+        [many] Востаннє тут { $count } годин тому
+       *[other] Востаннє тут { $count } годин тому
+    }
+settings-link-here-days =
+    { $count ->
+        [one] Востаннє тут { $count } день тому
+        [few] Востаннє тут { $count } дні тому
+        [many] Востаннє тут { $count } днів тому
+       *[other] Востаннє тут { $count } днів тому
+    }
+settings-link-forget = Забути
+settings-link-not-forgotten = Не вдалося назавжди забути { $name }, тому пристрій повернеться під час наступного запуску Aeri.
+settings-link-your-phone = Ваш телефон
+settings-link-open-there = Відкрийте на ньому Aeri, щоб під’єднатися
+settings-link-reconnecting = Повторне під’єднання…
+settings-link-reconnecting-to = Повторне під’єднання до { $name }…
+settings-link-not-moved = Не вдалося перенести музику на { $name }
+settings-link-not-back = Не вдалося повернути музику з { $name }
+settings-link-cant-play = { $name } не може відтворювати файли з цього комп’ютера
+settings-link-their-song = Трек на { $name }
+settings-link-share-sources = Поділитися моїми джерелами з { $name }
+settings-link-share-sources-desc = Надсилає адреси ваших джерел разом із усіма ключами в них на { $name } через зашифроване з’єднання.
+settings-link-share-sources-left-out =
+    { $count ->
+        [one] { $count } джерело на самому цьому комп’ютері не додано.
+        [few] { $count } джерела на самому цьому комп’ютері не додано.
+        [many] { $count } джерел на самому цьому комп’ютері не додано.
+       *[other] { $count } джерел на самому цьому комп’ютері не додано.
+    }
+settings-link-sources-added =
+    { $count ->
+        [one] Додано { $count } джерело з { $name }. Воно увімкнене, але не використовується для завантажень.
+        [few] Додано { $count } джерела з { $name }. Вони увімкнені, але не використовуються для завантажень.
+        [many] Додано { $count } джерел з { $name }. Вони увімкнені, але не використовуються для завантажень.
+       *[other] Додано { $count } джерел з { $name }. Вони увімкнені, але не використовуються для завантажень.
+    }
 settings-lastfm-connected = Прослуховування записуються до профілю { $name }.
-settings-lastfm-allow = Дозвольте доступ для TiyaMusic на сторінці Last.fm, що відкрилася в браузері.
+settings-lastfm-allow = Дозвольте доступ для Aeri на сторінці Last.fm, що відкрилася в браузері.
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm не отримав дозвіл вчасно
 settings-lastfm-desc = Записує прослуховування до вашого профілю Last.fm.
-# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
+# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
+settings-lastfm-unavailable = Last.fm недоступний у цій збірці Aeri.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
+settings-lastfm-signed-out = Last.fm завершив ваш сеанс. Підключіть його знову в налаштуваннях, щоб продовжити скроблінг.
 settings-disconnect = Від’єднати
 settings-connect = Під’єднати
 settings-listenbrainz-connected = Прослуховування надсилаються до профілю { $name }.
@@ -507,10 +593,12 @@ settings-hidden-home-show = Показати
 ## Window
 
 settings-window = Вікно
+settings-window-on-top = Тримати вікно поверх інших
+settings-window-on-top-desc = Повне вікно залишається поверх інших вікон. Мініплеєр має власний параметр.
 settings-open-on = Сторінка під час запуску
 settings-open-on-desc = Вибирає сторінку під час запуску. Для вкладок бібліотеки, крім завантажень, потрібно ввійти. Без входу відкриється головна.
 settings-home = Головна
-settings-close-to-tray-desc-linux = Залишає піктограму в області сповіщень. Кнопка × приховує вікно, музика продовжує грати. Клацніть піктограму, щоб показати чи приховати вікно, або відкрийте меню, щоб показати, приховати вікно чи вийти. На деяких стільницях, як-от GNOME, клацання відкриває меню. Клацання треку в системних елементах керування відтворенням теж повертає вікно. Ctrl+Q закриває застосунок.
+settings-close-to-tray-desc-linux = Залишає піктограму в області сповіщень. Кнопка × приховує вікно, музика продовжує грати. Клацніть піктограму, щоб показати чи приховати вікно, або відкрийте меню, щоб показати, приховати вікно чи вийти. На деяких стільницях, як-от GNOME, клацання відкриває меню. Прокручування коліщатка миші над піктограмою змінює гучність, якщо стільниця передає цю подію. Клацання треку в системних елементах керування відтворенням теж повертає вікно. Ctrl+Q закриває застосунок.
 settings-close-to-tray-desc = Залишає піктограму в області сповіщень. Кнопка × приховує вікно, музика продовжує грати. Клацніть піктограму, щоб показати чи приховати вікно, або клацніть правою кнопкою, щоб приховати, показати вікно чи вийти.
 settings-close-to-tray = Згортати в область сповіщень
 settings-autostart = Відкривати під час входу в систему
@@ -531,7 +619,7 @@ settings-media-controls = Елементи керування мультимед
 settings-media-controls-desc = Показує трек у системних елементах керування мультимедіа, наприклад на панелі, яку Windows показує для клавіш мультимедіа й гучності. Якщо вимкнути, мультимедійні клавіші клавіатури більше не доходять до застосунку.
 settings-close-to-tray-restart-desc = У Wayland приховування та відновлення вікна через область сповіщень запрацюють після перезапуску. До того часу кнопка × згортає вікно.
 settings-title-bar = Рядок заголовка
-settings-title-bar-desc = Вибирає, хто малює рядок заголовка й кнопки вікна. В автоматичному режимі TiyaMusic малює власний рядок, якщо середовище його не надає, як GNOME у Wayland.
+settings-title-bar-desc = Вибирає, хто малює рядок заголовка й кнопки вікна. В автоматичному режимі Aeri малює власний рядок, якщо середовище його не надає, як GNOME у Wayland.
 settings-title-bar-restart-desc = Рядок заголовка зміниться під час наступного запуску.
 settings-collapse-sidebar = Згорнути бічну панель
 settings-collapse-sidebar-desc = Залишає на бічній панелі лише піктограми, щоб звільнити місце у вузьких вікнах. Кнопка меню вгорі робить те саме.
@@ -569,6 +657,23 @@ settings-file-lyrics-desc = Завантажені треки містять т�
 settings-file-lyrics-synced = З таймінгом
 settings-file-lyrics-plain = Лише текст
 settings-file-lyrics-off = Немає
+settings-file-format = Формат файлу
+settings-file-format-desc = Для треків, які ви завантажите відтепер. AAC відтворюється майже всюди. Opus звучить трохи краще за того ж розміру, але деякі плеєри й пристрої його не відтворюють.
+settings-file-format-aac = AAC (.m4a)
+settings-file-format-opus = Opus (.opus)
+settings-file-format-mp3 = MP3 (з конвертацією)
+settings-file-format-mp3-desc = Для треків, які ви завантажите відтепер. MP3 грає на будь-якому плеєрі й пристрої, але його конвертують із потоку YouTube, тож він звучить трохи гірше за AAC чи Opus, а файли більші.
+settings-no-opus = Якщо трек не має Opus
+settings-no-opus-desc = Деякі треки є лише в AAC.
+settings-no-opus-aac = Зберегти в AAC
+settings-no-opus-skip = Пропустити
+settings-opus-as-ogg = Зберігати завантаження Opus як .ogg
+settings-opus-as-ogg-desc = Використовує розширення .ogg замість .opus для кращої сумісності з іншими плеєрами. Перекодування не відбувається: аудіо, обкладинка, метадані й тексти залишаються ідентичними.
+settings-opus-as-ogg-prompt = Перейменувати також { $count } наявних файлів .opus у .ogg?
+settings-opus-as-ogg-rename = Перейменувати зараз
+settings-opus-as-ogg-keep = Залишити як .opus
+settings-opus-as-ogg-renamed = Перейменовано { $count } файлів .opus у .ogg.
+
 ## Network
 
 settings-network = Мережа
@@ -589,11 +694,11 @@ settings-proxy = Проксі
 settings-proxy-use-system = Використовувати параметри Windows
 settings-proxy-use-system-system = Використовувати параметри системи
 settings-proxy-off = Без проксі
-settings-proxy-desc = Спрямовує весь трафік TiyaMusic через проксі, зокрема треки, тексти, вхід і спільне прослуховування.
+settings-proxy-desc = Спрямовує весь трафік Aeri через проксі, зокрема треки, тексти, вхід і спільне прослуховування.
 settings-proxy-windows-uses = У Windows налаштовано проксі { $proxy }.
-settings-proxy-windows-none = У Windows проксі не налаштовано, тому TiyaMusic підключається напряму.
+settings-proxy-windows-none = У Windows проксі не налаштовано, тому Aeri підключається напряму.
 settings-proxy-environment-sets = У змінних середовища вказано проксі { $proxy }.
-settings-proxy-environment-none = Змінні HTTPS_PROXY та ALL_PROXY не задані, тому TiyaMusic підключається напряму.
+settings-proxy-environment-none = Змінні HTTPS_PROXY та ALL_PROXY не задані, тому Aeri підключається напряму.
 settings-windows-proxy = Проксі Windows
 settings-system-proxy = Системний проксі
 settings-proxy-address = Адреса проксі
@@ -619,6 +724,18 @@ settings-proxy-timed-out = проксі не відповів вчасно.
 settings-proxy-sign-in-refused = проксі не прийняв ім’я користувача або пароль.
 settings-proxy-not-found = не вдалося знайти адресу цього проксі.
 settings-proxy-restart-desc = Нове налаштування проксі застосовується під час наступного запуску.
+settings-dns = DNS over HTTPS
+settings-dns-desc = Визначає адреси серверів через HTTPS замість системного DNS. Ігнорується, коли активний проксі.
+settings-dns-desc-macos = Визначає адреси серверів через HTTPS замість системного DNS. Ігнорується, коли активний проксі; вікна входу на macOS усе одно використовують системний DNS.
+settings-dns-system = Використовувати системний DNS
+settings-dns-cloudflare = Cloudflare (1.1.1.1)
+settings-dns-google = Google (8.8.8.8)
+settings-dns-address = URL-адреса DNS-over-HTTPS
+settings-dns-custom-note = Будь-яка адреса сервера DNS-over-HTTPS за RFC 8484 (https://).
+settings-dns-not-an-address = це не URL-адреса DNS-over-HTTPS, як-от https://1.1.1.1/dns-query
+settings-dns-scheme = використовуйте адресу https://
+settings-dns-no-host = адреса має містити ім’я хоста
+settings-dns-restart-desc = Новий параметр DNS набуде чинності після наступного запуску.
 
 ## Storage
 
@@ -694,7 +811,7 @@ settings-updates-dev-build = Оновлення доступні у встано
 settings-checking-for-updates = Перевірка оновлень…
 settings-up-to-date = Установлено останню версію ({ $version }).
 settings-update-downloading = Завантаження { $version }… { $percent }%
-settings-update-ready = Версія { $version } готова. Вона встановиться після закриття TiyaMusic.
+settings-update-ready = Версія { $version } готова. Вона встановиться після закриття Aeri.
 settings-update-available = Доступна версія { $version }. { $step }
 settings-update-failed = Не вдалося перевірити оновлення: { $error }
 settings-update-rate-limited = { $minutes ->
@@ -708,16 +825,18 @@ settings-automatic-updates-desc-packaged = Перевіряє наявність
 settings-automatic-updates-desc = Завантажує нові версії у фоновому режимі й установлює їх після закриття застосунку.
 settings-automatic-updates = Автоматичні оновлення
 settings-update-channel = Канал оновлень
+settings-nightly = Нічні збірки
 settings-stable = Стабільний
 settings-status = Стан
 settings-restart-to-update = Перезапустити для оновлення
 settings-download = Завантажити
 settings-check-now = Перевірити зараз
 settings-another-copy = Інша копія
-settings-another-copy-desc = TiyaMusic також установлено через { $kind }. Команда видалення цієї копії: { $cmd }
+settings-another-copy-desc = Aeri також установлено через { $kind }. Команда видалення цієї копії: { $cmd }
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = пакет .deb
 settings-another-copy-arch = пакет Arch
+settings-another-copy-rpm = пакет .rpm
 settings-whats-new = Що нового
 settings-whats-new-in = Що нового у { $version }
 
@@ -728,7 +847,7 @@ settings-copy = Копіювати
 settings-copy-version-tip = Двічі натисніть, щоб скопіювати версію
 settings-version-copied = Версію скопійовано
 settings-log-files = Файли журналу
-settings-log-files-desc = TiyaMusic.log цього запуску та TiyaMusic.prev.log попереднього — щоб додати до звіту про помилку.
+settings-log-files-desc = aeri.log цього запуску та aeri.prev.log попереднього — щоб додати до звіту про помилку.
 settings-about-lyrics-sources = Better Lyrics API: LRCLIB, QQ, KuGou і Better Lyrics TTML
 settings-about-themes-credit = Створено спільнотою, багато адаптовано з каталогу тем Better Lyrics; кожна картка зазначає авторів
 settings-background = Тло

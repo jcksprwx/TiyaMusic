@@ -14,10 +14,11 @@ dialog-add-source-title = ¿Añadir esta fuente?
 dialog-add-source = Añadir fuente
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = ¿Instalar este tema?
+dialog-theme-link-body = Aeri descargará el tema { $id } de la galería de temas y cambiará a él.
 # { $name }: the installed theme's name.
 dialog-theme-link-replace = Sustituye el tema instalado { $name }, que tiene el mismo ID.
 dialog-theme-link-install = Instalar tema
-# A link to one of the themes TiyaMusic comes with. { $name }: its name.
+# A link to one of the themes Aeri comes with. { $name }: its name.
 dialog-theme-switch-title = ¿Cambiar de tema?
 dialog-theme-switch-body = ¿Cambiar al tema incluido { $name }?
 dialog-theme-switch = Cambiar
@@ -31,7 +32,7 @@ dialog-theme-updates-later = Ahora no
 dialog-theme-updating = Actualizando…
 dialog-theme-updated = Actualizado
 # { $name }: what the source calls itself. { $host }: the host name in its address.
-dialog-add-source-body = { $name } ({ $host }) recibirá el título y el artista de las canciones que reproduzcas y de las siguientes, y de las que descargues si activas Descargar de las fuentes, y puede ver tu IP, o la de tu proxy si usas uno. TiyaMusic no ofrece ni comprueba fuentes. Añade solo las que confíes y tengas derecho a usar.
+dialog-add-source-body = { $name } ({ $host }) recibirá el título y el artista de las canciones que reproduzcas y de las siguientes, y de las que descargues si activas Descargar de las fuentes, y puede ver tu IP, o la de tu proxy si usas uno. Aeri no ofrece ni comprueba fuentes. Añade solo las que confíes y tengas derecho a usar.
 dialog-name = Nombre
 dialog-my-playlist = Mi lista
 dialog-search-playlists = Buscar en tus listas
@@ -109,3 +110,20 @@ dialog-export-csv = Guardar como CSV…
 dialog-export-json = Guardar como JSON…
 dialog-export-extension = Usa la extensión .{ $extension } para este formato.
 
+dialog-move-downloads-title = ytm-rs ahora es Aeri
+dialog-move-downloads-body = Tu música descargada está en la carpeta antigua. ¿Quieres moverla a la nueva?
+dialog-move-downloads-from = Carpeta antigua
+dialog-move-downloads-to = Carpeta nueva
+dialog-move-downloads = Mover a Aeri
+dialog-move-downloads-keep = Mantener la carpeta antigua
+dialog-move-downloads-moving = Moviendo tu música…
+dialog-pair-phone-title = Vincular un teléfono
+dialog-pair-phone-body = En tu teléfono, abre Ajustes › Ordenador e introduce este código. Es válido durante dos minutos.
+dialog-pair-phone-left = Quedan { $time }
+dialog-pair-phone-out = Ese código ha caducado.
+dialog-pair-phone-new = Nuevo código
+dialog-pair-phone-address =
+    { $count ->
+        [one] Si tu teléfono no muestra este ordenador, escribe esta dirección allí: { $address }
+       *[other] Si tu teléfono no muestra este ordenador, escribe una de estas direcciones allí: { $address }
+    }
