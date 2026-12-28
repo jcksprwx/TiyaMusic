@@ -732,12 +732,9 @@ fn trim_heap_periodically() {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     std::thread::Builder::new()
         .name("heap-trim".into())
-        .spawn(|| {
-            loop {
-                std::thread::sleep(std::time::Duration::from_secs(180));
-                // SAFETY: takes no pointers; glibc locks each heap while it trims it.
-                unsafe { libc::malloc_trim(0) };
-            }
+        .spawn(|| loop {
+            std::thread::sleep(std::time::Duration::from_secs(180));
+            trim::heap();
         })
         .ok();
 }
