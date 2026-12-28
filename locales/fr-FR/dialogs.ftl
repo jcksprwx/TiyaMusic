@@ -14,10 +14,11 @@ dialog-add-source-title = Ajouter cette source ?
 dialog-add-source = Ajouter la source
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = Installer ce thème ?
+dialog-theme-link-body = Aeri téléchargera le thème { $id } depuis la galerie de thèmes et l’appliquera.
 # { $name }: the installed theme's name.
 dialog-theme-link-replace = Il remplace votre thème installé { $name }, qui a le même identifiant.
 dialog-theme-link-install = Installer le thème
-# A link to one of the themes TiyaMusic comes with. { $name }: its name.
+# A link to one of the themes Aeri comes with. { $name }: its name.
 dialog-theme-switch-title = Changer de thème ?
 dialog-theme-switch-body = Passer au thème intégré { $name } ?
 dialog-theme-switch = Changer
@@ -31,7 +32,7 @@ dialog-theme-updates-later = Pas maintenant
 dialog-theme-updating = Mise à jour…
 dialog-theme-updated = Mis à jour
 # { $name }: what the source calls itself. { $host }: the host name in its address.
-dialog-add-source-body = { $name } ({ $host }) recevra le titre et l’artiste des titres que vous lisez et de ceux à suivre, ainsi que de ceux que vous téléchargez si vous activez Télécharger depuis les sources, et pourra voir votre adresse IP, ou celle de votre proxy si vous en utilisez un. TiyaMusic ne fournit ni ne vérifie les sources. N’ajoutez que celles auxquelles vous faites confiance et que vous avez le droit d’utiliser.
+dialog-add-source-body = { $name } ({ $host }) recevra le titre et l’artiste des titres que vous lisez et de ceux à suivre, ainsi que de ceux que vous téléchargez si vous activez Télécharger depuis les sources, et pourra voir votre adresse IP, ou celle de votre proxy si vous en utilisez un. Aeri ne fournit ni ne vérifie les sources. N’ajoutez que celles auxquelles vous faites confiance et que vous avez le droit d’utiliser.
 dialog-name = Nom
 dialog-my-playlist = Ma playlist
 dialog-search-playlists = Rechercher dans vos playlists
@@ -110,3 +111,23 @@ dialog-export-csv = Enregistrer en CSV…
 dialog-export-json = Enregistrer en JSON…
 dialog-export-extension = Utilisez l’extension .{ $extension } pour ce format.
 
+dialog-move-downloads-title = ytm-rs s’appelle désormais Aeri
+dialog-move-downloads-body = Votre musique téléchargée se trouve dans l’ancien dossier. La déplacer dans le nouveau ?
+dialog-move-downloads-from = Ancien dossier
+dialog-move-downloads-to = Nouveau dossier
+dialog-move-downloads = Déplacer vers Aeri
+dialog-move-downloads-keep = Garder l’ancien dossier
+dialog-move-downloads-moving = Déplacement de votre musique…
+# The code to pair a phone by, from Settings › Connections › Aeri on your phone.
+dialog-pair-phone-title = Associer un téléphone
+dialog-pair-phone-body = Sur votre téléphone, ouvrez Settings › Computer et saisissez ce code. Il est valable deux minutes.
+# { $time } counts down, such as "1:45".
+dialog-pair-phone-left = Encore { $time }
+dialog-pair-phone-out = Ce code a expiré.
+dialog-pair-phone-new = Nouveau code
+# { $address } is where the phone reaches this computer, such as "192.168.1.20", or several of them, separated by commas.
+dialog-pair-phone-address =
+    { $count ->
+        [one] Si votre téléphone n’affiche pas cet ordinateur, saisissez-y cette adresse : { $address }
+       *[other] Si votre téléphone n’affiche pas cet ordinateur, saisissez-y l’une de ces adresses : { $address }
+    }
