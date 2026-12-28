@@ -137,18 +137,21 @@ impl App {
                 self.queue_source = self.page_source();
                 self.queue_list = self.page_queue_list();
                 self.played_search = match &self.page { Page::Search(q) if !self.np_open => Some(q.clone()), _ => None };
+                self.played_radio = None;
                 self.play_list(tracks, i);
             }
             Action::PlayOffline(tracks, i) => {
                 self.queue_source = None;
                 self.queue_list = self.page_queue_list();
                 self.played_search = None;
+                self.played_radio = None;
                 self.play_offline_list(tracks, i);
             }
             Action::PlayAll(tracks) => {
                 self.queue_source = None;
                 self.queue_list = None;
                 self.played_search = None;
+                self.played_radio = None;
                 // A radio still on its way was for the queue this replaces, even if its song is in it.
                 self.radio_pending = None;
                 self.play_list(tracks, 0);
@@ -157,12 +160,14 @@ impl App {
                 self.queue_source = self.page_source();
                 self.queue_list = self.page_queue_list();
                 self.played_search = match &self.page { Page::Search(q) if !self.np_open => Some(q.clone()), _ => None };
+                self.played_radio = None;
                 self.play_page(tracks, |app, tracks, fill| app.play_list_filling(tracks, i, fill));
             }
             Action::Shuffle(tracks) => {
                 self.queue_source = self.page_source();
                 self.queue_list = self.page_queue_list();
                 self.played_search = None;
+                self.played_radio = None;
                 self.play_page(tracks, Self::play_shuffled);
             }
             Action::ShuffleWithMode(tracks, smart) => {
@@ -170,6 +175,7 @@ impl App {
                 self.queue_source = self.page_source();
                 self.queue_list = self.page_queue_list();
                 self.played_search = None;
+                self.played_radio = None;
                 self.play_page(tracks, Self::play_shuffled);
             }
             Action::SetShuffleMode(mode) => self.set_shuffle_mode(mode),
@@ -237,6 +243,7 @@ impl App {
                 self.queue_source = None;
                 self.queue_list = None;
                 self.played_search = match &self.page { Page::Search(q) if !self.np_open => Some(q.clone()), _ => None };
+                self.played_radio = None;
                 // A radio still on its way was for the queue this replaces, even if its
                 // song comes back.
                 self.radio_pending = None;
@@ -830,7 +837,7 @@ impl App {
     }
 
     /// What a play from this page plays from: play buttons and rows live on the page they play from.
-    fn page_source(&self) -> Option<Target> {
+    pub(super) fn page_source(&self) -> Option<Target> {
         match &self.page {
             Page::Album(id) => Some(Target::Album(id.clone())),
             Page::Playlist(id) => Some(Target::Playlist(id.clone())),
