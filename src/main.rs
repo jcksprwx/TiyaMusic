@@ -39,6 +39,7 @@ mod hotkeys;
 mod images;
 mod japanese;
 mod innertube;
+mod h264;
 mod jam;
 mod jsc;
 mod heatmap;
