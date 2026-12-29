@@ -2616,83 +2616,85 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
     // Along the bottom edge it thickens upward, staying inside the bar.
     let line_y = if at_bottom { edge_y - (thick - progress_px) } else { edge_y };
     let line = Rect::from_min_size(pos2(track_rect.left(), line_y), vec2(track_rect.width(), thick));
-    if let Some(r) = corners {
+    if app.progress_bar_style == super::ProgressBarStyle::Classic
+        && let Some(r) = corners
+    {
         edge_line(ui.painter(), full, r, line, theme::glass(chrome.progress_track));
     }
     let frac = if total > 0.0 { pos / total } else { 0.0 };
     let filled = Rect::from_min_size(line.min, vec2(line.width() * frac, thick));
     let wave_t = theme::anim_bool(ui.ctx(), ui.scope_id().with("bar-wave"), playing, 0.28);
-    if chrome.progress_gradient.len() >= 2 {
-        ui.painter().rect_filled(line, progress_r, theme::glass(chrome.progress_track));
-        // Stops along the whole bar, cut off at the position: four vertices a stop.
-        let stops = chrome.progress_gradient.len();
-        let at = |i: usize| readable(crate::preset::paint(&chrome.progress_gradient[i], app.accent_color()));
-        for i in 0..stops - 1 {
-            let (a, b) = (i as f32 / (stops - 1) as f32, (i + 1) as f32 / (stops - 1) as f32);
-            if a >= frac {
-                break;
-            }
-            let end = b.min(frac);
-            let seg = Rect::from_min_max(pos2(line.left() + line.width() * a, line.top()), pos2(line.left() + line.width() * end, line.bottom()));
-            let to = theme::lerp_color(at(i), at(i + 1), (end - a) / (b - a));
-            match corners {
-                Some(r) => edge_gradient(ui.painter(), full, r, seg, at(i), to),
-                None => hgradient(ui.painter(), seg, at(i), to),
-            }
+    match app.progress_bar_style {
+        super::ProgressBarStyle::WaveCrest => {
+            let crest_over = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Middle, ui.scope_id().with("seek-knob")));
+            let pal = if look.chrome.progress_color == "white" {
+                [theme::text(); 3]
+            } else {
+                app.art_palette_colors()
+            };
+            widgets::paint_wave_crest_progress(
+                ui,
+                &crest_over,
+                line,
+                frac,
+                theme::glass(chrome.progress_track),
+                pal,
+                progress_r,
+                wave_t,
+                now,
+                total > 0.0,
+            );
         }
-    } else if let Some(r) = corners {
-        // The end of what's played keeps the line's own rounding, between the corners.
-        let round = progress_r.min(thick / 2.0);
-        let round = if filled.right() - 2.0 * round >= full.left() + r && filled.right() <= full.right() - r { round } else { 0.0 };
-        let cut = filled.right() - round;
-        edge_line(ui.painter(), full, r, filled.with_max_x(cut), progress_color);
-        if round > 0.0 {
-            ui.painter().with_clip_rect(filled.with_min_x(cut)).rect_filled(filled.with_min_x(cut - round), round, progress_color);
+        super::ProgressBarStyle::Wavy => {
+            let wave_amp = 2.4;
+            let wave_line = if !above && !at_bottom {
+                line.translate(vec2(0.0, wave_amp * wave_t))
+            } else if at_bottom {
+                line.translate(vec2(0.0, -wave_amp * wave_t))
+            } else {
+                line
+            };
+            widgets::paint_wavy_progress(
+                ui,
+                wave_line,
+                frac,
+                theme::glass(chrome.progress_track),
+                progress_color,
+                progress_r,
+                wave_t,
+                now,
+                wave_amp,
+            );
         }
-    } else {
-        match app.progress_bar_style {
-            super::ProgressBarStyle::WaveCrest => {
-                let crest_over = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Middle, ui.scope_id().with("seek-knob")));
-                let pal = if look.chrome.progress_color == "white" {
-                    [theme::text(); 3]
-                } else {
-                    app.art_palette_colors()
-                };
-                widgets::paint_wave_crest_progress(
-                    ui,
-                    &crest_over,
-                    line,
-                    frac,
-                    theme::glass(chrome.progress_track),
-                    pal,
-                    progress_r,
-                    wave_t,
-                    now,
-                    total > 0.0,
-                );
-            }
-            super::ProgressBarStyle::Wavy => {
-                let wave_amp = 2.4;
-                let wave_line = if !above && !at_bottom {
-                    line.translate(vec2(0.0, wave_amp * wave_t))
-                } else if at_bottom {
-                    line.translate(vec2(0.0, -wave_amp * wave_t))
-                } else {
-                    line
-                };
-                widgets::paint_wavy_progress(
-                    ui,
-                    wave_line,
-                    frac,
-                    theme::glass(chrome.progress_track),
-                    progress_color,
-                    progress_r,
-                    wave_t,
-                    now,
-                    wave_amp,
-                );
-            }
-            super::ProgressBarStyle::Classic => {
+        super::ProgressBarStyle::Classic => {
+            if chrome.progress_gradient.len() >= 2 {
+                ui.painter().rect_filled(line, progress_r, theme::glass(chrome.progress_track));
+                // Stops along the whole bar, cut off at the position: four vertices a stop.
+                let stops = chrome.progress_gradient.len();
+                let at = |i: usize| readable(crate::preset::paint(&chrome.progress_gradient[i], app.accent_color()));
+                for i in 0..stops - 1 {
+                    let (a, b) = (i as f32 / (stops - 1) as f32, (i + 1) as f32 / (stops - 1) as f32);
+                    if a >= frac {
+                        break;
+                    }
+                    let end = b.min(frac);
+                    let seg = Rect::from_min_max(pos2(line.left() + line.width() * a, line.top()), pos2(line.left() + line.width() * end, line.bottom()));
+                    let to = theme::lerp_color(at(i), at(i + 1), (end - a) / (b - a));
+                    match corners {
+                        Some(r) => edge_gradient(ui.painter(), full, r, seg, at(i), to),
+                        None => hgradient(ui.painter(), seg, at(i), to),
+                    }
+                }
+            } else if let Some(r) = corners {
+                // The end of what's played keeps the line's own rounding, between the corners.
+                let round = progress_r.min(thick / 2.0);
+                let round = if filled.right() - 2.0 * round >= full.left() + r && filled.right() <= full.right() - r { round } else { 0.0 };
+                let cut = filled.right() - round;
+                edge_line(ui.painter(), full, r, filled.with_max_x(cut), progress_color);
+                if round > 0.0 {
+                    ui.painter().with_clip_rect(filled.with_min_x(cut)).rect_filled(filled.with_min_x(cut - round), round, progress_color);
+                }
+            } else {
                 ui.painter().rect_filled(line, progress_r, theme::glass(chrome.progress_track));
                 if filled.width() > 0.0 {
                     ui.painter().rect_filled(filled, progress_r, progress_color);
