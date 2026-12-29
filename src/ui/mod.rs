@@ -315,6 +315,7 @@ pub(super) fn queue_float_layer() -> egui::LayerId {
 
 /// Where the current queue was started from, for the "Playing from" header link.
 #[derive(Clone, PartialEq)]
+#[allow(clippy::large_enum_variant)]
 pub enum PlayingOrigin {
     Target(Target),
     Page(Page),

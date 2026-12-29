@@ -14,14 +14,8 @@ dialog-add-source-title = เพิ่มแหล่งนี้หรือไ
 dialog-add-source = เพิ่มแหล่ง
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = ติดตั้งธีมนี้หรือไม่
-dialog-theme-link-body = Aeri จะดาวน์โหลดธีม { $id } จากคลังธีม แล้วสลับไปใช้ธีมนั้น
 # { $name }: the installed theme's name.
-dialog-theme-link-replace = ธีมนี้จะแทนที่ธีมที่ติดตั้งไว้ { $name } ซึ่งมีรหัสเดียวกัน
-dialog-theme-link-install = ติดตั้งธีม
-# A link to one of the themes Aeri comes with. { $name }: its name.
-dialog-theme-switch-title = สลับธีมหรือไม่
-dialog-theme-switch-body = สลับไปใช้ธีมที่มีมาให้ { $name } หรือไม่
-dialog-theme-switch = สลับ
+# A link to one of the themes TiyaMusic comes with. { $name }: its name.
 dialog-theme-update-title = อัปเดต { $name } หรือไม่?
 dialog-theme-update-body = มีธีมเวอร์ชันใหม่พร้อมใช้งาน การตั้งค่าของคุณจะยังคงเหมือนเดิม
 dialog-theme-update-changelog = มีอะไรใหม่: { $text }
@@ -32,7 +26,7 @@ dialog-theme-updates-later = ไว้ทีหลัง
 dialog-theme-updating = กำลังอัปเดต…
 dialog-theme-updated = อัปเดตแล้ว
 # { $name }: what the source calls itself. { $host }: the host name in its address.
-dialog-add-source-body = { $name } ({ $host }) จะได้รับชื่อเพลงและศิลปินของเพลงที่คุณเล่นและเพลงถัดไป รวมถึงเพลงที่คุณดาวน์โหลดหากเปิดดาวน์โหลดจากแหล่ง และอาจเห็นที่อยู่ IP ของคุณ หรือของพร็อกซีหากคุณใช้ Aeri ไม่ได้จัดหาหรือตรวจสอบแหล่ง เพิ่มเฉพาะแหล่งที่คุณไว้ใจและมีสิทธิ์ใช้
+dialog-add-source-body = { $name } ({ $host }) จะได้รับชื่อเพลงและศิลปินของเพลงที่คุณเล่นและเพลงถัดไป รวมถึงเพลงที่คุณดาวน์โหลดหากเปิดดาวน์โหลดจากแหล่ง และอาจเห็นที่อยู่ IP ของคุณ หรือของพร็อกซีหากคุณใช้ TiyaMusic ไม่ได้จัดหาหรือตรวจสอบแหล่ง เพิ่มเฉพาะแหล่งที่คุณไว้ใจและมีสิทธิ์ใช้
 dialog-name = ชื่อ
 dialog-my-playlist = เพลย์ลิสต์ของฉัน
 dialog-search-playlists = ค้นหาเพลย์ลิสต์ของคุณ
@@ -109,13 +103,6 @@ dialog-export-csv = บันทึกเป็น CSV…
 dialog-export-json = บันทึกเป็น JSON…
 dialog-export-extension = ใช้ส่วนขยายไฟล์ .{ $extension } สำหรับรูปแบบนี้
 
-dialog-move-downloads-title = ytm-rs เปลี่ยนชื่อเป็น Aeri แล้ว
-dialog-move-downloads-body = เพลงที่คุณดาวน์โหลดไว้อยู่ในโฟลเดอร์เก่า ต้องการย้ายไปโฟลเดอร์ใหม่ไหม
-dialog-move-downloads-from = โฟลเดอร์เก่า
-dialog-move-downloads-to = โฟลเดอร์ใหม่
-dialog-move-downloads = ย้ายไปที่ Aeri
-dialog-move-downloads-keep = ใช้โฟลเดอร์เก่าต่อ
-dialog-move-downloads-moving = กำลังย้ายเพลงของคุณ…
 dialog-pair-phone-title = จับคู่โทรศัพท์
 dialog-pair-phone-body = บนโทรศัพท์ของคุณ เปิด การตั้งค่า › คอมพิวเตอร์ แล้วพิมพ์รหัสนี้ รหัสนี้ใช้ได้นานสองนาที
 dialog-pair-phone-left = เหลืออีก { $time }

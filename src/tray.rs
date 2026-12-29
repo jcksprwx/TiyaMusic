@@ -91,9 +91,7 @@ impl Tray {
     /// `Unsupported`.
     #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
     pub fn new(icon: &crate::appicon::Variant, wait: bool, wake: impl Fn() + Send + Sync + Clone + 'static, turn: impl Fn(f32) + Send + Sync + 'static) -> anyhow::Result<Self> {
-        let size = icon_size();
-        let png = icon.rgba(size).ok_or_else(|| anyhow::anyhow!("icon doesn't decode"))?;
-        log::debug!("tray icon: {} at {size} px", icon.id);
+        let png = icon.rgba(32).ok_or_else(|| anyhow::anyhow!("icon doesn't decode"))?;
         #[cfg(not(target_os = "linux"))]
         return Ok(Self { icon: build(png, wake)?, shown: false, now: Now::default() });
         #[cfg(target_os = "linux")]

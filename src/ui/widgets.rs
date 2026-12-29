@@ -4375,6 +4375,7 @@ fn scroll_strip<R>(
             ui.ctx().data_mut(|d| d.insert_temp(coast_id, c));
         }
         ShelfDrag::Idle => {}
+    }
     use egui::scroll_area::{DragScroll, ScrollSource};
     let mut area = egui::ScrollArea::horizontal()
         .id_salt(sid)

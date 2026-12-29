@@ -1128,7 +1128,7 @@ fn read(v: Value) -> Option<Ask> {
 }
 
 fn song(id: &str) -> Value {
-    json!({ "id": id, "title": "Song", "artists": [{ "name": "Someone", "id": null }], "album": null, "duration": 200, "thumbs": [], "track_nr": null, "plays": null, "year": 1999 })
+    json!({ "id": id, "title": "Song", "artists": [{ "name": "Someone", "id": null }], "album": null, "duration": 200, "thumbs": [], "track_nr": null, "plays": null, "year": "1999" })
 }
 
 /// A song as the phone's own tests have it, to the letter.

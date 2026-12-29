@@ -14,14 +14,8 @@ dialog-add-source-title = Adicionar esta fonte?
 dialog-add-source = Adicionar fonte
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = Instalar este tema?
-dialog-theme-link-body = O Aeri vai transferir o tema { $id } da galeria de temas e mudar para ele.
 # { $name }: the installed theme's name.
-dialog-theme-link-replace = Substitui o tema instalado { $name }, que tem o mesmo ID.
-dialog-theme-link-install = Instalar tema
-# A link to one of the themes Aeri comes with. { $name }: its name.
-dialog-theme-switch-title = Mudar de tema?
-dialog-theme-switch-body = Mudar para o tema incluído { $name }?
-dialog-theme-switch = Mudar
+# A link to one of the themes TiyaMusic comes with. { $name }: its name.
 dialog-theme-update-title = Atualizar { $name }?
 dialog-theme-update-body = Há uma nova versão deste tema disponível. As suas definições mantêm-se como estão.
 dialog-theme-update-changelog = Novidades: { $text }
@@ -32,7 +26,7 @@ dialog-theme-updates-later = Agora não
 dialog-theme-updating = A atualizar…
 dialog-theme-updated = Atualizado
 # { $name }: what the source calls itself. { $host }: the host name in its address.
-dialog-add-source-body = { $name } ({ $host }) vai receber o título e o artista das músicas que reproduz e das seguintes, e das que transferir se ativar Transferir das fontes, e pode ver o seu IP, ou o do proxy se usar um. O Aeri não fornece nem verifica fontes. Adicione apenas as que confia e tem o direito de usar.
+dialog-add-source-body = { $name } ({ $host }) vai receber o título e o artista das músicas que reproduz e das seguintes, e das que transferir se ativar Transferir das fontes, e pode ver o seu IP, ou o do proxy se usar um. O TiyaMusic não fornece nem verifica fontes. Adicione apenas as que confia e tem o direito de usar.
 dialog-name = Nome
 dialog-my-playlist = Minha lista de reprodução
 dialog-search-playlists = Pesquisar nas suas listas de reprodução
@@ -110,13 +104,6 @@ dialog-export-csv = Guardar como CSV…
 dialog-export-json = Guardar como JSON…
 dialog-export-extension = Use a extensão .{ $extension } para este formato.
 
-dialog-move-downloads-title = O ytm-rs chama-se agora Aeri
-dialog-move-downloads-body = As músicas que transferiste estão na pasta antiga. Queres movê-las para a nova?
-dialog-move-downloads-from = Pasta antiga
-dialog-move-downloads-to = Pasta nova
-dialog-move-downloads = Mover para Aeri
-dialog-move-downloads-keep = Manter a pasta antiga
-dialog-move-downloads-moving = A mover as tuas músicas…
 dialog-pair-phone-title = Emparelhar um telemóvel
 dialog-pair-phone-body = No telemóvel, abra Definições › Computador e introduza este código. É válido durante dois minutos.
 dialog-pair-phone-left = Faltam { $time }

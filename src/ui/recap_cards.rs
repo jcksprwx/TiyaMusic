@@ -472,19 +472,19 @@ impl<'a> Canvas<'a> {
         self.shapes.push(Shape::mesh(mesh));
     }
 
-    /// "Aeri · aerimusic.app", small, with its right edge at `pos`'s.
+    /// "TiyaMusic · github.com/jcksprwx/TiyaMusic", small, with its right edge at `pos`'s.
     pub fn wordmark(&mut self, pos: Pos2, align: Align2, size: f32, pal: &Palette) {
-        let name = self.measure("Aeri", st(size, W::Bold, pal.ink));
+        let name = self.measure("TiyaMusic", st(size, W::Bold, pal.ink));
         let rest = format!("  ·  {}", SITE);
         let rest_w = self.measure(&rest, st(size, W::Medium, pal.dim)).x;
         let whole = vec2(name.x + rest_w, name.y);
         let r = align.anchor_size(pos, whole);
-        self.text(r.left_top(), Align2::LEFT_TOP, "Aeri", st(size, W::Bold, pal.ink));
+        self.text(r.left_top(), Align2::LEFT_TOP, "TiyaMusic", st(size, W::Bold, pal.ink));
         self.text(pos2(r.left() + name.x, r.top()), Align2::LEFT_TOP, &rest, st(size, W::Medium, pal.dim));
     }
 }
 
-pub const SITE: &str = "aerimusic.app";
+pub const SITE: &str = "github.com/jcksprwx/TiyaMusic";
 
 /// The colors, top and bottom, of a cover there's no picture for.
 fn made_up(seed: &str) -> (Color32, Color32) {
@@ -1202,7 +1202,7 @@ pub fn slide(c: &mut Canvas, index: usize, s: &Stats, pal: &Palette) {
         let r = Rect::from_min_size(pos2(PAD + i as f32 * (seg + 12.0), 60.0), vec2(seg, 8.0));
         c.fill(r, 4.0, if i <= index { top } else { top.gamma_multiply(0.28) });
     }
-    c.text(pos2(PAD, size.y - 60.0), Align2::LEFT_BOTTOM, "Aeri", st(36.0, W::Heavy, foot));
+    c.text(pos2(PAD, size.y - 60.0), Align2::LEFT_BOTTOM, "TiyaMusic", st(36.0, W::Heavy, foot));
     c.text(pos2(size.x - PAD, size.y - 60.0), Align2::RIGHT_BOTTOM, SITE, st(32.0, W::Semibold, foot));
 }
 
@@ -1494,15 +1494,15 @@ pub fn png(img: &image::RgbaImage) -> anyhow::Result<Vec<u8>> {
     Ok(out.into_inner())
 }
 
-/// "aeri-2026-discord.png".
+/// "tiyamusic-2026-discord.png".
 pub fn file_name(s: &Stats, what: Picture) -> String {
     let period = match s.period {
         Period::Year => year(s).to_string(),
         p => p.key().to_owned(),
     };
     match what {
-        Picture::Card(f) => format!("aeri-{period}-{}.png", f.key()),
-        Picture::Slide(i) => format!("aeri-{period}-story-{}.png", i + 1),
+        Picture::Card(f) => format!("tiyamusic-{period}-{}.png", f.key()),
+        Picture::Slide(i) => format!("tiyamusic-{period}-story-{}.png", i + 1),
     }
 }
 
@@ -1600,7 +1600,7 @@ mod tests {
     #[test]
     fn file_names_say_what_and_when() {
         let s = stats(10);
-        assert_eq!(file_name(&s, Picture::Card(Format::Discord)), "aeri-30-days-discord.png");
-        assert_eq!(file_name(&s, Picture::Slide(0)), "aeri-30-days-story-1.png");
+        assert_eq!(file_name(&s, Picture::Card(Format::Discord)), "tiyamusic-30-days-discord.png");
+        assert_eq!(file_name(&s, Picture::Slide(0)), "tiyamusic-30-days-story-1.png");
     }
 }

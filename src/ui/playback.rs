@@ -2317,7 +2317,7 @@ fn make_room<T>(map: &mut HashMap<String, T>, playing: Option<&str>) {
 
 #[cfg(test)]
 mod tests {
-    use super::{HashMap, as_song_version, asked_of_sources, auto_song_video, from_source, has_song_version, has_stand_in, make_room, reopens_for_jam, restored_prefetch, segments_for, shown_stream_info, shows_video_switch, strip_home_videos, strip_not_interested, video_default, video_follows_gapless, video_on};
+    use super::{HashMap, as_song_version, asked_of_sources, auto_song_video, from_source, has_song_version, has_stand_in, make_room, reopens_for_jam, restored_prefetch, segments_for, shows_video_switch, strip_home_videos, strip_not_interested, video_default, video_follows_gapless, video_on};
     use crate::model::{Card, Shelf, ShelfKind, Target, Track};
 
     #[test]

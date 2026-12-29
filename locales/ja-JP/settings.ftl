@@ -224,10 +224,10 @@ settings-0-db = 0 dB
 ## Speed and effects
 
 settings-playback-speed = 再生速度とエフェクト
-settings-playback-speed-desc = 再生速度や音程を変更したり、リバーブや低音ブーストをかけたりできます。プレーヤーバーのボタンからも操作できます。歌詞は引き続き同期されます。曲ごとに記憶させたものを除き、Aeri を起動するたびに初期状態に戻ります。
+settings-playback-speed-desc = 再生速度や音程を変更したり、リバーブや低音ブーストをかけたりできます。プレーヤーバーのボタンからも操作できます。歌詞は引き続き同期されます。曲ごとに記憶させたものを除き、TiyaMusic を起動するたびに初期状態に戻ります。
 settings-speed = 速度
 settings-podcast-speed = ポッドキャストの再生速度
-settings-podcast-speed-desc = ポッドキャストのエピソードはこの速度で再生され、Aeri を再起動しても維持されます。エピソード再生中にプレーヤーバーの速度を変えると更新されます。
+settings-podcast-speed-desc = ポッドキャストのエピソードはこの速度で再生され、TiyaMusic を再起動しても維持されます。エピソード再生中にプレーヤーバーの速度を変えると更新されます。
 settings-keep-pitch = 音程を維持
 settings-keep-pitch-desc = 音程を維持したまま再生速度を変更します。オフにすると、レコードのように再生速度に応じて音程も変わります。
 settings-transpose = キー変更（トランスポーズ）
@@ -251,10 +251,10 @@ settings-remembered-count =
        *[other] { $count } 曲
     }
 
-## Sources: audio sources the listener adds themselves, asked for a song before YouTube Music. Aeri comes with none.
+## Sources: audio sources the listener adds themselves, asked for a song before YouTube Music. TiyaMusic comes with none.
 
 settings-sources = 音源の取得元
-settings-sources-empty = 独自の音源の取得元を追加すると、そこで利用できる曲を再生できます。Aeri 自体は音源の取得元を提供していません。
+settings-sources-empty = 独自の音源の取得元を追加すると、そこで利用できる曲を再生できます。TiyaMusic 自体は音源の取得元を提供していません。
 settings-sources-note = YouTube Music よりも先に、上から順に取得元を確認します。変更は次の曲から適用されます。
 settings-sources-downloads = 追加した取得元からダウンロード
 settings-sources-downloads-desc = 追加した取得元で利用できる曲は、そこからダウンロードします。ダウンロード形式が MP3 の場合を除き、元のファイル形式のまま保存します。ロスレス音源はファイルサイズが10倍以上になることがあり、自動ダウンロードにも適用されます。
@@ -270,7 +270,7 @@ settings-source-insecure = https:// のアドレスを使用してください�
 settings-source-unreachable = 指定したアドレスに接続できませんでした。サービスが停止しているか、ネットワークまたはインターネット接続事業者によってブロックされている可能性があります。
 settings-source-not-a-source = 指定したアドレスから音源の取得元として有効な応答がありませんでした。
 settings-source-no-search = この取得元は曲の検索に対応していないため、利用できません。
-settings-source-declined = この取得元は Aeri からのリクエストを受け付けていません。
+settings-source-declined = この取得元は TiyaMusic からのリクエストを受け付けていません。
 settings-source-already-added = この取得元はすでに追加されています。
 settings-source-save-failed = 音源の取得元を保存できませんでした：{ $error }
 settings-source-answered = この取得元は応答しました。
@@ -423,7 +423,7 @@ settings-dim-bright-covers-desc = アルバムカバーが明るい場合は背�
 settings-font = フォント
 settings-font-desc = アプリ全体と歌詞に適用します。使用する言語に合ったフォントなど、パソコンにインストールされているフォントを選べます。
 settings-themes = テーマ
-settings-themes-included-note = 各テーマは背景・歌詞・ジャケット・プレーヤーバーなどアプリ全体の見た目を変更し、上の設定はすべてどのテーマでも機能します。Aeri にはこの 2 つが含まれており、下からさらにインストールできます。
+settings-themes-included-note = 各テーマは背景・歌詞・ジャケット・プレーヤーバーなどアプリ全体の見た目を変更し、上の設定はすべてどのテーマでも機能します。TiyaMusic にはこの 2 つが含まれており、下からさらにインストールできます。
 settings-zoom = 拡大率
 settings-zoom-desc = 全体を拡大・縮小します。Ctrl + プラス、Ctrl + マイナスでも操作できます。Ctrl + 0 で 100% に戻ります。
 settings-window-material-desc = テーマの背景を Windows 11 のマテリアルに置き換えます。
@@ -440,7 +440,7 @@ settings-pill-mini-player-desc = 試験機能です。小さなカプセル型�
 settings-pill-mini-player-desc-needs-opengl = 試験機能です。小さなカプセル型のミニプレーヤーにポインターを合わせると操作ボタンが表示されます。Vulkan ではなく OpenGL が必要です。
 settings-mini-player = ミニプレーヤー
 settings-auto-mini-player = 非アクティブ時にミニプレーヤーに切り替える
-settings-auto-mini-player-desc = 別のアプリに切り替えるとミニプレーヤーになります。Aeri に戻ると通常ウィンドウに戻ります。ミニプレーヤーをクリックした場合はそのまま表示します。
+settings-auto-mini-player-desc = 別のアプリに切り替えるとミニプレーヤーになります。TiyaMusic に戻ると通常ウィンドウに戻ります。ミニプレーヤーをクリックした場合はそのまま表示します。
 settings-pill-mini-player = カプセル型ミニプレーヤー
 settings-mini-autohide = 操作ボタンを自動で隠す
 settings-mini-swipe = スワイプで画面の隅へ移動
@@ -492,8 +492,8 @@ settings-app-icon-warp = ワープ
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = この PC の Stream Deck プラグインから再生を操作できるようにします。
-settings-link-phone = スマホの Aeri
-settings-link = Aeri Link
+settings-link-phone = スマホの TiyaMusic
+settings-link = TiyaMusic Link
 settings-link-desc = このコンピューターか、ペアリングしたスマホで再生し、互いに操作して同期を保ちます。自宅のネットワーク上で使います。
 settings-link-pair = スマホとペアリング
 settings-link-pair-desc = スマホに入力するコードを表示します。両方とも同じネットワークに接続している必要があります。
@@ -511,9 +511,9 @@ settings-link-here-days = { $count ->
        *[other] { $count } 日前に接続していました
     }
 settings-link-forget = 削除
-settings-link-not-forgotten = { $name } を完全に削除できなかったため、次に Aeri を起動したときにまた表示されます。
+settings-link-not-forgotten = { $name } を完全に削除できなかったため、次に TiyaMusic を起動したときにまた表示されます。
 settings-link-your-phone = あなたのスマホ
-settings-link-open-there = スマホで Aeri を開くと接続できます
+settings-link-open-there = スマホで TiyaMusic を開くと接続できます
 settings-link-reconnecting = 再接続中…
 settings-link-reconnecting-to = { $name } に再接続中…
 settings-link-not-moved = 音楽を { $name } に移せませんでした
@@ -534,14 +534,12 @@ settings-link-sources-added = { $count ->
        *[other] { $name } から取得元を { $count } 件追加しました。有効ですが、ダウンロードには使われません。
     }
 settings-lastfm-connected = 再生履歴を { $name } のプロフィールに送信しています。
-settings-lastfm-allow = ブラウザーで開いた Last.fm のページで Aeri を許可してください。
+settings-lastfm-allow = ブラウザーで開いた Last.fm のページで TiyaMusic を許可してください。
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = Last.fm の承認が時間内に完了しませんでした
 settings-lastfm-desc = 再生履歴を Last.fm のプロフィールに送信（スクロブル）します。
-# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
-settings-lastfm-unavailable = この Aeri のビルドでは Last.fm を利用できません。
+# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
-settings-lastfm-signed-out = Last.fm からログアウトされました。スクロブルを続けるには、設定から再接続してください。
 settings-disconnect = 接続を解除
 settings-connect = 接続
 settings-listenbrainz-connected = 再生履歴を { $name } のプロフィールに送信しています。
@@ -615,7 +613,7 @@ settings-media-controls = メディアコントロール
 settings-media-controls-desc = Windows のメディアキーや音量キーで表示されるオーバーレイなど、OS のメディアコントロールに曲の情報を表示します。オフにすると、キーボードのメディアキーでアプリを操作できなくなります。
 settings-close-to-tray-restart-desc = Wayland では、通知領域に格納したウィンドウを再表示する機能は再起動後に利用できます。それまでは × を押すと最小化されます。
 settings-title-bar = タイトルバー
-settings-title-bar-desc = ウィンドウのタイトルバーとボタンを描画する方式を選びます。「自動」では、GNOME の Wayland セッションなど、デスクトップ環境がタイトルバーを描画しない場合に Aeri のタイトルバーを使用します。
+settings-title-bar-desc = ウィンドウのタイトルバーとボタンを描画する方式を選びます。「自動」では、GNOME の Wayland セッションなど、デスクトップ環境がタイトルバーを描画しない場合に TiyaMusic のタイトルバーを使用します。
 settings-title-bar-restart-desc = タイトルバーの変更は次回の起動時に適用されます。
 settings-collapse-sidebar = サイドバーを折りたたむ
 settings-collapse-sidebar-desc = 狭いウィンドウ向けにサイドバーをアイコンだけにします。上部のメニューボタンでも切り替えられます。
@@ -653,16 +651,6 @@ settings-file-lyrics-desc = ダウンロードする曲に表示中の歌詞を�
 settings-file-lyrics-synced = 同期歌詞
 settings-file-lyrics-plain = 歌詞のみ
 settings-file-lyrics-off = なし
-settings-file-format = ファイル形式
-settings-file-format-desc = これからダウンロードする曲の形式です。AAC はほとんどの機器で再生できます。Opus は同じファイルサイズでわずかに音質が高いものの、対応していないプレーヤーや機器があります。
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3（変換）
-settings-file-format-mp3-desc = これからダウンロードする曲に適用されます。MP3 はほぼすべてのプレーヤーや機器で再生できますが、YouTube のストリームから変換するため AAC や Opus よりわずかに音質が低下し、ファイルサイズも大きくなります。
-settings-no-opus = Opus が利用できない場合
-settings-no-opus-desc = AAC しかない曲もあります。
-settings-no-opus-aac = AAC で保存
-settings-no-opus-skip = スキップ
 settings-opus-as-ogg = Opusのダウンロードを .ogg で保存
 settings-opus-as-ogg-desc = 他のプレイヤーとの互換性のため、拡張子に .opus ではなく .ogg を使います。変換は行われず、音声・カバーアート・メタデータ・歌詞はそのままです。
 settings-opus-as-ogg-prompt = 既にある .opus ファイル { $count } 件も .ogg にリネームしますか？
@@ -690,11 +678,11 @@ settings-proxy = プロキシ
 settings-proxy-use-system = Windows の設定を使う
 settings-proxy-use-system-system = システムの設定を使う
 settings-proxy-off = プロキシなし
-settings-proxy-desc = 曲、歌詞、ログイン、一緒に聴く機能など、Aeri の通信をすべてプロキシ経由にします。
+settings-proxy-desc = 曲、歌詞、ログイン、一緒に聴く機能など、TiyaMusic の通信をすべてプロキシ経由にします。
 settings-proxy-windows-uses = Windows は { $proxy } を使うように設定されています。
-settings-proxy-windows-none = Windows にプロキシが設定されていないため、Aeri は直接接続します。
+settings-proxy-windows-none = Windows にプロキシが設定されていないため、TiyaMusic は直接接続します。
 settings-proxy-environment-sets = 環境変数で { $proxy } が設定されています。
-settings-proxy-environment-none = HTTPS_PROXY と ALL_PROXY が未設定なので、Aeri は直接接続します。
+settings-proxy-environment-none = HTTPS_PROXY と ALL_PROXY が未設定なので、TiyaMusic は直接接続します。
 settings-windows-proxy = Windows のプロキシ
 settings-system-proxy = システムのプロキシ
 settings-proxy-address = プロキシアドレス
@@ -751,7 +739,7 @@ settings-audio-cache-limit = 再生した曲のキャッシュ上限
 # How much the songs kept on disk take up, of the most they may. { $used } and { $limit } are sizes, such as 312 MB and 2 GB.
 settings-audio-cache-used = { $used } / { $limit } 使用済み
 settings-history = 再生履歴を残す
-settings-history-desc = 再生した曲と、どこまで聴いたかを、再生統計のために記録します。Aeri Linkでスマホと共有しない限り、このコンピューターの中だけに残ります。オフにすると、新しく記録されません。
+settings-history-desc = 再生した曲と、どこまで聴いたかを、再生統計のために記録します。TiyaMusic Linkでスマホと共有しない限り、このコンピューターの中だけに残ります。オフにすると、新しく記録されません。
 settings-history-data = 再生履歴
 settings-clear-history = 履歴を消去
 settings-export-history = 履歴をエクスポート
@@ -806,7 +794,7 @@ settings-updates-dev-build = アップデートはインストール版とポー
 settings-checking-for-updates = アップデートを確認中…
 settings-up-to-date = 最新バージョン（{ $version }）を使用しています。
 settings-update-downloading = { $version } をダウンロード中… { $percent }%
-settings-update-ready = バージョン { $version } の準備ができました。Aeri を終了するとインストールされます。
+settings-update-ready = バージョン { $version } の準備ができました。TiyaMusic を終了するとインストールされます。
 settings-update-available = バージョン { $version } が公開されました。{ $step }
 settings-update-failed = アップデートを確認できませんでした：{ $error }
 settings-update-rate-limited = GitHub がこのネットワークからのアップデート確認を制限しています。{ $minutes } 分後にもう一度お試しください。
@@ -815,18 +803,16 @@ settings-automatic-updates-desc-packaged = 新しいバージョンを確認し�
 settings-automatic-updates-desc = 新しいバージョンをバックグラウンドでダウンロードし、アプリの終了時にインストールします。
 settings-automatic-updates = 自動アップデート
 settings-update-channel = アップデートチャンネル
-settings-nightly = ナイトリー
 settings-stable = 安定版
 settings-status = 状態
 settings-restart-to-update = 再起動してアップデート
 settings-download = ダウンロード
 settings-check-now = 今すぐ確認
 settings-another-copy = 別のインストール先
-settings-another-copy-desc = Aeri は { $kind } からもインストールされています。そのインストールを削除するには、{ $cmd } を実行してください。
+settings-another-copy-desc = TiyaMusic は { $kind } からもインストールされています。そのインストールを削除するには、{ $cmd } を実行してください。
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = .deb パッケージ
 settings-another-copy-arch = Arch パッケージ
-settings-another-copy-rpm = .rpm パッケージ
 settings-whats-new = 更新内容
 settings-whats-new-in = { $version } の更新内容
 

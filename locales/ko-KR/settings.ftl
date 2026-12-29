@@ -482,8 +482,8 @@ settings-app-icon-warp = 워프
 
 settings-stream-deck = Stream Deck
 settings-stream-deck-desc = 이 컴퓨터의 Stream Deck 플러그인으로 재생을 제어할 수 있습니다.
-settings-link-phone = 휴대전화의 Aeri
-settings-link = Aeri Link
+settings-link-phone = 휴대전화의 TiyaMusic
+settings-link = TiyaMusic Link
 settings-link-desc = 이 컴퓨터나 페어링한 휴대전화에서 재생하고, 홈 네트워크에서 서로 제어하며 동기화를 유지합니다.
 settings-link-pair = 휴대전화 페어링
 settings-link-pair-desc = 휴대전화에 입력할 코드를 받습니다. 두 기기가 같은 네트워크에 있어야 합니다.
@@ -533,10 +533,8 @@ settings-lastfm-allow = 브라우저에서 열린 Last.fm 페이지에서 Aeri�
 # After "Last.fm: ", when signing in wasn't allowed on that page in time.
 settings-lastfm-not-allowed = 시간 내에 Last.fm 권한이 허용되지 않았습니다
 settings-lastfm-desc = 연주하는 내용을 Last.fm 프로필로 스크롤하세요.
-# When this copy of Aeri was built without a Last.fm API key, as builds from source are.
-settings-lastfm-unavailable = 이 Aeri 빌드에서는 Last.fm을 사용할 수 없습니다.
+# When this copy of TiyaMusic was built without a Last.fm API key, as builds from source are.
 # A notice when Last.fm no longer accepts the saved sign-in, for example after an update.
-settings-lastfm-signed-out = Last.fm에서 로그아웃되었습니다. 스크로블을 계속하려면 설정에서 다시 연결하세요.
 settings-disconnect = 연결 끊기
 settings-connect = 연결하다
 settings-listenbrainz-connected = 플레이한 내용을 { $name }의 프로필로 보냅니다.
@@ -645,16 +643,6 @@ settings-file-lyrics-desc = 다운로드한 곡에는 보이는 가사가 들어
 settings-file-lyrics-synced = 시간 맞춤
 settings-file-lyrics-plain = 가사만
 settings-file-lyrics-off = 없음
-settings-file-format = 파일 형식
-settings-file-format-desc = 지금부터 다운로드하는 곡에 적용됩니다. AAC는 거의 어디서나 재생됩니다. Opus는 같은 크기에서 조금 더 좋은 소리를 내지만, 일부 플레이어와 기기에서는 재생되지 않습니다.
-settings-file-format-aac = AAC (.m4a)
-settings-file-format-opus = Opus (.opus)
-settings-file-format-mp3 = MP3(변환)
-settings-file-format-mp3-desc = 지금부터 받는 곡에 적용됩니다. MP3는 거의 모든 플레이어와 기기에서 재생되지만, YouTube 스트림에서 변환하므로 AAC나 Opus보다 소리가 조금 떨어지고 파일도 더 큽니다.
-settings-no-opus = 곡에 Opus가 없을 때
-settings-no-opus-desc = 일부 곡은 AAC로만 제공됩니다.
-settings-no-opus-aac = AAC로 저장
-settings-no-opus-skip = 건너뛰기
 settings-opus-as-ogg = Opus 다운로드를 .ogg로 저장
 settings-opus-as-ogg-desc = 다른 플레이어와의 호환성을 높이기 위해 .opus 대신 .ogg 파일 확장자를 사용합니다. 변환은 일어나지 않으며 오디오, 커버 아트, 메타데이터, 가사는 그대로 유지됩니다.
 settings-opus-as-ogg-prompt = 기존 .opus 파일 { $count }개의 이름도 .ogg로 바꿀까요?
@@ -806,7 +794,6 @@ settings-automatic-updates-desc-packaged = 새 버전을 확인하고 버전이 
 settings-automatic-updates-desc = 백그라운드에서 새 버전을 다운로드하고 앱을 닫을 때 설치하세요.
 settings-automatic-updates = 자동 업데이트
 settings-update-channel = 채널 업데이트
-settings-nightly = 야간
 settings-stable = 안정적인
 settings-status = 상태
 settings-restart-to-update = 업데이트하려면 다시 시작하세요.
@@ -817,7 +804,6 @@ settings-another-copy-desc = Aeri는 { $kind }에서도 설치됩니다. 해당 
 # { $kind } above, for the copy from the .deb, the .rpm or the Arch package (install.sh stays as it is).
 settings-another-copy-deb = .deb 패키지
 settings-another-copy-arch = Arch 패키지
-settings-another-copy-rpm = .rpm 패키지
 settings-whats-new = 새로운 소식
 settings-whats-new-in = { $version }의 새로운 기능
 

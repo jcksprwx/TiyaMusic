@@ -23,6 +23,7 @@ ui-unmute = Unmute
 ui-song = Song
 ui-video = Video
 ui-artist = Artist
+ui-audio-quality = Audio quality
 ui-album = Album
 ui-title = Title
 # Song info and Now playing: the playing song's audio. Codec names (Opus, AAC, MP3, FLAC) stay as they are.

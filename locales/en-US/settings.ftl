@@ -507,10 +507,10 @@ settings-stream-deck = Stream Deck
 settings-stream-deck-desc = Let a Stream Deck plugin on this computer control playback.
 settings-stream-deck-playlists = Manage playlists
 settings-stream-deck-playlists-desc = Let a Stream Deck plugin or other controller list your playlists and add songs to them.
-# The heading above Aeri Link, the direct connection with Aeri on a phone. The phone's own help calls it by this name.
-settings-link-phone = Aeri on your phone
+# The heading above TiyaMusic Link, the direct connection with TiyaMusic on a phone. The phone's own help calls it by this name.
+settings-link-phone = TiyaMusic on your phone
 # A name, like the app's own.
-settings-link = Aeri Link
+settings-link = TiyaMusic Link
 settings-link-desc = Play on this computer or a phone you pair, control either from the other and keep both in sync, on your home network.
 settings-link-pair = Pair a phone
 settings-link-pair-desc = Get a code to type on the phone. Both need to be on the same network.
@@ -538,11 +538,11 @@ settings-link-here-days =
 # The button beside a paired phone's name: it has to be paired again to connect after this.
 settings-link-forget = Forget
 # A notice after that, when it couldn't be saved. { $name } is the phone's name.
-settings-link-not-forgotten = Couldn't forget { $name } for good, so it will be back the next time Aeri starts.
+settings-link-not-forgotten = Couldn't forget { $name } for good, so it will be back the next time TiyaMusic starts.
 # The heading above the paired phones in the "Play on" menu, where a click moves the music to one.
 settings-link-your-phone = Your phone
 # There, under the name of a phone that isn't connected. "It" is the phone.
-settings-link-open-there = Open Aeri on it to connect
+settings-link-open-there = Open TiyaMusic on it to connect
 # There, under the name of the phone that plays, while the connection to it is lost.
 settings-link-reconnecting = Reconnecting…
 # The player bar's "Play on" button then. { $name } is the phone's name.
@@ -812,7 +812,7 @@ settings-audio-cache-limit = Space for played songs
 # How much the songs kept on disk take up, of the most they may. { $used } and { $limit } are sizes, such as 312 MB and 2 GB.
 settings-audio-cache-used = { $used } of { $limit } used
 settings-history = Keep listening history
-settings-history-desc = Notes what you play and how much of it you hear, for your listening stats. It stays on this computer unless you share it with a phone over Aeri Link. Turned off, nothing new is noted.
+settings-history-desc = Notes what you play and how much of it you hear, for your listening stats. It stays on this computer unless you share it with a phone over TiyaMusic Link. Turned off, nothing new is noted.
 settings-history-data = Listening history
 settings-clear-history = Clear history
 settings-export-history = Export history

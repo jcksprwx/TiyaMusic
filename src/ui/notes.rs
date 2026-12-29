@@ -400,7 +400,7 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
                 ui.label(j);
             });
             ui.add_space(8.0);
-            ui.label(egui::RichText::new(format!("Aeri {}", d.version)).font(theme::bold(26.0)).color(theme::text()));
+            ui.label(egui::RichText::new(format!("TiyaMusic {}", d.version)).font(theme::bold(26.0)).color(theme::text()));
             ui.add_space(6.0);
             let sub = if available.is_some() {
                 crate::tr!("window-notes-status", version = crate::update::current_version(), step = crate::update::package_step())
@@ -424,9 +424,14 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
                         ui.horizontal(|ui| {
                             widgets::loader(ui);
                             ui.add_space(8.0);
-                            github_link(ui);
+                            ui.label(egui::RichText::new(crate::tr!("window-loading-notes")).font(theme::regular(14.0)).color(theme::text_dim()));
                         });
-                });
+                        ui.add_space(8.0);
+                        github_link(ui);
+                    }
+                }
+            });
+        });
         hline(ui);
         egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 16, bottom: 16 }).show(ui, |ui| {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

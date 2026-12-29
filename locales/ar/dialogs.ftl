@@ -14,14 +14,8 @@ dialog-add-source-title = إضافة هذا المصدر؟
 dialog-add-source = إضافة مصدر
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = تثبيت هذه السمة؟
-dialog-theme-link-body = سينزّل Aeri السمة { $id } من معرض السمات وينتقل إليها.
 # { $name }: the installed theme's name.
-dialog-theme-link-replace = ستحلّ محلّ السمة المثبَّتة { $name } التي لها المعرّف نفسه.
-dialog-theme-link-install = تثبيت السمة
-# A link to one of the themes Aeri comes with. { $name }: its name.
-dialog-theme-switch-title = تبديل السمة؟
-dialog-theme-switch-body = التبديل إلى السمة المضمَّنة { $name }؟
-dialog-theme-switch = تبديل
+# A link to one of the themes TiyaMusic comes with. { $name }: its name.
 dialog-theme-update-title = تحديث { $name }؟
 dialog-theme-update-body = تتوفر نسخة جديدة من هذا السمة. ستبقى إعداداتك كما هي.
 dialog-theme-update-changelog = ما الجديد: { $text }
@@ -32,7 +26,7 @@ dialog-theme-updates-later = ليس الآن
 dialog-theme-updating = جارٍ التحديث…
 dialog-theme-updated = تم التحديث
 # { $name }: what the source calls itself. { $host }: the host name in its address.
-dialog-add-source-body = سيُرسل إلى { $name } ({ $host }) عنوان الأغاني التي تشغّلها والفنان، وكذلك الأغاني التالية في الانتظار، والأغاني التي تنزّلها إذا فعّلت التنزيل من المصادر، ويمكنه رؤية عنوان IP الخاص بك، أو عنوان وكيلك إذا كنت تستخدم وكيلاً. لا يوفّر Aeri المصادر ولا يتحقق منها. أضف فقط المصادر التي تثق بها ويحق لك استخدامها.
+dialog-add-source-body = سيُرسل إلى { $name } ({ $host }) عنوان الأغاني التي تشغّلها والفنان، وكذلك الأغاني التالية في الانتظار، والأغاني التي تنزّلها إذا فعّلت التنزيل من المصادر، ويمكنه رؤية عنوان IP الخاص بك، أو عنوان وكيلك إذا كنت تستخدم وكيلاً. لا يوفّر TiyaMusic المصادر ولا يتحقق منها. أضف فقط المصادر التي تثق بها ويحق لك استخدامها.
 dialog-name = الاسم
 dialog-my-playlist = قائمتي
 dialog-search-playlists = ابحث في قوائم التشغيل
@@ -127,13 +121,6 @@ dialog-export-csv = حفظ بصيغة CSV…
 dialog-export-json = حفظ بصيغة JSON…
 dialog-export-extension = استخدم امتداد الملف .{ $extension } لهذا التنسيق.
 
-dialog-move-downloads-title = أصبح ytm-rs الآن Aeri
-dialog-move-downloads-body = الموسيقى التي نزّلتها موجودة في المجلد القديم. هل تريد نقلها إلى المجلد الجديد؟
-dialog-move-downloads-from = المجلد القديم
-dialog-move-downloads-to = المجلد الجديد
-dialog-move-downloads = نقل إلى Aeri
-dialog-move-downloads-keep = إبقاء المجلد القديم
-dialog-move-downloads-moving = جارٍ نقل الموسيقى…
 dialog-pair-phone-title = إقران هاتف
 dialog-pair-phone-body = على هاتفك، افتح الإعدادات › الكمبيوتر واكتب هذا الرمز. يظل صالحاً لمدة دقيقتين.
 dialog-pair-phone-left = متبقٍ { $time }

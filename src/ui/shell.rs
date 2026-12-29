@@ -3258,8 +3258,6 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
         }
         resp.clicked()
     };
-    let (outer, inner) = transport_dx(tight);
-    let ends = fold < 4;
     if ends {
         let smart_ok = app.smart_shuffle_enabled && !app.phone_plays();
         let mode = if app.queue.shuffled() {

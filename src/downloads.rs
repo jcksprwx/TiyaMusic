@@ -521,7 +521,6 @@ pub fn count_opus_ext(ext: &str) -> usize {
 /// Rename existing indexed downloads from extension `from` to `to` without re-encoding.
 /// Updates `downloads.json` and returns how many files were renamed.
 pub fn rename_opus_ext(from: &str, to: &str) -> usize {
-    let _staying = MOVING.read().unwrap_or_else(|e| e.into_inner());
     let _one = SAVING.lock().unwrap_or_else(|e| e.into_inner());
     let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
     let mut renamed = 0usize;
@@ -547,7 +546,6 @@ pub fn rename_opus_ext(from: &str, to: &str) -> usize {
                 if let Some(entry) = st.index.get_mut(&id) {
                     entry.path = new.clone();
                 }
-                st.moved.insert(old, new);
                 renamed += 1;
             }
         }

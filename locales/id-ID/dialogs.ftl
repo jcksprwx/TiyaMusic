@@ -14,14 +14,8 @@ dialog-add-source-title = Tambahkan sumber ini?
 dialog-add-source = Tambah sumber
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = Pasang tema ini?
-dialog-theme-link-body = Aeri akan mengunduh tema { $id } dari galeri tema dan beralih ke tema itu.
 # { $name }: the installed theme's name.
-dialog-theme-link-replace = Tema ini menggantikan tema terpasang { $name } yang punya ID sama.
-dialog-theme-link-install = Pasang tema
-# A link to one of the themes Aeri comes with. { $name }: its name.
-dialog-theme-switch-title = Ganti tema?
-dialog-theme-switch-body = Beralih ke tema bawaan { $name }?
-dialog-theme-switch = Ganti
+# A link to one of the themes TiyaMusic comes with. { $name }: its name.
 dialog-theme-update-title = Perbarui { $name }?
 dialog-theme-update-body = Versi baru tema ini sudah tersedia. Pengaturan Anda tetap sama.
 dialog-theme-update-changelog = Yang baru: { $text }
@@ -32,7 +26,7 @@ dialog-theme-updates-later = Nanti saja
 dialog-theme-updating = Memperbarui…
 dialog-theme-updated = Diperbarui
 # { $name }: what the source calls itself. { $host }: the host name in its address.
-dialog-add-source-body = { $name } ({ $host }) akan menerima judul dan artis lagu yang Anda putar dan yang berikutnya, serta lagu yang Anda unduh jika Unduh dari sumber diaktifkan, dan dapat melihat alamat IP Anda, atau IP proxy jika Anda menggunakannya. Aeri tidak menyediakan atau memeriksa sumber. Tambahkan hanya sumber yang Anda percayai dan berhak Anda gunakan.
+dialog-add-source-body = { $name } ({ $host }) akan menerima judul dan artis lagu yang Anda putar dan yang berikutnya, serta lagu yang Anda unduh jika Unduh dari sumber diaktifkan, dan dapat melihat alamat IP Anda, atau IP proxy jika Anda menggunakannya. TiyaMusic tidak menyediakan atau memeriksa sumber. Tambahkan hanya sumber yang Anda percayai dan berhak Anda gunakan.
 dialog-name = Nama
 dialog-my-playlist = Playlist Saya
 dialog-search-playlists = Cari playlist
@@ -108,14 +102,7 @@ dialog-export-csv = Simpan sebagai CSV…
 dialog-export-json = Simpan sebagai JSON…
 dialog-export-extension = Gunakan ekstensi file .{ $extension } untuk format ini.
 
-dialog-move-downloads-title = ytm-rs sekarang bernama Aeri
-dialog-move-downloads-body = Musik yang Anda unduh ada di folder lama. Pindahkan ke folder baru?
-dialog-move-downloads-from = Folder lama
-dialog-move-downloads-to = Folder baru
-dialog-move-downloads = Pindahkan ke Aeri
-dialog-move-downloads-keep = Tetap pakai folder lama
-dialog-move-downloads-moving = Memindahkan musik Anda…
-# The code to pair a phone by, from Settings › Connections › Aeri on your phone.
+# The code to pair a phone by, from Settings › Connections › TiyaMusic on your phone.
 dialog-pair-phone-title = Pasangkan ponsel
 dialog-pair-phone-body = Di ponsel Anda, buka Pengaturan › Komputer dan ketik kode ini. Berfungsi selama dua menit.
 # { $time } counts down, such as "1:45".

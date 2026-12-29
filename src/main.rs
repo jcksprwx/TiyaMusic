@@ -610,7 +610,7 @@ fn init_logging() {
         }
         // The last run's log too: reopening the app after a problem would otherwise wipe it.
         if std::env::var_os("YTM_LOG").is_none_or(|v| v.is_empty()) {
-            let _ = std::fs::rename(data_dir().join("tiyamusic.log"), data_dir().join("tiyamusic.prev.log"));
+            keep_last_log(&data_dir());
         }
         if let Ok(file) = std::fs::File::create(&path) {
             let home = directories::BaseDirs::new().map(|d| d.home_dir().to_string_lossy().into_owned());
@@ -818,7 +818,7 @@ pub fn data_dir() -> std::path::PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{Private, keep_last_log, saved_on, should_show_startup_dialog, startup_error_description, use_x11};
+    use super::{Private, saved_on, should_show_startup_dialog, startup_error_description, use_x11};
     use std::path::Path;
 
     #[test]

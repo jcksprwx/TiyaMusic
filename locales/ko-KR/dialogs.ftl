@@ -14,14 +14,8 @@ dialog-add-source-title = 이 출처를 추가할까요?
 dialog-add-source = 출처 추가
 # Before a theme that came by a link is downloaded. { $id }: the theme's ID in the link.
 dialog-theme-link-title = 이 테마를 설치할까요?
-dialog-theme-link-body = Aeri가 테마 갤러리에서 테마 { $id }을(를) 다운로드하고 그 테마로 전환합니다.
 # { $name }: the installed theme's name.
-dialog-theme-link-replace = 같은 ID를 가진 설치된 테마 { $name }을(를) 바꿉니다.
-dialog-theme-link-install = 테마 설치
-# A link to one of the themes Aeri comes with. { $name }: its name.
-dialog-theme-switch-title = 테마를 바꿀까요?
-dialog-theme-switch-body = 기본 제공 테마 { $name }(으)로 바꿀까요?
-dialog-theme-switch = 바꾸기
+# A link to one of the themes TiyaMusic comes with. { $name }: its name.
 dialog-theme-update-title = { $name }을(를) 업데이트할까요?
 dialog-theme-update-body = 이 테마의 새 버전이 나왔습니다. 기존 설정은 그대로 유지됩니다.
 dialog-theme-update-changelog = 새로운 내용: { $text }
@@ -110,13 +104,6 @@ dialog-export-csv = CSV로 저장…
 dialog-export-json = JSON으로 저장…
 dialog-export-extension = 이 형식에는 .{ $extension } 확장자를 사용하세요.
 
-dialog-move-downloads-title = ytm-rs의 새 이름은 Aeri입니다
-dialog-move-downloads-body = 다운로드한 음악이 이전 폴더에 있습니다. 새 폴더로 옮길까요?
-dialog-move-downloads-from = 이전 폴더
-dialog-move-downloads-to = 새 폴더
-dialog-move-downloads = Aeri로 옮기기
-dialog-move-downloads-keep = 이전 폴더 유지
-dialog-move-downloads-moving = 음악을 옮기는 중…
 dialog-pair-phone-title = 휴대전화 페어링
 dialog-pair-phone-body = 휴대전화에서 설정 › 컴퓨터를 열고 이 코드를 입력하세요. 코드는 2분 동안 유효합니다.
 dialog-pair-phone-left = { $time } 남음
